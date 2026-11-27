@@ -17,3 +17,11 @@ export function placesTable(table: Table, choisie: number | null): EtatChaise[] 
 
     return places;
 }
+
+export function limitesBuyIn(table: Table) {
+    return {
+        min: 50 * table.bigBlind,
+        max: 150 * table.bigBlind,
+        step: 5 * table.bigBlind,
+    };
+}
