@@ -9,6 +9,7 @@ import { NotFoundPage } from './features/NotFoundPage';
 import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage';
 import { SafeRoute } from './SafeRoute';
 import { chargerTable } from './features/table/loader';
+import { CasinoMembersPage } from './features/admin/members/CasinoMembersPage';
 
 import { AdminLayout } from './features/admin/AdminLayout';
 import { CasinoLayout } from './features/admin/CasinoLayout';
@@ -19,7 +20,6 @@ import {
   CasinoTablesPage,
   CasinoTablePage,
   CasinoReservationsPage,
-  CasinoMembersPage,
   CasinoSettingsPage,
 } from './features/admin/AdminPages';
 
