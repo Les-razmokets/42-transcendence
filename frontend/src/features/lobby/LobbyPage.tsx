@@ -55,7 +55,7 @@ export function LobbyPage() {
 						casino={casinos.get(table.casinoId) ?? ''}
 						details={details(table, t)}
 						places={toPlaces(table)}
-						link={`/tables/${table.id}`}
+						link={`/casinos/${table.casinoId}/tables/${table.id}`}
 						nomTransition={`table-${table.id}`}
 					/>
 				</li>

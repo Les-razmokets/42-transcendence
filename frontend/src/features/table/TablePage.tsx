@@ -6,15 +6,16 @@ import { EnTeteTable } from '@/design-system/composites/EnTete';
 import { useSession } from '@/lib/session/contexte';
 import { SceneTable } from '@/three';
 import { formaterJeu } from '@/lib/format';
-import { placesTable } from './format';
+import { placesTable, limitesBuyIn } from './format';
 import { LegendePlaces } from './LegendePlaces';
-import type { chargerTable } from './loader';
+import { BuyIn } from './BuyIn';
+import type { loadTable } from './loader';
 import styles from './TablePage.module.css';
 
 type Etape = 'choix' | 'descente' | 'assis';
 
 export function TablePage() {
-    const donnees = useLoaderData<typeof chargerTable>();
+    const donnees = useLoaderData<typeof loadTable>();
     const { user } = useSession();
     const { t } = useTranslation();
     const navigate = useNavigate();
@@ -43,6 +44,10 @@ export function TablePage() {
             navigate('/', { viewTransition: true });
         }
     }
+
+	function toPay(montant: number) {
+		void montant;
+	}
 
     const titre = etape === 'assis' && choisie !== null
         ? t('table.titrePlace', { place: choisie + 1, table: table.name })
@@ -87,6 +92,14 @@ export function TablePage() {
                         </div>
                     </>
                 )}
+
+				{etape == 'assis' && (
+					<BuyIn
+						details={details}
+						{...limitesBuyIn(table)}
+						onContinue={toPay}
+					/>
+				)}
             </main>
         </div>
     );

@@ -97,7 +97,16 @@
     },
     "seLever": "Changer de place",
     "confirmer": "Confirmer la place {{place}}",
-    "titrePlace": "Place {{place}} · {{table}}"
+    "titrePlace": "Place {{place}} · {{table}}",
+    "buyIn": {
+      "titre": "Choisis ton buy-in",
+      "borneMin": "Min {{montant}}",
+      "borneMax": "Max {{montant}}",
+      "min": "Min · {{montant}}",
+      "mid": "Moitié · {{montant}}",
+      "max": "Max · {{montant}}",
+      "continuer": "Continuer vers le paiement"
+    }
   }
 }
 
