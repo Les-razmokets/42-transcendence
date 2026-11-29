@@ -84,7 +84,7 @@ testfront:
 test: testback testfront
 
 backup:
-	@mkdir -p backups
+	@mkdir -p backups && chmod 700 backups
 	@$(BACKUP) || { echo "$(RED)✗ Backup failed (see error above)$(RESET)"; exit 1; }
 
 restore:
