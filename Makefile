@@ -59,6 +59,7 @@ generate:
 	$(call spin,⚙️  Generating Prisma client...,$(PRISMA) generate)
 
 up:
+	@mkdir -p backups
 	$(call spin,🐳 Starting containers...,$(COMPOSE) up -d --build --wait)
 
 down:
