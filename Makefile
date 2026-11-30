@@ -10,7 +10,7 @@ PRISMA = cd $(BACKDIR) && npx prisma
 TESTBACK = docker compose run --build --rm backend npm test && docker compose run --rm backend npm run test:e2e
 TESTFRONT = docker compose run --build --rm frontend npm test -- --run
 SEED = $(COMPOSE) exec -T db sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -v ON_ERROR_STOP=1' < backend/prisma/seed/seed_dev.sql
-BACKUP = $(COMPOSE) exec -T db sh -c 'pg_dump -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' > backups/en_cours.tmp && mv backups/en_cours.tmp ./backups/mydatabase_$$(date -u +%Y%m%d_%H%M%S).bak
+BACKUP = tmp=$$(mktemp backups/en_cours.XXXXXX) && $(COMPOSE) exec -T db sh -c 'pg_dump -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' > "$$tmp" && mv "$$tmp" ./backups/mydatabase_$$(date -u +%Y%m%d_%H%M%S).bak
 
 # Colors
 GREEN = \033[0;32m
