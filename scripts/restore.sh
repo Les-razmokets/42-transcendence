@@ -5,7 +5,7 @@ set -eu
 file="${1:-}"
 
 if [ -z "$file" ]; then
-	file=$(ls backups/mydatabase_*.bak | tail -n 1)
+	file=$(ls backups/mydatabase_*.bak 2>/dev/null | tail -n 1)
 	if [ -z "$file" ]; then
 	echo "Error: no backup found in backups/" >&2
 	exit 1
