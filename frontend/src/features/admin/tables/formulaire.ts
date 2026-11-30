@@ -1,0 +1,63 @@
+import type { PokerVariant } from "@transcendence/shared";
+import type { NouvelleTable } from "./api";
+
+export type ChampsTable = {
+	nom: string;
+	variante: PokerVariant;
+	petiteBlinde: string;
+	grosseBlinde: string;
+	places: string;
+};
+
+export type ErreursTable = Partial<Record<keyof ChampsTable, string>>;
+
+export const PLACES_MIN = 2;
+
+export function placesMax(variante: PokerVariant): number {
+	return variante === 'OMAHA' ? 8 : 10;
+}
+
+export function enCentimes(texte: string): number | null {
+	const propre = texte.trim().replace(',', '.');
+	if (propre === '')
+		return null;
+	const francs = Number(propre);
+	if (!Number.isFinite(francs) || francs < 0)
+			return (null);
+	const centimes = Math.round(francs * 100);
+	if (Math.abs(francs * 100 - centimes) > 0.000001)
+		return null;
+	return centimes;
+}
+
+export function validerTable(champs: ChampsTable): ErreursTable {
+	const e: ErreursTable = {};
+
+	if (!champs.nom.trim())
+		e.nom = 'admin.ecranTables.erreurNom';
+
+	const petite = enCentimes(champs.petiteBlinde);
+	const grosse = enCentimes(champs.grosseBlinde);
+	if (petite === null || petite < 1)
+		e.petiteBlinde = 'admin.ecranTables.erreurBlinde';
+	if (grosse === null || grosse < 1)
+		e.grosseBlinde = 'admin.ecranTables.erreurBlinde';
+	else if (petite !== null && grosse < petite)
+		e.grosseBlinde = 'admin.ecranTables.erreurGrosseBlinde';
+
+	const places = Number(champs.places);
+	if (!Number.isInteger(places) || places < PLACES_MIN || places > placesMax(champs.variante))
+		e.places = 'admin.ecranTables.erreurPlaces';
+
+	return e;
+}
+
+export function versNouvelleTable(champs: ChampsTable): NouvelleTable {
+	return {
+		name: champs.nom.trim(),
+		variant: champs.variante,
+		smallBlind: enCentimes(champs.petiteBlinde) ?? 0,
+		bigBlind: enCentimes(champs.grosseBlinde) ?? 0,
+		maxSeats: Number(champs.places),
+	};
+}
