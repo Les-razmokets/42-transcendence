@@ -4,11 +4,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Prisma } from '../../generated/prisma/client';
 import { PokerVariant, TableStatus } from '../../generated/prisma/enums';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateTableDto } from '../dto/create-table.dto';
 import { TablesService } from '../tables.service';
+import { DOMAIN_EVENTS } from '../../common/domain-events';
 
 // Test unitaire : PrismaService est remplacé par un mock, aucune base n'est touchée.
 describe('TablesService', () => {
@@ -37,6 +39,10 @@ describe('TablesService', () => {
     ),
   };
 
+  // Les événements partent APRÈS le commit : on vérifie qu'ils sont émis quand
+  // l'écriture réussit, et jamais quand elle échoue.
+  const eventsMock = { emit: jest.fn() };
+
   const casinoId = 'f79900e4-ed42-4236-8e93-3bf2ab820f01';
 
   const makeDto = (
@@ -62,6 +68,7 @@ describe('TablesService', () => {
       providers: [
         TablesService,
         { provide: PrismaService, useValue: prismaMock },
+        { provide: EventEmitter2, useValue: eventsMock },
       ],
     }).compile();
     service = moduleRef.get(TablesService);
@@ -274,6 +281,30 @@ describe('TablesService', () => {
         }),
       );
     });
+
+    it('émet TABLE_CHANGED après la mise à jour', async () => {
+      prismaMock.pokerTable.update.mockResolvedValue({ id: 'table-1' });
+
+      await service.updateTable(casinoId, 'table-1', makeDto());
+
+      expect(eventsMock.emit).toHaveBeenCalledTimes(1);
+      expect(eventsMock.emit).toHaveBeenCalledWith(
+        DOMAIN_EVENTS.TABLE_CHANGED,
+        {
+          casinoId,
+          tableId: 'table-1',
+        },
+      );
+    });
+
+    it('n’émet rien si la transaction échoue', async () => {
+      prismaMock.pokerTable.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        service.updateTable(casinoId, 'table-1', makeDto({ maxSeats: 8 })),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(eventsMock.emit).not.toHaveBeenCalled();
+    });
   });
 
   describe('updateState', () => {
@@ -336,6 +367,34 @@ describe('TablesService', () => {
         }),
       );
     });
+
+    it.each([
+      ['statut seul', { status: TableStatus.PAUSED }],
+      ['argent seul', { moneyOnTable: 500 }],
+      ['statut + argent', { status: TableStatus.OPEN, moneyOnTable: 0 }],
+    ])('%s : un seul TABLE_CHANGED', async (_label, dto) => {
+      prismaMock.pokerTable.update.mockResolvedValue({ id: 'table-1' });
+
+      await service.updateState(casinoId, 'table-1', dto);
+
+      expect(eventsMock.emit).toHaveBeenCalledTimes(1);
+      expect(eventsMock.emit).toHaveBeenCalledWith(
+        DOMAIN_EVENTS.TABLE_CHANGED,
+        {
+          casinoId,
+          tableId: 'table-1',
+        },
+      );
+    });
+
+    it('n’émet rien si la table n’existe pas', async () => {
+      prismaMock.pokerTable.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.updateState(casinoId, 'inconnue', { moneyOnTable: 1 }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(eventsMock.emit).not.toHaveBeenCalled();
+    });
   });
 
   describe('deleteTable', () => {
@@ -396,6 +455,30 @@ describe('TablesService', () => {
       await expect(
         service.deleteTable(casinoId, 'inconnue'),
       ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('émet TABLE_CHANGED après la suppression', async () => {
+      prismaMock.pokerTable.updateMany.mockResolvedValue({ count: 1 });
+
+      await service.deleteTable(casinoId, 'table-1');
+
+      expect(eventsMock.emit).toHaveBeenCalledTimes(1);
+      expect(eventsMock.emit).toHaveBeenCalledWith(
+        DOMAIN_EVENTS.TABLE_CHANGED,
+        {
+          casinoId,
+          tableId: 'table-1',
+        },
+      );
+    });
+
+    it('n’émet rien si la suppression est refusée', async () => {
+      prismaMock.seat.count.mockResolvedValue(1);
+
+      await expect(
+        service.deleteTable(casinoId, 'table-1'),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(eventsMock.emit).not.toHaveBeenCalled();
     });
   });
 });

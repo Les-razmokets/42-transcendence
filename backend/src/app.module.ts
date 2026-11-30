@@ -23,6 +23,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { ScheduleModule } from '@nestjs/schedule';
 import { WebsocketsModule } from './websockets/websockets.module';
 import { AppThrottlerGuard } from './common/app.throttler.guard';
+import { EventEmitterModule } from '@nestjs/event-emitter';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { AppThrottlerGuard } from './common/app.throttler.guard';
     ...(process.env.SCHEDULER_DISABLED === 'true'
       ? []
       : [ScheduleModule.forRoot()]),
+    EventEmitterModule.forRoot(),
     HealthModule,
     MetricsModule,
     AuthModule,
