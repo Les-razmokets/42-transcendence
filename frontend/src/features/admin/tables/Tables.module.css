@@ -1,0 +1,95 @@
+.carte {
+	display: flex;
+	flex-direction: column;
+	gap: var(--espace-16);
+	padding: var(--espace-20);
+	background: var(--fond-surface);
+	border: 1px solid var(--bordure-subtile);
+	border-radius: var(--rayon-l);
+	box-shadow: var(--ombre-carte);
+  }
+
+  .entete {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: var(--espace-12);
+  }
+
+  .titre {
+	display: flex;
+	flex-direction: column;
+	gap: var(--espace-4);
+	min-width: 0;
+  }
+
+  .titre h2 {
+	margin: 0;
+	overflow-wrap: anywhere;
+  }
+
+  .secondaire {
+	color: var(--texte-secondaire);
+  }
+
+  .places {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--espace-12);
+  }
+
+  .pastilles {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--espace-4);
+  }
+
+  .pastille {
+	width: 18px;
+	height: 18px;
+	border-radius: var(--rayon-pastille);
+  }
+
+  .libre {
+	background: var(--chaise-libre);
+  }
+
+  .occupee {
+	background: var(--chaise-occupee);
+  }
+
+  .pied {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--espace-12);
+	padding-top: var(--espace-16);
+	border-top: 1px solid var(--bordure-subtile);
+  }
+
+  .argent {
+	display: flex;
+	flex-direction: column;
+  }
+
+  .actions {
+	display: flex;
+	gap: var(--espace-8);
+  }
+
+  .gerer {
+	display: inline-flex;
+	align-items: center;
+	height: var(--hauteur-bouton);
+	padding: 0 var(--espace-16);
+	border-radius: var(--rayon-pastille);
+	background: var(--action-principal);
+	color: var(--texte-inverse);
+	text-decoration: none;
+  }
+
+  .gerer:hover {
+	background: var(--action-principal-survol);
+  }
