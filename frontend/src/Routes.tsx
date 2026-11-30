@@ -9,6 +9,7 @@ import { NotFoundPage } from './features/NotFoundPage';
 import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage';
 import { SafeRoute } from './SafeRoute';
 import { chargerTable } from './features/table/loader';
+import { StatusPage } from './features/status/StatusPage';
 
 import { AdminLayout } from './features/admin/AdminLayout';
 import { CasinoLayout } from './features/admin/CasinoLayout';
@@ -29,10 +30,11 @@ export const router = createBrowserRouter([
     children: [
       // publiques
       { path: 'login', element: <LoginPage /> },
+      { path: 'status', element: <StatusPage /> },
       { path: 'register', element: <RegisterPage /> },
       { path: 'forgot-password', element: <ForgotPasswordPage /> },
-	  { path: 'forgot-password', element: <ForgotPasswordPage /> },
-	  { path: 'signup/42', element: <SignupFortyTwoPage /> },
+      { path: 'forgot-password', element: <ForgotPasswordPage /> },
+      { path: 'signup/42', element: <SignupFortyTwoPage /> },
 
       // safe
       {
@@ -45,7 +47,7 @@ export const router = createBrowserRouter([
               { path: 'account', element: <AccountPage /> },
             ],
           },
-            { path: 'tables/:tableId', element: <TablePage />, loader: chargerTable },
+          { path: 'tables/:tableId', element: <TablePage />, loader: chargerTable },
         ],
       },
 

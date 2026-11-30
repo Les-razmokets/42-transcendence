@@ -10,7 +10,9 @@ PRISMA = cd $(BACKDIR) && npx prisma
 TESTBACK = docker compose run --build --rm backend npm test && docker compose run --rm backend npm run test:e2e
 TESTFRONT = docker compose run --build --rm frontend npm test -- --run
 SEED = $(COMPOSE) exec -T db sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -v ON_ERROR_STOP=1' < backend/prisma/seed/seed_dev.sql
-
+BACKUP = tmp=$$(mktemp backups/en_cours.XXXXXX) && $(COMPOSE) exec -T db sh -c 'pg_dump -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' > "$$tmp" && mv "$$tmp" ./backups/mydatabase_$$(date -u +%Y%m%d_%H%M%S).bak
+export HOST_UID := $(shell id -u)
+export HOST_GID := $(shell id -g)
 
 # Colors
 GREEN = \033[0;32m
@@ -59,6 +61,7 @@ generate:
 	$(call spin,⚙️  Generating Prisma client...,$(PRISMA) generate)
 
 up:
+	@mkdir -p backups && chmod 700 backups
 	$(call spin,🐳 Starting containers...,$(COMPOSE) up -d --build --wait)
 
 down:
@@ -82,9 +85,16 @@ testfront:
 
 test: testback testfront
 
+backup:
+	@mkdir -p backups && chmod 700 backups
+	@$(BACKUP) || { echo "$(RED)✗ Backup failed (see error above)$(RESET)"; exit 1; }
+
+restore:
+	@./scripts/restore.sh "$(file)"
+
 seed:
 	@$(SEED)
-	
+
 # Cree une nouvelle migration : make migrate name=add_casino
 migrate:
 	@$(PRISMA) migrate dev $(if $(name),--name $(name))
@@ -108,6 +118,8 @@ help:
 	@echo "  $(YELLOW)all$(RESET)       - Check Node, install deps, generate client, start containers, apply migrations"
 	@echo "  $(YELLOW)up$(RESET)        - Start containers (waits for healthy)"
 	@echo "  $(YELLOW)down$(RESET)      - Stop containers"
+	@echo "  $(YELLOW)backup$(RESET)    - Save the current states of db"
+	@echo "  $(YELLOW)restore$(RESET)   - Restore the latest database backup (file=<dump> to choose one)"
 	@echo "  $(YELLOW)seed$(RESET)      - Test with fake data"
 	@echo "  $(YELLOW)ps$(RESET)        - Show containers status"
 	@echo "  $(YELLOW)logs$(RESET)      - Follow containers logs"
@@ -123,4 +135,4 @@ help:
 	@echo "  $(YELLOW)help$(RESET)      - Show this help message"
 	@echo "$(CYAN)═══════════════════════════════════════════════════════$(RESET)"
 
-.PHONY: all up down ps logs deploy migrate studio clean fclean re help testback testfront test seed
+.PHONY: all up down ps logs deploy migrate studio clean fclean re help testback testfront test seed backup restore
