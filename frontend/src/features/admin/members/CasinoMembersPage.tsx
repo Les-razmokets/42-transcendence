@@ -16,7 +16,7 @@ import { addMember, changeMemberRole, getMembers, removeMember } from './api';
 import { cleErreur } from './errors';
 import styles from './Members.module.css';
 
-const ROLES: CasinoRole[] = ['FLOOR', 'OWNER']
+const ROLES: CasinoRole[] = ['FLOOR', 'OWNER'];
 
 export function CasinoMembersPage() {
 	const { t } = useTranslation();
@@ -93,8 +93,6 @@ export function CasinoMembersPage() {
 			if (err instanceof ApiError && err.status === 409) {
 				await recharger();
 			}
-			else
-				setErreurAjout(t(cleErreur(err)));
 		}
 		finally {
 			setEnvoi(false);
