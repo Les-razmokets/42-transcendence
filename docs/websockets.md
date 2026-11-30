@@ -149,6 +149,8 @@ Paiement confirmé (webhook Stripe), réservation expirée : push vers `user:<id
 
 Rien à faire côté WebSockets **dans** tes modules : tu ne touches ni aux sockets ni aux rooms. Ce dont l'issue 5 a besoin, c'est que tes transitions **émettent des événements de domaine**.
 
+**Fait.** Noms et types des événements : [`backend/src/common/domain-events.ts`](../backend/src/common/domain-events.ts) (`DOMAIN_EVENTS.TABLE_CHANGED`, `DOMAIN_EVENTS.CASINO_DAY_RESET`) : utiliser ces constantes, jamais une chaîne tapée à la main. `EventEmitterModule.forRoot()` est chargé **en dehors** du bloc `SCHEDULER_DISABLED`, pour que les événements restent actifs pendant les tests. Dans un test unitaire, fournir `{ provide: EventEmitter2, useValue: { emit: jest.fn() } }`.
+
 ### Règles
 
 1. **Émettre après le commit**, jamais dans la transaction Prisma (sinon un événement peut partir pour une transaction annulée). Pour `updateState`, qui n'a pas de transaction : émettre après le `update`.
