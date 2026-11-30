@@ -89,8 +89,8 @@ export function CasinoMembersPage() {
 			setRole('FLOOR');
 		}
 		catch (err) {
+			setErreurAjout(t(cleErreur(err)));
 			if (err instanceof ApiError && err.status === 409) {
-				setErreurAjout(t(cleErreur(err)));
 				await recharger();
 			}
 			else
@@ -104,7 +104,6 @@ export function CasinoMembersPage() {
 	async function membreDisparu(err: unknown, membre: PublicMember): Promise<boolean> {
 		if (!(err instanceof ApiError) || err.status !== 404)
 			return false;
-		setMembres((liste) => liste?.filter((m) => m.pseudo !== membre.pseudo) ?? null);
 		setErreurAction(t('admin.membres.erreurMembreDisparu', {pseudo: membre.pseudo}));
 		await recharger();
 		return true;
@@ -137,7 +136,7 @@ export function CasinoMembersPage() {
 			const modifie = await changeMemberRole(casinoId, membre.pseudo, nouveauRole);
 			setMembres((liste) => liste?.map((m) => (m.pseudo === membre.pseudo ? modifie : m)) ?? null);
 		} catch (err) {
-			if (!membreDisparu(err, membre))
+			if (!(await membreDisparu(err, membre)))
 				setErreurAction(t(cleErreur(err)));
 		}
 		finally {

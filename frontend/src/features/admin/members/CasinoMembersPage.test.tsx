@@ -170,4 +170,15 @@ describe('CasinoMembersPage', () => {
     expect(await screen.findByRole('button', { name: 'Retirer tom' })).toBeInTheDocument();
     expect(getMembers).toHaveBeenCalledTimes(2);
   });
+
+  it("affiche l'erreur si le changement de role echoue (403)", async () => {
+    utilisateur = { ...currentUserMock, pseudo: 'admin', role: 'ADMIN', memberships: [] };
+    vi.mocked(changeMemberRole).mockRejectedValue(new ApiError(403, 'Forbidden'));
+    renderPage();
+    await screen.findByText('lea');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Passer lea en Owner' }));
+
+    expect(await screen.findByText("Tu n'as pas le droit de faire ça.")).toBeInTheDocument();
+  });
 });
