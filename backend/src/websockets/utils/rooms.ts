@@ -5,8 +5,12 @@
  * socket in it. Always build names with these helpers, never by hand: a typo in a
  * room name does not fail, the message simply reaches nobody.
  *
- * Each kind of room has its own prefix ("user:", later "table:", "casino:"), so ids
- * from different tables can never collide, even with hand-written UUIDs in the seed.
+ * Each kind of room has its own prefix ("user:", "table:", "casino:...:staff"), so:
+ *  - ids from different DB tables can never collide, even with hand-written UUIDs
+ *    in the seed;
+ *  - a handler that builds a name from a client value (table:leave, staff:leave)
+ *    can only ever reach a room of ITS kind: whatever the client sends, tableRoom()
+ *    starts with "table:", so it can never be "user:<id>" or a staff room.
  */
 
 // Personal room of a user: every connected tab of that user joins it
@@ -17,10 +21,17 @@ export function userRoom(id: string): string {
   return `user:${id}`;
 }
 
+// Public room of a poker table: anyone authenticated may watch it (table:join checks
+// that the table and its casino exist). Only send what every viewer may see: seat
+// and table status. NEVER moneyOnTable: that goes to casinoStaffRoom.
 export function tableRoom(id: string): string {
   return `table:${id}`;
 }
 
+// PRIVATE room of a casino's staff: FLOOR/OWNER members of that casino and global
+// ADMINs (staff:join checks it with CasinosAccessService). It carries internal data
+// such as the money on the tables: emit here only what staff may see, and never
+// emit staff data to tableRoom by mistake.
 export function casinoStaffRoom(id: string): string {
   return `casino:${id}:staff`;
 }

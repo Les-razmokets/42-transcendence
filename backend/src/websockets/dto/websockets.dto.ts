@@ -1,5 +1,10 @@
-import { StaffJoinPayload, StaffLeavePayload, TableJoinPayload, TableLeavePayload } from "@transcendence/shared";
-import { IsUUID } from "class-validator";
+import {
+  StaffJoinPayload,
+  StaffLeavePayload,
+  TableJoinPayload,
+  TableLeavePayload,
+} from '@transcendence/shared';
+import { IsUUID } from 'class-validator';
 
 export class TableJoinDto implements TableJoinPayload {
   @IsUUID()
