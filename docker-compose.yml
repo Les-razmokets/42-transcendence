@@ -120,4 +120,3 @@ volumes:
   db_data:
   prometheus-data:
   grafana-data:
-  backups:
