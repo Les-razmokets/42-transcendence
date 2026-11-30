@@ -1,3 +1,4 @@
+import { ApiError } from '@/lib/api';
 import { useEffect, useState, type SubmitEvent } from 'react';
 import { useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -5,11 +6,11 @@ import type { CasinoRole, PublicMember } from '@transcendence/shared';
 import { Badge, Bouton, BoutonRadio, ChampSaisie, Notification } from '@/design-system';
 import { useCurrentUser } from '../useCurrentUser';
 import {
-  canAddRole,
-  canChangeRoles,
-  canManageCasino,
-  canRemoveMember,
-  getCasinoAccess,
+	canAddRole,
+	canChangeRoles,
+	canManageCasino,
+	canRemoveMember,
+	getCasinoAccess,
 } from '../access';
 import { addMember, changeMemberRole, getMembers, removeMember } from './api';
 import { cleErreur } from './errors';
@@ -60,6 +61,15 @@ export function CasinoMembersPage() {
 	const access = getCasinoAccess(user, casinoId);
 	const rolesAjoutables = ROLES.filter((r) => canAddRole(access, r));
 
+	async function recharger() {
+		try {
+			setMembres(await getMembers(casinoId));
+		}
+		catch {
+			//garder l'ancienne liste
+		}
+	}
+
 	async function ajouter(ev: SubmitEvent<HTMLFormElement>) {
 		ev.preventDefault();
 		setErreurAjout(null);
@@ -79,11 +89,25 @@ export function CasinoMembersPage() {
 			setRole('FLOOR');
 		}
 		catch (err) {
-			setErreurAjout(t(cleErreur(err)));
+			if (err instanceof ApiError && err.status === 409) {
+				setErreurAjout(t(cleErreur(err)));
+				await recharger();
+			}
+			else
+				setErreurAjout(t(cleErreur(err)));
 		}
 		finally {
 			setEnvoi(false);
 		}
+	}
+
+	async function membreDisparu(err: unknown, membre: PublicMember): Promise<boolean> {
+		if (!(err instanceof ApiError) || err.status !== 404)
+			return false;
+		setMembres((liste) => liste?.filter((m) => m.pseudo !== membre.pseudo) ?? null);
+		setErreurAction(t('admin.membres.erreurMembreDisparu', {pseudo: membre.pseudo}));
+		await recharger();
+		return true;
 	}
 
 	async function retirer(membre: PublicMember) {
@@ -96,7 +120,8 @@ export function CasinoMembersPage() {
 			setMembres((liste) => liste?.filter((m) => m.pseudo !== membre.pseudo) ?? null);
 		}
 		catch (err) {
-			setErreurAction(t(cleErreur(err)));
+			if (!(await membreDisparu(err, membre)))
+				setErreurAction(t(cleErreur(err)));
 		}
 		finally {
 			setEnCours(null);
@@ -112,7 +137,8 @@ export function CasinoMembersPage() {
 			const modifie = await changeMemberRole(casinoId, membre.pseudo, nouveauRole);
 			setMembres((liste) => liste?.map((m) => (m.pseudo === membre.pseudo ? modifie : m)) ?? null);
 		} catch (err) {
-			setErreurAction(t(cleErreur(err)));
+			if (!membreDisparu(err, membre))
+				setErreurAction(t(cleErreur(err)));
 		}
 		finally {
 			setEnCours(null);

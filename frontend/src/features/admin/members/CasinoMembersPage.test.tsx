@@ -136,4 +136,38 @@ describe('CasinoMembersPage', () => {
     expect(changeMemberRole).toHaveBeenCalledWith('casino-1', 'lea', 'OWNER');
     expect(await screen.findByRole('button', { name: 'Passer lea en Floor' })).toBeInTheDocument();
   });
+
+  it("recharge la liste si le membre a déjà été retiré ailleurs (404)", async () => {
+    vi.mocked(removeMember).mockRejectedValue(new ApiError(404, 'Not Found'));
+    renderPage();
+    await screen.findByText('lea');
+    vi.mocked(getMembers).mockResolvedValue([{ pseudo: 'owner_demo', role: 'OWNER' }]);
+    await userEvent.click(screen.getByRole('button', { name: 'Retirer lea' }));
+    expect(
+      await screen.findByText('lea ne fait plus partie du personnel. La liste a été mise à jour.'),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Retirer lea' })).not.toBeInTheDocument(),
+    );
+    expect(getMembers).toHaveBeenCalledTimes(2);
+  });
+
+  it("recharge la liste si le membre ajouté fait déjà partie du personnel (409)", async () => {
+    vi.mocked(addMember).mockRejectedValue(new ApiError(409, 'Conflict'));
+    renderPage();
+    await screen.findByText('lea');
+
+    // la liste du serveur contient maintenant tom, ajouté ailleurs
+    vi.mocked(getMembers).mockResolvedValue([...membres, { pseudo: 'tom', role: 'FLOOR' }]);
+
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText('Pseudo'), 'tom');
+    await user.click(screen.getByRole('button', { name: 'Ajouter' }));
+
+    expect(
+      await screen.findByText('Cette personne fait déjà partie du personnel. La liste a été mise à jour.'),
+    ).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Retirer tom' })).toBeInTheDocument();
+    expect(getMembers).toHaveBeenCalledTimes(2);
+  });
 });

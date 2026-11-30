@@ -94,7 +94,8 @@
       "erreurPseudoInvalide": "Pseudo invalide.",
       "erreurInterdit": "Tu n'as pas le droit de faire ça.",
       "erreurIntrouvable": "Aucun utilisateur avec ce pseudo.",
-      "erreurDejaMembre": "Cette personne fait déjà partie du personnel.",
+	  "erreurMembreDisparu": "{{pseudo}} ne fait plus partie du personnel. La liste a été mise à jour.",
+      "erreurDejaMembre": "Cette personne fait déjà partie du personnel. La liste a été mise à jour.",
       "erreurTropDeTentatives": "Trop de tentatives, réessaie dans une minute.",
       "erreurServeur": "Une erreur est survenue, réessaie plus tard."
     }
