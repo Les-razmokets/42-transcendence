@@ -21,6 +21,7 @@ import { WebSocketsException } from '../utils/websockets.exception';
 import { TableJoinDto } from '../dto/websockets.dto';
 import { SessionService } from '../../auth/session.service';
 import { PrismaService } from '../../prisma/prisma.service';
+import { CasinosAccessService } from '../../casinos/casinos-access.service';
 import type { AppSocket } from '../utils/websockets.types';
 
 /*
@@ -189,6 +190,7 @@ describe('table:join handler (challenge)', () => {
       } as unknown as ConfigService,
       { verify: jest.fn() } as unknown as SessionService,
       { assertCanJoin } as unknown as WsTableJoinService,
+      { assertAccess: jest.fn() } as unknown as CasinosAccessService,
     );
     socket = {
       id: 'sock-1',

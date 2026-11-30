@@ -23,6 +23,7 @@ import type { VerifiedSession } from '../../auth/utils/verified.session';
 import type { AppServer, AppSocket } from '../utils/websockets.types';
 import { userRoom } from '../utils/rooms';
 import type { WsTableJoinService } from '../websockets.join-table.service';
+import type { CasinosAccessService } from '../../casinos/casinos-access.service';
 import { Role } from '../../generated/prisma/client'; // value import: we use Role.USER
 
 /*
@@ -93,6 +94,10 @@ describe('WebsocketsGateway', () => {
   const tableJoin = {
     assertCanJoin: jest.fn<WsTableJoinService['assertCanJoin']>(),
   } as unknown as WsTableJoinService;
+  // issue 3: staff:join access check (tested in the staff room specs)
+  const casinoAccess = {
+    assertAccess: jest.fn<CasinosAccessService['assertAccess']>(),
+  } as unknown as CasinosAccessService;
   let logSpy: jest.SpiedFunction<Logger['log']>;
   let warnSpy: jest.SpiedFunction<Logger['warn']>;
   let errorSpy: jest.SpiedFunction<Logger['error']>;
@@ -131,6 +136,7 @@ describe('WebsocketsGateway', () => {
       config as unknown as ConfigService,
       session as unknown as SessionService,
       tableJoin,
+      casinoAccess,
     );
   });
 
@@ -153,6 +159,7 @@ describe('WebsocketsGateway', () => {
             broken as unknown as ConfigService,
             session as unknown as SessionService,
             tableJoin,
+            casinoAccess,
           ),
       ).toThrow();
     });

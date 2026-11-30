@@ -16,7 +16,7 @@
  * Errors thrown in a handler are logged and answered through the client's ack
  * by WsLoggingExceptionFilter.
  */
-import { Logger, SerializeOptions, UnauthorizedException, UseFilters } from '@nestjs/common';
+import { ForbiddenException, Logger, NotFoundException, SerializeOptions, UnauthorizedException, UseFilters } from '@nestjs/common';
 import {
   ConnectedSocket,
   MessageBody,
@@ -32,11 +32,14 @@ import { SessionService } from '../auth/session.service';
 import { parse } from 'cookie';
 import { COOKIE_NAME } from '../auth/utils/cookie';
 import type { AppServer, AppSocket } from './utils/websockets.types';
-import { tableRoom, userRoom } from './utils/rooms';
+import { casinoStaffRoom, tableRoom, userRoom } from './utils/rooms';
 import { WsLoggingExceptionFilter } from './websockets.logging-exception-filter';
 import { WS_EVENTS, WsAck, wsAckSchema } from '@transcendence/shared';
-import { TableJoinDto, TableLeaveDto } from './dto/websockets.dto';
+import { StaffJoinDto, StaffLeaveDto, TableJoinDto, TableLeaveDto } from './dto/websockets.dto';
 import { WsTableJoinService } from './websockets.join-table.service';
+import { CasinosAccessService } from '../casinos/casinos-access.service';
+import { WebSocketsException } from './utils/websockets.exception';
+import { CasinoRole } from '../generated/prisma/enums';
 
 // No options: default namespace "/" and default path "/socket.io/", which is what
 // nginx routes here and what socket.io-client uses by default.
@@ -56,6 +59,7 @@ export class WebsocketsGateway
     private readonly config: ConfigService,
     private readonly session: SessionService,
     private readonly tableAccess: WsTableJoinService,
+    private readonly casinoAccess: CasinosAccessService, 
   ) {
     // Read once at startup: a missing FRONTEND_URL crashes the app at boot,
     // not at the first connection. Do not add computed values as constructor
@@ -230,5 +234,35 @@ export class WebsocketsGateway
     @ConnectedSocket() socket: AppSocket,
   ): Promise<void> {
     await socket.leave(tableRoom(payload.tableId));
+  }
+
+  @SerializeOptions({ schema: wsAckSchema })
+  @SubscribeMessage(WS_EVENTS.STAFF_JOIN)
+  async staffJoin(
+    @MessageBody() payload: StaffJoinDto,
+    @ConnectedSocket() socket: AppSocket,
+  ): Promise<WsAck> {
+    try {
+      await this.casinoAccess.assertAccess(socket.data.user, payload.casinoId, CasinoRole.FLOOR)
+    } catch (error) {
+      if (error instanceof NotFoundException || error instanceof ForbiddenException) {
+        throw new WebSocketsException(
+          'NOT_FOUND',
+          `No staff access to casino:${payload.casinoId} (casino missing, deleted or not a member)`,
+        );
+      } else {
+        throw error;
+      }
+    }
+    await socket.join(casinoStaffRoom(payload.casinoId));
+    return ({ ok: true });
+  }
+
+  @SubscribeMessage(WS_EVENTS.STAFF_LEAVE)
+  async staffLeave(
+    @MessageBody() payload: StaffLeaveDto,
+    @ConnectedSocket() socket: AppSocket,
+  ): Promise<void> {
+    await socket.leave(casinoStaffRoom(payload.casinoId));
   }
 }
