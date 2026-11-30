@@ -22,16 +22,17 @@ export function userRoom(id: string): string {
 }
 
 // Public room of a poker table: anyone authenticated may watch it (table:join checks
-// that the table and its casino exist). Only send what every viewer may see: seat
-// and table status. NEVER moneyOnTable: that goes to casinoStaffRoom.
+// that the table and its casino exist). It gets the full table state (status, blinds,
+// seats, money on the table): every viewer may read it, only staff may change it,
+// and that is enforced by the HTTP routes, not here.
 export function tableRoom(id: string): string {
   return `table:${id}`;
 }
 
 // PRIVATE room of a casino's staff: FLOOR/OWNER members of that casino and global
-// ADMINs (staff:join checks it with CasinosAccessService). It carries internal data
-// such as the money on the tables: emit here only what staff may see, and never
-// emit staff data to tableRoom by mistake.
+// ADMINs (staff:join checks it with CasinosAccessService). It gets the state of EVERY
+// table of the casino, so a staff page follows the whole casino with one join instead
+// of joining each table room.
 export function casinoStaffRoom(id: string): string {
   return `casino:${id}:staff`;
 }

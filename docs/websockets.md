@@ -44,8 +44,8 @@ Une room est un groupe de sockets côté serveur : un message envoyé à une roo
 | Room | Qui y entre | Comment | Ce qui y sera envoyé |
 |---|---|---|---|
 | `user:<userId>` | toutes les sockets (onglets) de cet utilisateur | automatique à la connexion | notifications personnelles (issue 8, si le temps) |
-| `table:<tableId>` | **tout utilisateur connecté**, si la table et son casino existent et ne sont pas supprimés | `table:join` | places, statut de la table (**public**) |
-| `casino:<casinoId>:staff` | membres FLOOR/OWNER de **ce** casino, et les ADMIN globaux | `staff:join` | données internes : **argent sur les tables** (**privé**) |
+| `table:<tableId>` | **tout utilisateur connecté**, si la table et son casino existent et ne sont pas supprimés | `table:join` | état complet de la table : statut, blindes, places, argent sur la table (lecture pour tous, modification réservée au staff en HTTP) |
+| `casino:<casinoId>:staff` | membres FLOOR/OWNER de **ce** casino, et les ADMIN globaux | `staff:join` | le même état, pour **toutes** les tables du casino : la page staff suit le casino en un seul join |
 
 > [!IMPORTANT]
 > Les rooms sont **perdues à chaque reconnexion** (une socket reconnectée est une nouvelle socket, seulement dans `user:<id>`). Le front doit refaire ses `join` à **chaque** événement `connect`.
@@ -116,11 +116,22 @@ docker compose run --build --rm backend npm run test:e2e -- websockets
 
 Le backend métier émet des **événements de domaine** ; un listener côté WebSockets (Léo) les reçoit et les envoie dans la bonne room. Bloquée tant que le backend métier n'émet rien (voir section 4).
 
+Décisions prises :
+
+- **Un signal, pas un delta.** Fred émet `table.changed { casinoId, tableId }` ; le listener relit la table et envoie son **état complet** (`tableSchema`, le même schéma que le HTTP) à `table:<id>` **et** à `casino:<id>:staff`.
+- **Un seul schéma.** L'argent sur la table est visible par tous ; seul le staff peut le modifier, et ça se vérifie en HTTP, pas en WebSocket.
+- **`parse()` avant chaque envoi** : un `server.emit` ne passe pas par le sérialiseur. Si la validation échoue, le listener loggue une erreur et n'envoie rien.
+- **Le listener attrape ses erreurs** : un problème WebSocket ne transforme jamais une requête HTTP réussie en 500.
+- **Table supprimée** (`deletedAt` rempli) : événement `table:removed { tableId }` dans les deux rooms, puis les sockets sont sorties de `table:<id>`.
+- **Cron de 5 h** : un seul événement global `casino.day-reset`, envoyé à **toutes** les sockets ; le front recharge.
+- **Réservations** : aucun événement temps réel. La règle des 2 heures reste une vérification HTTP.
+- **Événements manqués** : rien avant l'issue 6 (voir section 5).
+
 ### Issue 6 : snapshot au join
 
 - `table:join` renverra `{ ok: true, snapshot }` : l'état de la table et de ses places au moment du join, pour que le front n'ait pas à faire un GET séparé.
 - La vérification d'accès passera de `WsTableJoinService` à `TablesService.findById` (Fred), qui charge déjà les places.
-- Le snapshot sera ajouté à `wsAckSchema` : le sérialiseur **retire tout champ non déclaré**, donc `moneyOnTable` ne pourra pas fuiter dans une room publique.
+- Le snapshot sera ajouté à `wsAckSchema`, avec la même forme que les événements de l'issue 5 (`tableSchema`).
 - Ordre des messages : si un événement arrive pendant le join, il faudra savoir s'il est plus récent que le snapshot. À décider en issue 6 (probablement un numéro de version croissant).
 
 ### Issue 7 : révocation
@@ -141,27 +152,27 @@ Rien à faire côté WebSockets **dans** tes modules : tu ne touches ni aux sock
 ### Règles
 
 1. **Émettre après le commit**, jamais dans la transaction Prisma (sinon un événement peut partir pour une transaction annulée). Pour `updateState`, qui n'a pas de transaction : émettre après le `update`.
-2. **Un événement par fait**, avec des ids et les nouvelles valeurs : `{ casinoId, tableId, ... }`. Pas d'objet Prisma complet.
-3. **Ne jamais mélanger public et privé dans un même événement.** `PATCH .../state` peut changer `status` (public) **et** `moneyOnTable` (staff) dans la même requête : il faut **deux** événements distincts.
-4. Bibliothèque : `@nestjs/event-emitter` (pas encore installée ; à ajouter, à décider qui le fait).
+2. **Un seul événement, un simple signal** : `table.changed { casinoId, tableId }`. Pas de nouvelles valeurs, pas d'objet Prisma : le listener relit la table lui-même.
+3. **Pas d'événement si la transition est refusée** (409, 404) ou annulée.
+4. Bibliothèque : `@nestjs/event-emitter`, installée et enregistrée dans `AppModule` par Fred.
 
 ### Événements attendus
 
-| Action (route ou méthode) | Événement | Données | Ira dans |
-|---|---|---|---|
-| Walk-in `PATCH /casinos/:casinoId/tables/:id/seats/:seatNumber` (`updateSeat`) | place changée | `casinoId, tableId, seatNumber, status` | `table:<id>` |
-| Check-in `POST .../reservations/:id/seat` (`updateSeatedForFloor`) | place changée | idem | `table:<id>` |
-| Départ `POST .../reservations/:id/leave` (`updateLeavedForFloor`) | place changée | idem | `table:<id>` |
-| `PATCH .../tables/:id/state` avec `status` (`updateState`) | statut de table changé | `casinoId, tableId, status` | `table:<id>` |
-| `PATCH .../tables/:id/state` avec `moneyOnTable` (`updateState`) | argent changé | `casinoId, tableId, moneyOnTable, moneyUpdatedAt` | **`casino:<id>:staff` uniquement** |
-| `PUT .../tables/:id` (`updateTable`) | config de table changée (places ajoutées/retirées, blindes…) | `casinoId, tableId` + nouvelles valeurs | `table:<id>` |
-| `DELETE .../tables/:id` (`deleteTable`) | table supprimée | `casinoId, tableId` | `table:<id>` |
-| Cron 5 h (`closeCasinoDay`) | places libérées | un événement **par table touchée** | `table:<id>` |
+| Action (route ou méthode) | Événement de domaine |
+|---|---|
+| Walk-in `PATCH /casinos/:casinoId/tables/:id/seats/:seatNumber` (`updateSeat`) | `table.changed { casinoId, tableId }` |
+| Check-in `POST .../reservations/:id/seat` (`updateSeatedForFloor`) | idem (retrouver le `tableId` depuis la place) |
+| Départ `POST .../reservations/:id/leave` (`updateLeavedForFloor`) | idem |
+| `PATCH .../tables/:id/state` (`updateState`), statut et/ou argent | idem, **un seul** événement |
+| `PUT .../tables/:id` (`updateTable`) | idem |
+| `DELETE .../tables/:id` (`deleteTable`) | idem (le listener voit `deletedAt` et envoie `table:removed`) |
+| Cron 5 h (`closeCasinoDay`) | `casino.day-reset` (sans données), une seule fois après le `updateMany` |
 
-### Questions ouvertes (à trancher ensemble avant l'issue 5)
+Les réservations (création, annulation, expiration, no-show) n'émettent **rien** : un spectateur ne voit que FREE / OCCUPIED.
 
-- Une réservation (création, annulation, expiration du paiement, no-show) change-t-elle ce qu'un spectateur de la table voit ? Si oui, il faut aussi des événements pour `create`, `cancel`, `expirePendingPayments`, `expireNoShows`, `updateNotShowedForFloor`.
-- La création d'une table (`POST .../tables`) doit-elle prévenir le staff (liste des tables du casino) ?
+### À ajouter à `tableSchema` (si le front en a besoin)
+
+- `moneyUpdatedAt`, pour afficher la date de la dernière mise à jour de l'argent. Visible par tous, comme le reste.
 
 ### Plus tard (issue 6)
 
@@ -208,7 +219,7 @@ Rien à faire côté WebSockets **dans** tes modules : tu ne touches ni aux sock
 
 | Issue | Changement côté front |
 |---|---|
-| 5 | Nouveaux événements serveur → client dans `WsServerToClientEvents` (noms à venir) : écouter pour mettre à jour places / statut (page table) et argent (page staff) **sans recharger**. Le GET HTTP reste utile au premier affichage. |
+| 5 | Nouveaux événements serveur → client dans `WsServerToClientEvents` (noms à venir) : l'**état complet** de la table (même forme que le GET HTTP) à chaque changement, à remplacer tel quel dans l'affichage ; `table:removed { tableId }` → quitter la page de la table ; un événement de fin de journée (5 h) → recharger les données. Le GET HTTP reste utile au premier affichage. **Limite connue** : une socket déconnectée quelques secondes rate les événements ; l'écran peut rester en retard jusqu'au changement suivant ou un rafraîchissement (corrigé par le snapshot de l'issue 6). |
 | 6 | L'ack de `table:join` contiendra `snapshot` : il pourra remplacer le GET initial. Prévoir de lire `ack.snapshot` quand il apparaît dans le type. |
 | 7 | Le serveur fermera lui-même les sockets au logout et sortira de la room staff un membre retiré : gérer la sortie de la page staff. |
 | 8 | Éventuellement des notifications personnelles (paiement, réservation expirée) : sinon, polling. |

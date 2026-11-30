@@ -272,7 +272,7 @@ export class WebsocketsGateway
     await socket.leave(tableRoom(payload.tableId));
   }
 
-  // Join a casino's PRIVATE staff room (money on the tables). Access is the same rule
+  // Join a casino's PRIVATE staff room (every table of the casino). Access is the same rule
   // as the HTTP staff routes: CasinosAccessService.assertAccess at FLOOR level, which
   // also lets global ADMINs in (D4). Do not copy that rule here.
   @SerializeOptions({ schema: wsAckSchema })
