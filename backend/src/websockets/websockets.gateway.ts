@@ -35,7 +35,7 @@ import type { AppServer, AppSocket } from './utils/websockets.types';
 import { tableRoom, userRoom } from './utils/rooms';
 import { WsLoggingExceptionFilter } from './websockets.logging-exception-filter';
 import { WS_EVENTS, WsAck, wsAckSchema } from '@transcendence/shared';
-import { TableJoinDto } from './dto/websockets.dto';
+import { TableJoinDto, TableLeaveDto } from './dto/websockets.dto';
 import { WsTableJoinService } from './websockets.join-table.service';
 
 // No options: default namespace "/" and default path "/socket.io/", which is what
@@ -222,5 +222,13 @@ export class WebsocketsGateway
     await this.tableAccess.assertCanJoin(payload.casinoId, payload.tableId);
     await socket.join(tableRoom(payload.tableId));
     return { ok: true };
+  }
+
+  @SubscribeMessage(WS_EVENTS.TABLE_LEAVE)
+  async leaveTable(
+    @MessageBody() payload: TableLeaveDto,
+    @ConnectedSocket() socket: AppSocket,
+  ): Promise<void> {
+    await socket.leave(tableRoom(payload.tableId));
   }
 }
