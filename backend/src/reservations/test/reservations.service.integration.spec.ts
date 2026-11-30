@@ -12,6 +12,8 @@ import {
 } from '../../generated/prisma/enums';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ReservationsService } from '../reservations.service';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { DOMAIN_EVENTS } from '../../common/domain-events';
 
 // Test d'intégration : utilise la vraie base de dev (DATABASE_URL), jamais la prod.
 // C'est ici qu'on prouve que les index partiels de la migration empêchent
@@ -790,6 +792,75 @@ describe('ReservationsService (intégration)', () => {
       await prisma.seat.updateMany({
         where: { tableId: tTableId },
         data: { status: SeatStatus.FREE },
+      });
+    });
+
+    describe('événements de domaine (après le commit)', () => {
+      afterEach(() => jest.restoreAllMocks());
+      const spyEmit = () =>
+        jest.spyOn(moduleRef.get(EventEmitter2, { strict: false }), 'emit');
+
+      it('check-in -> TABLE_CHANGED pour la table de la place', async () => {
+        const booked = await book('event-seat', tSeatIds[5], new Date());
+        const emit = spyEmit();
+
+        await service.updateSeatedForFloor(casinoId, booked.id);
+
+        expect(emit).toHaveBeenCalledTimes(1);
+        expect(emit).toHaveBeenCalledWith(DOMAIN_EVENTS.TABLE_CHANGED, {
+          casinoId,
+          tableId: tTableId,
+        });
+      });
+
+      it('check-in refusé (409) -> aucun événement', async () => {
+        const booked = await book(
+          'event-seat-409',
+          tSeatIds[5],
+          new Date('2030-03-12T20:00+01:00'),
+        );
+        const emit = spyEmit();
+
+        await expect(
+          service.updateSeatedForFloor(casinoId, booked.id),
+        ).rejects.toThrow(ConflictException);
+        expect(emit).not.toHaveBeenCalled();
+      });
+
+      it('départ -> TABLE_CHANGED pour la table de la place', async () => {
+        const booked = await book(
+          'event-leave',
+          tSeatIds[5],
+          new Date(),
+          ReservationStatus.SEATED,
+        );
+        await prisma.seat.update({
+          where: { id: tSeatIds[5] },
+          data: { status: SeatStatus.OCCUPIED },
+        });
+        const emit = spyEmit();
+
+        await service.updateLeavedForFloor(casinoId, booked.id);
+
+        expect(emit).toHaveBeenCalledTimes(1);
+        expect(emit).toHaveBeenCalledWith(DOMAIN_EVENTS.TABLE_CHANGED, {
+          casinoId,
+          tableId: tTableId,
+        });
+      });
+
+      it('fermeture (cron) -> un seul CASINO_DAY_RESET, sans données', async () => {
+        await prisma.seat.updateMany({
+          where: { id: { in: [tSeatIds[8], tSeatIds[9]] } },
+          data: { status: SeatStatus.OCCUPIED },
+        });
+        const emit = spyEmit();
+
+        await service.closeCasinoDay(new Date('2026-11-26T04:00:00.000Z'));
+
+        expect(emit).toHaveBeenCalledTimes(1);
+        expect(emit).toHaveBeenCalledWith(DOMAIN_EVENTS.CASINO_DAY_RESET);
+        expect(await seatStatus(tSeatIds[8])).toBe(SeatStatus.FREE);
       });
     });
 

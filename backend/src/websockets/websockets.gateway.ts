@@ -8,15 +8,39 @@
  *  3. Accepted: handleConnection joins the personal room `user:<id>` and schedules
  *     a disconnection for the moment the JWT expires.
  *
+ *  4. The client then joins rooms explicitly: table:join / staff:join (and leaves
+ *     them with table:leave / staff:leave). Rooms are lost on reconnect: the front
+ *     must join again on every `connect`.
+ *
  * Security model: authentication is done ONCE, at the handshake. The HTTP guards
  * (AuthGuard, RolesGuard) let WebSocket messages through on purpose, so every
  * handler that needs a permission (e.g. casino membership) must check it itself
- * and throw a WsException when refused.
+ * and throw a WebSocketsException with a code (and a reason for the log) when refused.
+ * Payloads are DTO CLASSES (dto/websockets.dto.ts): the global ValidationPipe
+ * checks them, an invalid one never reaches the handler (client gets INVALID).
  *
- * Errors thrown in a handler are logged and turned into an 'exception' event
- * by WsLoggingExceptionFilter.
+ * Rules for every handler (see the contract in @transcendence/shared):
+ *  - succeed by RETURNING the ack ({ ok: true, ... }); Nest sends it to the client's
+ *    callback. Fail by THROWING. Never return { ok: false } yourself: the
+ *    WsLoggingExceptionFilter would not see it, so nothing would be logged.
+ *  - a handler that returns an object declares its schema with
+ *    @SerializeOptions({ schema: wsAckSchema }): the global serializer rejects any
+ *    undeclared response (the client would get INTERNAL), and strips undeclared fields.
+ *  - never return an object with an `event` field: Nest would emit it as an event
+ *    instead of answering the ack.
+ *  - leaves return nothing (fire-and-forget, no ack).
+ *
+ * Errors thrown in a handler are logged ONCE and answered through the client's ack
+ * with { ok: false, code } by WsLoggingExceptionFilter. No 'exception' event.
  */
-import { Logger, UnauthorizedException, UseFilters } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Logger,
+  NotFoundException,
+  SerializeOptions,
+  UnauthorizedException,
+  UseFilters,
+} from '@nestjs/common';
 import {
   ConnectedSocket,
   MessageBody,
@@ -31,9 +55,20 @@ import { ConfigService } from '@nestjs/config';
 import { SessionService } from '../auth/session.service';
 import { parse } from 'cookie';
 import { COOKIE_NAME } from '../auth/utils/cookie';
-import type { AppServer, AppSocket } from './websockets.types';
-import { userRoom } from './rooms';
+import type { AppServer, AppSocket } from './utils/websockets.types';
+import { casinoStaffRoom, tableRoom, userRoom } from './utils/rooms';
 import { WsLoggingExceptionFilter } from './websockets.logging-exception-filter';
+import { WS_EVENTS, WsAck, wsAckSchema } from '@transcendence/shared';
+import {
+  StaffJoinDto,
+  StaffLeaveDto,
+  TableJoinDto,
+  TableLeaveDto,
+} from './dto/websockets.dto';
+import { WsTableJoinService } from './websockets.join-table.service';
+import { CasinosAccessService } from '../casinos/casinos-access.service';
+import { WebSocketsException } from './utils/websockets.exception';
+import { CasinoRole } from '../generated/prisma/enums';
 
 // No options: default namespace "/" and default path "/socket.io/", which is what
 // nginx routes here and what socket.io-client uses by default.
@@ -52,6 +87,8 @@ export class WebsocketsGateway
   constructor(
     private readonly config: ConfigService,
     private readonly session: SessionService,
+    private readonly tableAccess: WsTableJoinService,
+    private readonly casinoAccess: CasinosAccessService,
   ) {
     // Read once at startup: a missing FRONTEND_URL crashes the app at boot,
     // not at the first connection. Do not add computed values as constructor
@@ -207,5 +244,80 @@ export class WebsocketsGateway
     // (memory leak) that later disconnects a dead socket. clearTimeout(undefined)
     // is a no-op, so sockets without a timer are fine.
     clearTimeout(client.data.expiryTimer);
+  }
+
+  // Watch a table. Open to any authenticated user. Refused (same NOT_FOUND for every
+  // case, D6) if the table or its casino is missing or deleted, or if the table is
+  // not in the casino named. The check lives in WsTableJoinService until issue 6
+  // (then TablesService.findById, which also loads the seats for the snapshot).
+  @SerializeOptions({ schema: wsAckSchema })
+  @SubscribeMessage(WS_EVENTS.TABLE_JOIN)
+  async joinTable(
+    @MessageBody() payload: TableJoinDto,
+    @ConnectedSocket() socket: AppSocket,
+  ): Promise<WsAck> {
+    await this.tableAccess.assertCanJoin(payload.casinoId, payload.tableId);
+    await socket.join(tableRoom(payload.tableId));
+    return { ok: true };
+  }
+
+  // Stop watching a table. No DB check and no ack: leaving is always allowed, and
+  // leaving a room you are not in is a no-op. The DTO still matters: without it a
+  // malformed payload (null...) would be a TypeError, logged as an error.
+  @SubscribeMessage(WS_EVENTS.TABLE_LEAVE)
+  async leaveTable(
+    @MessageBody() payload: TableLeaveDto,
+    @ConnectedSocket() socket: AppSocket,
+  ): Promise<void> {
+    await socket.leave(tableRoom(payload.tableId));
+  }
+
+  // Join a casino's PRIVATE staff room (every table of the casino). Access is the same rule
+  // as the HTTP staff routes: CasinosAccessService.assertAccess at FLOOR level, which
+  // also lets global ADMINs in (D4). Do not copy that rule here.
+  @SerializeOptions({ schema: wsAckSchema })
+  @SubscribeMessage(WS_EVENTS.STAFF_JOIN)
+  async staffJoin(
+    @MessageBody() payload: StaffJoinDto,
+    @ConnectedSocket() socket: AppSocket,
+  ): Promise<WsAck> {
+    try {
+      await this.casinoAccess.assertAccess(
+        socket.data.user,
+        payload.casinoId,
+        CasinoRole.FLOOR,
+      );
+    } catch (error) {
+      // Translate ONLY the two refusals, both into the same NOT_FOUND (D6: the client
+      // must not learn whether the casino exists). Anything else (DB down...) is
+      // rethrown untouched, so the filter reports it as INTERNAL, not as a refusal.
+      // The reason is generic on purpose: assertAccess throws the same 404 for "no
+      // casino" and "not a member" (that is how HTTP hides it), so we cannot know
+      // which. Do not "fix" it by adding messages to assertAccess: the HTTP filter
+      // would send them to the client.
+      if (
+        error instanceof NotFoundException ||
+        error instanceof ForbiddenException
+      ) {
+        throw new WebSocketsException(
+          'NOT_FOUND',
+          `No staff access to casino:${payload.casinoId} (casino missing, deleted or not a member)`,
+        );
+      } else {
+        throw error;
+      }
+    }
+    // Outside the try: a join failure must not be translated into a refusal.
+    await socket.join(casinoStaffRoom(payload.casinoId));
+    return { ok: true };
+  }
+
+  // Leave the staff room. Same as table:leave: no check, no ack.
+  @SubscribeMessage(WS_EVENTS.STAFF_LEAVE)
+  async staffLeave(
+    @MessageBody() payload: StaffLeaveDto,
+    @ConnectedSocket() socket: AppSocket,
+  ): Promise<void> {
+    await socket.leave(casinoStaffRoom(payload.casinoId));
   }
 }
