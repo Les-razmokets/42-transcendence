@@ -6,10 +6,32 @@ file="${1:-}"
 
 if [ -z "$file" ]; then
 	file=$(ls backups/mydatabase_*.bak | tail -n 1)
+	if [ -z "$file" ]; then
+	echo "Error: no backup found in backups/" >&2
+	exit 1
+	fi
+fi
+
+if [ ! -e "$file" ]; then
+	echo "Error: file not found: $file" >&2
+	exit 1
 fi
 
 if [ ! -s "$file" ]; then
-	echo "Error: no restore possible" >&2
+	echo "Error: file is empty: $file" >&2
+	exit 1
+fi
+
+if ! grep -q -- '-- PostgreSQL database dump complete' "$file"; then
+	echo "Error: dump corrupted (missing completion marker): $file" >&2
+	exit 1
+fi
+
+POSTGRES_DB=$(grep '^POSTGRES_DB=' .env | cut -d'=' -f2-)
+printf "Type 'yes' to replace database '%s' with '%s' (run 'make backup' first if unsure): " "$POSTGRES_DB" "$file"
+read -r confirm
+if [ "$confirm" != "yes" ]; then
+	echo "Restore cancelled."
 	exit 1
 fi
 
