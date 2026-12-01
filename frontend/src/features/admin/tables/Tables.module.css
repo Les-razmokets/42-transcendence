@@ -93,3 +93,42 @@
   .gerer:hover {
 	background: var(--action-principal-survol);
   }
+
+.formulaire {
+	display: flex;
+	flex-direction: column;
+	gap: var(--espace-16);
+  }
+
+  .choixVariante {
+	margin: 0;
+	padding: 0;
+	border: none;
+  }
+
+  .choixVariante legend {
+	padding: 0;
+	margin-bottom: var(--espace-8);
+  }
+
+  .options {
+	display: flex;
+	gap: var(--espace-24);
+  }
+
+  .choix {
+	display: flex;
+	align-items: center;
+	gap: var(--espace-8);
+	cursor: pointer;
+  }
+
+  .blindes {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--espace-16);
+  }
+
+  .blindes > * {
+	flex: 1 1 160px;
+  }
