@@ -1,13 +1,14 @@
 import { z } from 'zod';
 import { isoDate } from './dates.js';
 import { ReservationStatus } from './enums.js';
+import { paymentSchema } from './payments.js';
 
 // response schema for a reservation
 // not exposed:
+// not exposed:
 // - seat / user / notifications: relations, not loaded without `include`
 //   (seatId / userId are enough for the front for now)
-// - payment: not created yet, will be added as `paymentSchema.nullable()`
-//   with the payment ticket
+// - payment: not embedded, exposed by the /payments routes (see payments.ts)
 // notes:
 // - userId: only the player sees their own reservation for now; a public
 //   schema without userId will be needed if reservations are shown to others
@@ -24,7 +25,7 @@ export const reservationSchema = z.object({
   leftAt: isoDate.nullable(),
   cancelledAt: isoDate.nullable(),
   status: z.enum(ReservationStatus),
-  //payment: paymentSchema.nullable() -> To complete when payment schema created.
+// - payment: not embedded, exposed by the /payments routes (see payments.ts)
 });
 export type Reservation = z.infer<typeof reservationSchema>;
 export type ReservationInput = z.input<typeof reservationSchema>;
