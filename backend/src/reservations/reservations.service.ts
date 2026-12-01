@@ -8,20 +8,31 @@ import {
 import { CreateReservationDto } from './dto/create-reservation.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { Prisma } from '../generated/prisma/client';
+import { isCasinoClosed, casinoDay } from './casino-day';
 import {
+  SeatStatus,
   ReservationStatus,
   TableStatus,
-  SeatStatus,
-} from '../generated/prisma/enums';
-import { isCasinoClosed, casinoDay } from './casino-day';
+} from '@transcendence/shared';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { DOMAIN_EVENTS, TableChangedEvent } from '../common/domain-events';
 
 const PAYMENT_DELAY_MS = 15 * 60 * 1000;
+const NO_SHOW_DELAY_MS = 30 * 60 * 1000;
+const ACTIVE_RESERVATION_STATUSES = [
+  ReservationStatus.PENDING_PAYMENT,
+  ReservationStatus.CONFIRMED,
+  ReservationStatus.SEATED,
+];
 
 @Injectable()
 export class ReservationsService {
   private readonly logger = new Logger(ReservationsService.name);
 
-  constructor(private readonly prismaService: PrismaService) {}
+  constructor(
+    private readonly prismaService: PrismaService,
+    private readonly events: EventEmitter2,
+  ) {}
   async create(userId: string, dto: CreateReservationDto) {
     if (isCasinoClosed(dto.arrivalAt)) {
       throw new BadRequestException(
@@ -33,15 +44,18 @@ export class ReservationsService {
     const now = new Date();
     const isToday =
       !isCasinoClosed(now) && casinoDay(dto.arrivalAt) === casinoDay(now);
-    await this.assertSeatAvailable(dto.seatId, isToday);
     try {
-      return await this.prismaService.reservation.create({
-        data: {
-          userId: userId,
-          seatId: dto.seatId,
-          arrivalAt: dto.arrivalAt,
-          status: ReservationStatus.PENDING_PAYMENT,
-        },
+      return await this.prismaService.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM "Seat" WHERE id = ${dto.seatId} FOR UPDATE`;
+        await this.assertSeatAvailable(tx, dto.seatId, isToday);
+        return tx.reservation.create({
+          data: {
+            userId: userId,
+            seatId: dto.seatId,
+            arrivalAt: dto.arrivalAt,
+            status: ReservationStatus.PENDING_PAYMENT,
+          },
+        });
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
@@ -125,8 +139,168 @@ export class ReservationsService {
     return count;
   }
 
-  private async assertSeatAvailable(seatId: string, isToday: boolean) {
-    const seat = await this.prismaService.seat.findFirst({
+  async expireNoShows() {
+    const { count } = await this.prismaService.reservation.updateMany({
+      where: {
+        status: ReservationStatus.CONFIRMED,
+        arrivalAt: { lte: new Date(Date.now() - NO_SHOW_DELAY_MS) },
+      },
+      data: { status: ReservationStatus.NO_SHOW },
+    });
+    return count;
+  }
+
+  async closeCasinoDay(closedAt = new Date()) {
+    const [reservationsResult, seatsResult] =
+      await this.prismaService.$transaction([
+        this.prismaService.reservation.updateMany({
+          where: { status: ReservationStatus.SEATED },
+          data: { status: ReservationStatus.COMPLETED, leftAt: closedAt },
+        }),
+        this.prismaService.seat.updateMany({
+          where: { status: SeatStatus.OCCUPIED },
+          data: { status: SeatStatus.FREE },
+        }),
+      ]);
+    this.events.emit(DOMAIN_EVENTS.CASINO_DAY_RESET);
+    return { completed: reservationsResult.count, freed: seatsResult.count };
+  }
+
+  async findForFloor(casinoId: string, day?: string) {
+    const target = day ?? casinoDay(new Date());
+    const start = new Date(`${target}T00:00:00Z`);
+    const end = new Date(start.getTime() + 30 * 60 * 60 * 1000);
+    const reservations = await this.prismaService.reservation.findMany({
+      where: {
+        seat: { table: { casinoId } },
+        status: { in: ACTIVE_RESERVATION_STATUSES },
+        arrivalAt: { gte: start, lt: end },
+      },
+      include: {
+        user: { select: { pseudo: true } },
+        seat: {
+          select: {
+            seatNumber: true,
+            table: { select: { id: true, name: true } },
+          },
+        },
+      },
+      orderBy: { arrivalAt: 'asc' },
+    });
+    const filtered = reservations.filter(
+      (r) => casinoDay(r.arrivalAt) === target,
+    );
+    return filtered;
+  }
+
+  async updateLeavedForFloor(casinoId: string, id: string) {
+    const reservation = await this.prismaService.reservation.findFirst({
+      where: { seat: { table: { casinoId } }, id },
+      include: { seat: { select: { tableId: true } } },
+    });
+    if (!reservation) throw new NotFoundException('No reservations found');
+    if (reservation.status !== ReservationStatus.SEATED)
+      throw new ConflictException(
+        'The reservation is not currently active (expected status: SEATED)',
+      );
+    const updated = await this.prismaService.$transaction(async (tx) => {
+      const { count } = await tx.reservation.updateMany({
+        where: { id, status: ReservationStatus.SEATED },
+        data: { status: ReservationStatus.COMPLETED, leftAt: new Date() },
+      });
+      if (count === 0)
+        throw new ConflictException(
+          'The reservation has been changed in the meantime',
+        );
+      await tx.seat.update({
+        where: { id: reservation.seatId },
+        data: { status: SeatStatus.FREE },
+      });
+      return tx.reservation.findUniqueOrThrow({ where: { id } });
+    });
+    this.events.emit(DOMAIN_EVENTS.TABLE_CHANGED, {
+      casinoId,
+      tableId: reservation.seat.tableId,
+    } satisfies TableChangedEvent);
+    return updated;
+  }
+
+  async updateSeatedForFloor(casinoId: string, id: string) {
+    const reservation = await this.prismaService.reservation.findFirst({
+      where: { seat: { table: { casinoId } }, id },
+      include: { seat: { include: { table: { select: { status: true } } } } },
+    });
+    if (!reservation) throw new NotFoundException('No reservations found');
+    if (reservation.status !== ReservationStatus.CONFIRMED)
+      throw new ConflictException(
+        'The reservation is not currently confirmed (expected status: CONFIRMED)',
+      );
+    if (casinoDay(reservation.arrivalAt) !== casinoDay(new Date()))
+      throw new ConflictException('The reservation is not confirmed for today');
+    if (reservation.seat.table.status !== TableStatus.OPEN)
+      throw new ConflictException('This table is not open');
+    if (reservation.seat.status !== SeatStatus.FREE)
+      throw new ConflictException('Seat already occupied');
+    const updated = await this.prismaService.$transaction(async (tx) => {
+      const { count } = await tx.reservation.updateMany({
+        where: { id, status: ReservationStatus.CONFIRMED },
+        data: { status: ReservationStatus.SEATED, seatedAt: new Date() },
+      });
+      if (count === 0)
+        throw new ConflictException(
+          'The reservation has been changed in the meantime',
+        );
+      const { count: countSeat } = await tx.seat.updateMany({
+        where: {
+          id: reservation.seatId,
+          status: SeatStatus.FREE,
+          table: { status: TableStatus.OPEN },
+        },
+        data: { status: SeatStatus.OCCUPIED },
+      });
+      if (countSeat === 0)
+        throw new ConflictException(
+          'The seat status has been changed in the meantime',
+        );
+      return tx.reservation.findFirstOrThrow({ where: { id } });
+    });
+    this.events.emit(DOMAIN_EVENTS.TABLE_CHANGED, {
+      casinoId,
+      tableId: reservation.seat.tableId,
+    } satisfies TableChangedEvent);
+    return updated;
+  }
+
+  async updateNotShowedForFloor(casinoId: string, id: string) {
+    const reservation = await this.prismaService.reservation.findFirst({
+      where: { seat: { table: { casinoId } }, id },
+    });
+    if (!reservation) throw new NotFoundException('No reservations found');
+    if (reservation.status !== ReservationStatus.CONFIRMED)
+      throw new ConflictException(
+        'The reservation is not currently confirmed (expected status: CONFIRMED)',
+      );
+    if (reservation.arrivalAt > new Date())
+      throw new ConflictException('Arrival time not reached yet');
+    return await this.prismaService.$transaction(async (tx) => {
+      const { count } = await tx.reservation.updateMany({
+        where: { id, status: ReservationStatus.CONFIRMED },
+        data: { status: ReservationStatus.NO_SHOW },
+      });
+      if (count === 0)
+        throw new ConflictException(
+          'The reservation has been changed in the meantime',
+        );
+      return tx.reservation.findFirstOrThrow({ where: { id } });
+    });
+  }
+
+  private async assertSeatAvailable(
+    client: Prisma.TransactionClient,
+    seatId: string,
+    isToday: boolean,
+  ) {
+    const seat = await client.seat.findFirst({
       where: {
         id: seatId,
         deletedAt: null,
