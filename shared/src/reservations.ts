@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { isoDate } from './dates.js';
 import { ReservationStatus } from './enums.js';
-import { paymentSchema } from './payments.js';
 
 // response schema for a reservation
 // not exposed:

@@ -3,6 +3,24 @@ import { isoDate } from "./dates.js";
 import { PaymentStatus, ReservationStatus } from "./enums.js";
 
 export const PAYMENT_CURRENCY = "chf" as const;
+// Buy-in rule (casino standard): 50 to 150 big blinds, in steps of 5 big blinds.
+// Shared so the front slider and the backend check can never disagree.
+export const BUY_IN_MIN_BB = 50;
+export const BUY_IN_MAX_BB = 150;
+export const BUY_IN_STEP_BB = 5;
+
+export function buyInLimits(bigBlind: number) {
+  return {
+    min: BUY_IN_MIN_BB * bigBlind,
+    max: BUY_IN_MAX_BB * bigBlind,
+    step: BUY_IN_STEP_BB * bigBlind,
+  };
+}
+
+export function isValidBuyIn(amount: number, bigBlind: number): boolean {
+  const { min, max, step } = buyInLimits(bigBlind);
+  return Number.isInteger(amount) && amount >= min && amount <= max && amount % step === 0;
+}
 
 export const paymentSchema = z.object({
   id: z.string(),
