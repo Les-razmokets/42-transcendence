@@ -114,7 +114,7 @@ export function CasinoTablesPage() {
 				<p className="typo-texte-base">{t('admin.ecranTables.aucune')}</p>
 			)}
 
-			{tables && tables.length === 0 && (
+			{tables && tables.length > 0 && (
 				<>
 					<dl className={styles.resume}>
 						<div className={styles.chiffre}>
