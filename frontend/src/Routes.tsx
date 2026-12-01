@@ -11,14 +11,13 @@ import { SafeRoute } from './SafeRoute';
 import { chargerTable } from './features/table/loader';
 import { CasinoMembersPage } from './features/admin/members/CasinoMembersPage';
 import { StatusPage } from './features/status/StatusPage';
-
+import { CasinoTablesPage } from './features/admin/tables/CasinoTablesPage';
 import { AdminLayout } from './features/admin/AdminLayout';
 import { CasinoLayout } from './features/admin/CasinoLayout';
 import { SignupFortyTwoPage } from './features/auth/SignupFortyTwoPage';
 import {
   AdminHomePage,
   CasinosPage,
-  CasinoTablesPage,
   CasinoTablePage,
   CasinoReservationsPage,
   CasinoSettingsPage,
