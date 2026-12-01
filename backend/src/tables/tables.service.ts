@@ -17,6 +17,8 @@ import {
   TableStatus,
 } from '../generated/prisma/enums';
 import { casinoDay } from '../reservations/casino-day';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { DOMAIN_EVENTS, TableChangedEvent } from '../common/domain-events';
 
 const tableWithSeats = {
   seats: { where: { deletedAt: null }, orderBy: { seatNumber: 'asc' } },
@@ -34,7 +36,10 @@ const ACTIVE_RESERVATION_STATUSES = [
 
 @Injectable()
 export class TablesService {
-  constructor(private readonly prismaService: PrismaService) {}
+  constructor(
+    private readonly prismaService: PrismaService,
+    private readonly events: EventEmitter2,
+  ) {}
   async create(casinoId: string, dto: CreateTableDto) {
     this.assertValidBlinds(dto.smallBlind, dto.bigBlind);
     this.assertValidSeats(dto.variant, dto.maxSeats);
@@ -90,7 +95,7 @@ export class TablesService {
     this.assertValidBlinds(dto.smallBlind, dto.bigBlind);
     this.assertValidSeats(dto.variant, dto.maxSeats);
 
-    return this.prismaService.$transaction(async (tx) => {
+    const updated = await this.prismaService.$transaction(async (tx) => {
       const { count } = await tx.pokerTable.updateMany({
         where: { id, deletedAt: null, maxSeats: table.maxSeats },
         data: { maxSeats: dto.maxSeats },
@@ -147,6 +152,8 @@ export class TablesService {
         include: tableWithSeats,
       });
     });
+    this.emitTableChanged(casinoId, id);
+    return updated;
   }
 
   async deleteTable(casinoId: string, id: string) {
@@ -172,18 +179,22 @@ export class TablesService {
         throw new NotFoundException(`Table with ID ${id} not found`);
       }
     });
+    this.emitTableChanged(casinoId, id);
   }
 
   async updateState(casinoId: string, id: string, dto: TableStateDto) {
     await this.findById(casinoId, id);
-    return await this.prismaService.pokerTable.update({
+    const now = new Date();
+    const table = await this.prismaService.pokerTable.update({
       where: { id },
       data: {
         ...dto,
-        ...(dto.moneyOnTable !== undefined && { moneyUpdatedAt: new Date() }),
+        ...(dto.moneyOnTable !== undefined && { moneyUpdatedAt: now }),
       },
       include: tableWithSeats,
     });
+    this.emitTableChanged(casinoId, id);
+    return table;
   }
 
   async updateSeat(
@@ -195,7 +206,7 @@ export class TablesService {
     const table = await this.findById(casinoId, tableId);
     if (dto.status === SeatStatus.OCCUPIED && table.status !== TableStatus.OPEN)
       throw new ConflictException('This table is not open');
-    return this.prismaService.$transaction(async (tx) => {
+    const updated = await this.prismaService.$transaction(async (tx) => {
       const seat = await tx.seat.findUnique({
         where: { tableId_seatNumber: { tableId, seatNumber } },
       });
@@ -245,6 +256,8 @@ export class TablesService {
         include: tableWithSeats,
       });
     });
+    this.emitTableChanged(casinoId, tableId);
+    return updated;
   }
 
   // Verrouille les places de la table (numéro > afterSeatNumber) jusqu'au
@@ -256,6 +269,13 @@ export class TablesService {
     afterSeatNumber = 0,
   ) {
     await tx.$queryRaw`SELECT id FROM "Seat" WHERE "tableId" = ${tableId} AND "seatNumber" > ${afterSeatNumber} FOR UPDATE`;
+  }
+
+  private emitTableChanged(casinoId: string, tableId: string) {
+    this.events.emit(DOMAIN_EVENTS.TABLE_CHANGED, {
+      casinoId,
+      tableId,
+    } satisfies TableChangedEvent);
   }
 
   // 409 si une des places visées a une réservation active pour la journée

@@ -114,7 +114,33 @@
 		"erreurConflit": "La table a changé entre-temps. La liste a été mise à jour.",
 		"erreurTropDeTentatives": "Trop de tentatives, réessaie dans une minute.",
 		"erreurServeur": "Une erreur est survenue, réessaie plus tard."
-	  }
+	  },
+	"membres": {
+      "ajouterTitre": "Ajouter un membre",
+      "pseudo": "Pseudo",
+      "roleLibelle": "Rôle",
+      "role": {
+        "OWNER": "Owner",
+        "FLOOR": "Floor"
+      },
+      "ajouter": "Ajouter",
+      "ajoutEnCours": "Ajout…",
+      "retirer": "Retirer",
+      "retirerQui": "Retirer {{pseudo}}",
+      "confirmerRetrait": "Retirer {{pseudo}} du personnel ?",
+      "passer": "Passer {{role}}",
+      "passerQui": "Passer {{pseudo}} en {{role}}",
+      "aucun": "Aucun membre pour l'instant.",
+      "erreurChargement": "Impossible de charger le personnel.",
+      "erreurPseudoVide": "Indique un pseudo.",
+      "erreurPseudoInvalide": "Pseudo invalide.",
+      "erreurInterdit": "Tu n'as pas le droit de faire ça.",
+      "erreurIntrouvable": "Aucun utilisateur avec ce pseudo.",
+	  "erreurMembreDisparu": "{{pseudo}} ne fait plus partie du personnel. La liste a été mise à jour.",
+      "erreurDejaMembre": "Cette personne fait déjà partie du personnel. La liste a été mise à jour.",
+      "erreurTropDeTentatives": "Trop de tentatives, réessaie dans une minute.",
+      "erreurServeur": "Une erreur est survenue, réessaie plus tard."
+    }
   },
   "lobby": {
     "complete": "Complète",
@@ -127,7 +153,7 @@
   "entete": {
     "monCompte": "Mon compte"
   },
-    "table": {
+  "table": {
     "erreurChargement": "Impossible de charger cette table, réessaie plus tard.",
     "retour": "Retour au lobby",
     "choisisTaPlace_one": "Choisis ta place · {{count}} libre",
@@ -140,6 +166,14 @@
     "seLever": "Changer de place",
     "confirmer": "Confirmer la place {{place}}",
     "titrePlace": "Place {{place}} · {{table}}"
+  },
+  "statut": {
+    "titre": "État des services",
+    "backend": "Backend",
+    "base": "Base de données",
+    "chargement": "chargement…",
+    "ok": "opérationnel",
+    "panne": "en panne",
+    "inconnu": "inconnu"
   }
 }
-

@@ -45,6 +45,9 @@ jobs:
     - name: Build (frontend)
       run: npm run build -w frontend
 
+    - name: Test (frontend)
+      run: npm test -w frontend -- --run
+
   integration:
     runs-on: ubuntu-latest
     steps:

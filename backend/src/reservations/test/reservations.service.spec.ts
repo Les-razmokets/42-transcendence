@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Prisma } from '../../generated/prisma/client';
 import {
   ReservationStatus,
@@ -68,6 +69,7 @@ describe('ReservationsService', () => {
       providers: [
         ReservationsService,
         { provide: PrismaService, useValue: prismaMock },
+        { provide: EventEmitter2, useValue: { emit: jest.fn() } },
       ],
     }).compile();
     service = moduleRef.get(ReservationsService);
