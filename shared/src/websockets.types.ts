@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { Table } from './tables.js';
 
 export const wsErrorCodeSchema = z.enum([
   'NOT_FOUND',
@@ -24,8 +25,11 @@ export type WsAck = z.infer<typeof wsAckSchema>;
 export const WS_EVENTS = {
   TABLE_JOIN: 'table:join',
   TABLE_LEAVE: 'table:leave',
+  TABLE_STATE: 'table:state',
+  TABLE_REMOVED: 'table:removed',
   STAFF_JOIN: 'staff:join',
   STAFF_LEAVE: 'staff:leave',
+  CASINO_DAY_RESET: 'casino:day-reset',
   PING: 'ping',
   PONG: 'pong',
 } as const;
@@ -38,6 +42,10 @@ export interface TableJoinPayload {
 }
 
 export interface TableLeavePayload {
+  tableId: string;
+}
+
+export interface TableRemovedPayload {
   tableId: string;
 }
 
@@ -64,7 +72,8 @@ export interface WsClientToServerEvents {
 }
 
 export interface WsServerToClientEvents {
-  [WS_EVENTS.PONG]: (
-    payload: { message: string },
-  ) => void;
+  [WS_EVENTS.PONG]: (payload: { message: string }) => void;
+  [WS_EVENTS.TABLE_REMOVED]: (payload: TableRemovedPayload) => void;
+  [WS_EVENTS.TABLE_STATE]: (payload: Table) => void;
+  [WS_EVENTS.CASINO_DAY_RESET]: () => void;
 }
