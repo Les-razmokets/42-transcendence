@@ -28,7 +28,7 @@ export function CarteTableAdmin(props: CarteTableAdminProps) {
 					<span className={`${styles.secondaire} typo-texte-petit`}>{formaterJeu(table)}</span>
 				</div>
 				<Badge variante={ouverte ? 'info' : 'alerte'}>
-					{ouverte ? t('admin.createTables.ouverte') : t('admin.ecranTables.enPause')}
+					{ouverte ? t('admin.ecranTables.ouverte') : t('admin.ecranTables.enPause')}
 				</Badge>
 			</div>
 
@@ -36,12 +36,12 @@ export function CarteTableAdmin(props: CarteTableAdminProps) {
 				<div className={styles.pastilles} aria-hidden="true">
 					{places.map((s) => (
 						<span key={s.id}
-						className={`${styles.pastille} ${s.status === 'FREE' ? styles.libre : styles.occupe}`}
+						className={`${styles.pastille} ${s.status === 'FREE' ? styles.libre : styles.occupee}`}
 						/>
 					))}
 				</div>
 				<span className="typo-texte-fort">
-					{t('adminCasinoSchema.ecranTables.placesLibres', {libres, total: places.length})}
+					{t('admin.ecranTables.placesLibres', {libres, total: places.length})}
 				</span>
 			</div>
 
@@ -51,7 +51,7 @@ export function CarteTableAdmin(props: CarteTableAdminProps) {
 					<span className="typo-texte-fort">{formaterPrix(table.moneyOnTable)}</span>
 				</div>
 
-				<div className={styles.action}>
+				<div className={styles.actions}>
 					<Bouton
 						type="button"
 						variante="secondaire"
@@ -69,7 +69,7 @@ export function CarteTableAdmin(props: CarteTableAdminProps) {
 						className={styles.gerer}
 						aria-label={t('admin.ecranTables.gererQui', {nom: table.name})}
 					>
-						{t('adminCasinoSchema.ecranTables.gerer')}
+						{t('admin.ecranTables.gerer')}
 					</Link>
 				</div>
 			</div>
