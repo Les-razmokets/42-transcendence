@@ -19,3 +19,20 @@ export function canManageCasino(access: CasinoAccess): boolean {
 export function hasAdminAccess(user: MyProfileWithMemberships): boolean {
   return user.role === 'ADMIN' || user.memberships.length > 0;
 }
+
+// ajouter un membre avec ce role: un OWNER n'ajoute que des FLOOR, un ADMIN ajoute les deux
+export function canAddRole(access: CasinoAccess, role: CasinoRole): boolean {
+  if (access === 'ADMIN') return true;
+  return access === 'OWNER' && role === 'FLOOR';
+}
+
+// retirer un membre: un OWNER ne retire que des FLOOR, un ADMIN retire tout le monde
+export function canRemoveMember(access: CasinoAccess, memberRole: CasinoRole): boolean {
+  if (access === 'ADMIN') return true;
+  return access === 'OWNER' && memberRole === 'FLOOR';
+}
+
+// changer le role d'un membre: ADMIN seulement
+export function canChangeRoles(user: MyProfileWithMemberships): boolean {
+  return user.role === 'ADMIN';
+}
