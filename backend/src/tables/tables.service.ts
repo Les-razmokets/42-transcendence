@@ -20,7 +20,7 @@ import { casinoDay } from '../reservations/casino-day';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { DOMAIN_EVENTS, TableChangedEvent } from '../common/domain-events';
 
-export const tableWithSeats = {
+const tableWithSeats = {
   seats: { where: { deletedAt: null }, orderBy: { seatNumber: 'asc' } },
 } satisfies Prisma.PokerTableInclude;
 
