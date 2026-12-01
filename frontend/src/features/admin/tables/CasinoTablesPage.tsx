@@ -1,0 +1,159 @@
+import { useEffect, useState } from 'react';
+import { useParams } from 'react-router';
+import { useTranslation } from 'react-i18next';
+import type { Table } from '@transcendence/shared';
+import { Bouton, Notification } from '@/design-system';
+import { ApiError } from '@/lib/api';
+import { formaterPrix } from '@/lib/format';
+import { useCurrentUser } from '../useCurrentUser';
+import { canManageCasino, getCasinoAccess } from '../access';
+import { getTables, updateTableState } from './api';
+import { cleErreurTable } from './errors';
+import { CarteTableAdmin } from './CarteTableAdmin';
+import { NouvelleTable } from './NouvelleTable';
+import styles from './Tables.module.css';
+
+export function CasinoTablesPage() {
+	const {t} = useTranslation();
+	const user = useCurrentUser();
+	const {casinoId = ''} = useParams();
+
+	const [tables, setTables] = useState<Table[] | null>(null);
+	const [erreurChargement, setErreurChargement] = useState(false);
+
+	const [erreurAction, setErreurAction] = useState<string | null>(null);
+	const [enCours, setEnCours] = useState<string | null>(null);
+
+	const [formulaireOuvert, setFormulaireOuvert] = useState(false);
+
+	useEffect(() => {
+		let annule = false;
+
+		async function charger() {
+			setTables(null);
+			setErreurChargement(false);
+			try {
+				const liste = await getTables(casinoId);
+				if (!annule)
+					setTables(liste);
+			}
+			catch {
+				if (!annule)
+					setErreurChargement(true);
+			}
+		}
+		charger();
+		return () => {annule = true;};
+	}, [casinoId]);
+
+	if (!user)
+		return null;
+
+	const access = getCasinoAccess(user, casinoId);
+
+	async function recharger() {
+		try {
+			setTables(await getTables(casinoId));
+		}
+		catch {
+			// garde l'ancienne liste
+		}
+	}
+
+	async function basculer(table: Table) {
+		setErreurAction(null);
+		setEnCours(table.id);
+		try {
+			const modifiee = await updateTableState(casinoId, table.id, {
+				status: table.status === 'OPEN' ? 'PAUSED' : 'OPEN',
+			});
+			setTables((liste) => liste?.map((x) => (x.id === modifiee.id ? modifiee : x)) ?? null);
+		}
+		catch (err) {
+			setErreurAction(t(cleErreurTable(err)));
+			if (err instanceof ApiError && (err.status === 404 || err.status === 409))
+				await recharger();
+		}
+		finally{
+			setEnCours(null);
+		}
+	}
+
+	function ajouterTable(table: Table) {
+		setTables((liste) =>
+			[...(liste ?? []), table].sort((a, b) => a.name.localeCompare(b.name)),
+		);
+	}
+
+	const ouvertes = tables?.filter((x) => x.status === 'OPEN') ?? [];
+	const totalPlaces = ouvertes.reduce((somme, x) => somme + x.seats.length, 0);
+	const placesLibres = ouvertes.reduce(
+		(somme, x) => somme + x.seats.filter((s) => s.status === 'FREE').length,
+		0,
+	);
+	const argent = ouvertes.reduce((somme, x) => somme + x.moneyOnTable, 0);
+
+	return (
+		<section className={styles.page}>
+			<div className={styles.haut}>
+				<h1 className="typo-titre-1">{t('admin.tables')}</h1>
+				{canManageCasino(access) && (
+					<Bouton type="button" onClick={() => setFormulaireOuvert(true)}>
+						{t('admin.ecranTables.nouvelleTable')}
+					</Bouton>
+				)}
+			</div>
+
+			{erreurAction && <Notification variante="erreur">{erreurAction}</Notification>}
+
+			{erreurChargement && (
+				<Notification variante="erreur">{t('admin.ecranTables.erreurChargement')}</Notification>
+			)}
+
+			{tables?.length === 0 && (
+				<p className="typo-texte-base">{t('admin.ecranTables.aucune')}</p>
+			)}
+
+			{tables && tables.length === 0 && (
+				<>
+					<dl className={styles.resume}>
+						<div className={styles.chiffre}>
+							<dt className={`${styles.secondaire} typo-texte-petit`}>{t('admin.ecranTables.resumeOuvertes')}</dt>
+							<dd className="typo-titre-2">{ouvertes.length} / {tables.length}</dd>
+						</div>
+						<div className={styles.chiffre}>
+							<dt className={`${styles.secondaire} typo-texte-petit`}>{t('admin.ecranTables.resumePlaces')}</dt>
+							<dd className="typo-titre-2">{placesLibres} / {totalPlaces}</dd>
+						</div>
+						<div className={styles.chiffre}>
+							<dt className={`${styles.secondaire} typo-texte-petit`}>{t('admin.ecranTables.resumeArgent')}</dt>
+							<dd className="typo-titre-2">{formaterPrix(argent)}</dd>
+						</div>
+					</dl>
+
+					<ul className={styles.grille}>
+						{tables.map((table) => (
+							<li key={table.id}>
+								<CarteTableAdmin
+									table={table}
+									lienGerer={`/admin/casinos/${casinoId}/tables/${table.id}`}
+									enCours={enCours === table.id}
+									onBasculer={basculer}
+								/>
+							</li>
+						))}
+					</ul>
+				</>
+			)}
+
+			{canManageCasino(access) && (
+				<NouvelleTable
+					open={formulaireOuvert}
+					casinoId={casinoId}
+					onClose={() => setFormulaireOuvert(false)}
+					onCree={ajouterTable}
+				/>
+			)}
+		</section>
+	);
+}

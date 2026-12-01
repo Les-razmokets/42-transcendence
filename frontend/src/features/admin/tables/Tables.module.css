@@ -132,3 +132,53 @@
   .blindes > * {
 	flex: 1 1 160px;
   }
+
+  .page {
+	display: flex;
+	flex-direction: column;
+	gap: var(--espace-24);
+  }
+
+  .haut {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--espace-16);
+  }
+
+  .haut h1 {
+	margin: 0;
+  }
+
+  .resume {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--espace-12);
+	margin: 0;
+  }
+
+  .chiffre {
+	flex: 1 1 160px;
+	display: flex;
+	flex-direction: column;
+	gap: var(--espace-4);
+	padding: var(--espace-16);
+	background: var(--fond-surface);
+	border: 1px solid var(--bordure-subtile);
+	border-radius: var(--rayon-m);
+  }
+
+  .chiffre dt,
+  .chiffre dd {
+	margin: 0;
+  }
+
+  .grille {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+	gap: var(--espace-16);
+  }

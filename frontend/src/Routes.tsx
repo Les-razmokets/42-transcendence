@@ -9,14 +9,13 @@ import { NotFoundPage } from './features/NotFoundPage';
 import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage';
 import { SafeRoute } from './SafeRoute';
 import { chargerTable } from './features/table/loader';
-
+import { CasinoTablesPage } from './features/admin/tables/CasinoTablesPage';
 import { AdminLayout } from './features/admin/AdminLayout';
 import { CasinoLayout } from './features/admin/CasinoLayout';
 import { SignupFortyTwoPage } from './features/auth/SignupFortyTwoPage';
 import {
   AdminHomePage,
   CasinosPage,
-  CasinoTablesPage,
   CasinoTablePage,
   CasinoReservationsPage,
   CasinoMembersPage,

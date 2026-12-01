@@ -4,7 +4,7 @@ import type { PokerVariant, Table } from '@transcendence/shared';
 import { Bouton, BoutonRadio, ChampSaisie, Notification } from '@/design-system';
 import { Modale } from '@/design-system/composites/Modale';
 import { createTable } from './api';
-import { cleErreurTable } from './errors';
+import { cleErreurCreation } from './errors';
 import {
 	placesMax,
 	validerTable,
@@ -74,7 +74,7 @@ export function NouvelleTable(props: NouvelleTableProps) {
 			fermer();
 		}
 		catch(err) {
-			setErreurServeur(t(cleErreurTable(err)));
+			setErreurServeur(t(cleErreurCreation(err)));
 		}
 		finally {
 			setEnvoi(false);
@@ -87,11 +87,11 @@ export function NouvelleTable(props: NouvelleTableProps) {
 		title={t('admin.ecranTables.titreFormulaire')}
 		actions={
 			<>
-			<Bouton type="button" variante={"secondaire"} onClick={fermer}>
+			<Bouton type="button" variante="secondaire" onClick={fermer}>
 				{t('admin.ecranTables.annuler')}
 			</Bouton>
 			<Bouton type="submit" form={idFormulaire} disabled={envoi}>
-				{envoi ? t('admin.ecranTables.creation') : t('admin.ecranTables.cree')}
+				{envoi ? t('admin.ecranTables.creation') : t('admin.ecranTables.creer')}
 			</Bouton>
 			</>
 			}
@@ -115,7 +115,7 @@ export function NouvelleTable(props: NouvelleTableProps) {
 									checked={champs.variante === v}
 									onChange={() => modifier('variante', v)}
 								/>
-								{t(`admin.ecranTables.variante.${v}`)}
+								{t(`admin.ecranTables.variantes.${v}`)}
 							</label>
 						))}
 					</div>

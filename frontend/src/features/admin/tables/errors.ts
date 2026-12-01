@@ -18,3 +18,9 @@ export function cleErreurTable(err: unknown): string {
 			return 'admin.ecranTables.erreurServeur';
 	}
 }
+
+export function cleErreurCreation(err: unknown): string {
+	if (err instanceof ApiError && (err.status === 404 || err.status === 409))
+	  return 'admin.ecranTables.erreurServeur';
+	return cleErreurTable(err);
+}

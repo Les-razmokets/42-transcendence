@@ -11,7 +11,7 @@ export type NouvelleTable = {
 
 export type EtatTable = {
 	status?: TableStatus;
-	moneyOnTable: number;
+	moneyOnTable?: number;
 }
 
 function chemin(casinoId: string, tableId?: string) {
