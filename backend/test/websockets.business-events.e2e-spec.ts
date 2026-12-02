@@ -20,6 +20,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { COOKIE_NAME } from '../src/auth/utils/cookie';
 import { WebsocketsGateway } from '../src/websockets/websockets.gateway';
 import { ReservationsService } from '../src/reservations/reservations.service';
+import { TablesService } from '../src/tables/tables.service';
 import { tableRoom } from '../src/websockets/utils/rooms';
 import { CasinoRole, ReservationStatus } from '../src/generated/prisma/client';
 
@@ -58,7 +59,7 @@ const ACK_MS = 3000;
 const EVENT_MS = 2000; // max wait for a message that must come
 const SILENCE_MS = 400; // window that must stay silent
 
-type Ack = { ok: boolean; code?: string };
+type Ack = { ok: boolean; code?: string; snapshot?: TableMsg };
 type TableMsg = {
   id: string;
   casinoId: string;
@@ -77,6 +78,7 @@ describe('WebSocket business events (e2e)', () => {
   let prisma: PrismaService;
   let gateway: WebsocketsGateway;
   let reservations: ReservationsService;
+  let tables: TablesService;
   let url: string;
   let ORIGIN: string;
   const opened: ClientSocket[] = [];
@@ -159,7 +161,7 @@ describe('WebSocket business events (e2e)', () => {
     const s = await connectAs(who);
     await expect(
       ask(s, 'table:join', { casinoId, tableId }),
-    ).resolves.toStrictEqual({ ok: true });
+    ).resolves.toMatchObject({ ok: true, snapshot: { id: tableId } });
     return s;
   };
   const watchStaff = async (who: UserKey, casinoId: string) => {
@@ -276,6 +278,7 @@ describe('WebSocket business events (e2e)', () => {
     prisma = app.get(PrismaService);
     gateway = app.get(WebsocketsGateway);
     reservations = app.get(ReservationsService);
+    tables = app.get(TablesService);
     expect(process.env.FRONTEND_URL).toBeTruthy();
     ORIGIN = process.env.FRONTEND_URL as string;
 
@@ -645,7 +648,7 @@ describe('WebSocket business events (e2e)', () => {
       const other = await createTable(casinoA);
       await expect(
         ask(watcher, 'table:join', { casinoId: casinoA, tableId: other.id }),
-      ).resolves.toStrictEqual({ ok: true });
+      ).resolves.toMatchObject({ ok: true, snapshot: { id: other.id } });
     });
 
     it('a refused DELETE (FLOOR is not OWNER) sends nothing and empties nothing', async () => {
@@ -709,6 +712,172 @@ describe('WebSocket business events (e2e)', () => {
       const msg = next(watcher, 'table:state');
       await walkIn(t.id, 2).expect(200);
       await expect(msg).resolves.toBeDefined();
+    });
+  });
+  // ============================================================ issue 6: snapshot
+  describe('table:join snapshot (issue 6)', () => {
+    const joinAck = (s: ClientSocket, casinoId: string, tableId: string) =>
+      ask(s, 'table:join', { casinoId, tableId });
+
+    it('ack is exactly { ok, snapshot }, snapshot === the HTTP GET at that moment', async () => {
+      const t = await createTable(casinoA);
+      await walkIn(t.id, 2).expect(200);
+      const s = await connectAs('player');
+      const ack = await joinAck(s, casinoA, t.id);
+      expect(Object.keys(ack).sort()).toEqual(['ok', 'snapshot']);
+      const got = await http('player')
+        .get(`/casinos/${casinoA}/tables/${t.id}`)
+        .expect(200);
+      expect(ack.snapshot).toStrictEqual(got.body);
+    });
+
+    it('snapshot has exactly the contract keys (same as table:state)', async () => {
+      const t = await createTable(casinoA);
+      const s = await connectAs('player');
+      const ack = await joinAck(s, casinoA, t.id);
+      expect(Object.keys(ack.snapshot as object).sort()).toEqual(
+        Object.keys(tableSchema.shape).sort(),
+      );
+      expect(() => tableSchema.strict().parse(ack.snapshot)).not.toThrow();
+    });
+
+    it('snapshot and the next table:state have the same shape', async () => {
+      const t = await createTable(casinoA);
+      const s = await connectAs('player');
+      const ack = await joinAck(s, casinoA, t.id);
+      const msg = next<TableMsg>(s, 'table:state');
+      await walkIn(t.id, 1).expect(200);
+      const [state] = await msg;
+      expect(Object.keys(state).sort()).toEqual(
+        Object.keys(ack.snapshot as object).sort(),
+      );
+    });
+
+    it('missed while disconnected -> reconnect + rejoin -> the snapshot has the change', async () => {
+      const t = await createTable(casinoA);
+      const first = await watchTable('player', casinoA, t.id);
+      first.disconnect();
+      await sleep(50);
+      await walkIn(t.id, 4).expect(200);
+      await http('floorA')
+        .patch(`/casinos/${casinoA}/tables/${t.id}/state`, {
+          moneyOnTable: 321,
+        })
+        .expect(200);
+      const again = await connectAs('player');
+      const ack = await joinAck(again, casinoA, t.id);
+      expect(ack.ok).toBe(true);
+      expect(ack.snapshot?.moneyOnTable).toBe(321);
+      expect(ack.snapshot?.seats.find((x) => x.seatNumber === 4)?.status).toBe(
+        'OCCUPIED',
+      );
+    });
+
+    it('a change right after the ack is delivered as table:state (nothing lost)', async () => {
+      const t = await createTable(casinoA);
+      const s = await connectAs('player');
+      const msg = next<TableMsg>(s, 'table:state');
+      await joinAck(s, casinoA, t.id);
+      await walkIn(t.id, 3).expect(200);
+      const [state] = await msg;
+      expect(state.seats.find((x) => x.seatNumber === 3)?.status).toBe(
+        'OCCUPIED',
+      );
+    });
+
+    it.each<[string, () => Promise<[string, string]>]>([
+      [
+        'missing table',
+        async () => [casinoA, '99999999-9999-4999-8999-999999999999'],
+      ],
+      [
+        'table of another casino',
+        async () => [casinoB, (await createTable(casinoA)).id],
+      ],
+      [
+        'deleted table',
+        async () => {
+          const t = await createTable(casinoA);
+          await prisma.pokerTable.update({
+            where: { id: t.id },
+            data: { deletedAt: new Date() },
+          });
+          return [casinoA, t.id];
+        },
+      ],
+    ])(
+      'refused (%s) -> exactly NOT_FOUND, no snapshot, not in the room',
+      async (_l, make) => {
+        const [casinoId, tableId] = await make();
+        const s = await connectAs('player');
+        await expect(joinAck(s, casinoId, tableId)).resolves.toStrictEqual({
+          ok: false,
+          code: 'NOT_FOUND',
+        });
+        expect(await idsIn(tableRoom(tableId))).not.toContain(s.id);
+      },
+    );
+
+    it('staff:join is unchanged: exactly { ok: true }, no snapshot', async () => {
+      const s = await connectAs('floorA');
+      await expect(
+        ask(s, 'staff:join', { casinoId: casinoA }),
+      ).resolves.toStrictEqual({ ok: true });
+    });
+
+    it('DB down during the join -> exactly INTERNAL, not in the room', async () => {
+      jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      const t = await createTable(casinoA);
+      const s = await connectAs('player');
+      jest
+        .spyOn(tables, 'findById')
+        .mockRejectedValueOnce(new Error('connection refused'));
+      await expect(joinAck(s, casinoA, t.id)).resolves.toStrictEqual({
+        ok: false,
+        code: 'INTERNAL',
+      });
+      expect(await idsIn(tableRoom(t.id))).not.toContain(s.id);
+    });
+
+    it('a row that breaks the contract -> INTERNAL, not in the room', async () => {
+      jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      const t = await createTable(casinoA);
+      const s = await connectAs('player');
+      const real = await tables.findById(casinoA, t.id);
+      jest
+        .spyOn(tables, 'findById')
+        .mockResolvedValueOnce({ ...real, status: 'BROKEN' } as never);
+      await expect(joinAck(s, casinoA, t.id)).resolves.toStrictEqual({
+        ok: false,
+        code: 'INTERNAL',
+      });
+      expect(await idsIn(tableRoom(t.id))).not.toContain(s.id);
+    });
+
+    it('already watching, then a failing rejoin -> OUT of the room, hears nothing more', async () => {
+      jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      const t = await createTable(casinoA);
+      const s = await watchTable('player', casinoA, t.id);
+      jest
+        .spyOn(tables, 'findById')
+        .mockRejectedValueOnce(new Error('connection refused'));
+      await expect(joinAck(s, casinoA, t.id)).resolves.toStrictEqual({
+        ok: false,
+        code: 'INTERNAL',
+      });
+      expect(await idsIn(tableRoom(t.id))).not.toContain(s.id);
+      const rec = record(s);
+      await walkIn(t.id, 1).expect(200);
+      expect(await rec.done()).toEqual([]);
+    });
+
+    it('a refused join does not cost the socket its OTHER rooms', async () => {
+      const t = await createTable(casinoA);
+      const s = await watchTable('player', casinoA, t.id);
+      await expect(
+        joinAck(s, casinoA, '99999999-9999-4999-8999-999999999999'),
+      ).resolves.toMatchObject({ ok: false });
+      expect(await idsIn(tableRoom(t.id))).toContain(s.id);
     });
   });
 });

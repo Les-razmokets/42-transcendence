@@ -1,11 +1,11 @@
-import { z } from "zod";
-import { tableSchema, type Table } from "./tables.js";
+import { z } from 'zod';
+import { tableSchema, type Table } from './tables.js';
 
 export const wsErrorCodeSchema = z.enum([
-  "NOT_FOUND",
-  "INVALID",
-  "INTERNAL",
-  "RATE_LIMITED",
+  'NOT_FOUND',
+  'INVALID',
+  'INTERNAL',
+  'RATE_LIMITED',
 ]);
 
 export type WsErrorCode = z.infer<typeof wsErrorCodeSchema>;
@@ -15,7 +15,7 @@ export const wsAckFailureSchema = z.object({
   code: wsErrorCodeSchema,
 });
 
-export const wsAckSchema = z.discriminatedUnion("ok", [
+export const wsAckSchema = z.discriminatedUnion('ok', [
   z.object({
     ok: z.literal(true),
   }),
@@ -24,7 +24,7 @@ export const wsAckSchema = z.discriminatedUnion("ok", [
 
 export type WsAck = z.infer<typeof wsAckSchema>;
 
-export const tableJoinAckSchema = z.discriminatedUnion("ok", [
+export const tableJoinAckSchema = z.discriminatedUnion('ok', [
   z.object({
     ok: z.literal(true),
     snapshot: tableSchema,

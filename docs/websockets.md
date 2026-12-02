@@ -2,7 +2,7 @@
 
 Ce document décrit le temps réel du projet : ce qui existe déjà, ce qui arrive dans les prochaines issues, ce que le backend métier (tables, réservations) doit fournir, et ce que le frontend peut et doit faire. Rédigé avec l'aide d'une IA (Claude), à relire et valider par l'équipe.
 
-État au 2026-12-01 : issues 1, 2, 3 et 5 terminées (connexion, authentification, rooms, événements métier). Chaque changement d'une table (places, statut, blindes, argent) arrive en temps réel dans la room de la table et dans la room staff du casino.
+État au 2026-12-02 : issues 1, 2, 3, 5 et 6 terminées (connexion, authentification, rooms, événements métier, snapshot au join). `table:join` renvoie l'état complet de la table ; ensuite, chaque changement (places, statut, blindes, argent) arrive en temps réel dans la room de la table et dans la room staff du casino.
 
 ## En bref
 
@@ -14,7 +14,7 @@ Ce document décrit le temps réel du projet : ce qui existe déjà, ce qui arri
 | Rejoindre / quitter la room d'une table (`table:join`, `table:leave`) | ✅ prêt | 3 |
 | Rejoindre / quitter la room staff d'un casino (`staff:join`, `staff:leave`) | ✅ prêt | 3 |
 | Événements métier : état complet de la table, table supprimée, fin de journée (5 h) | ✅ prêt | 5 |
-| Photo de l'état de la table au moment du join (snapshot) | ⬜ à faire | 6 |
+| Photo de l'état de la table au moment du join (snapshot) | ✅ prêt | 6 |
 | Exclusion de la room staff quand un membre est retiré ; fermeture des sockets au logout | ⬜ à faire | 7 |
 | Notifications personnelles (paiement confirmé, réservation expirée) | ⬜ reporté, seulement si on a le temps | 8 |
 | Limite de débit (rate limiting) par utilisateur sur les joins | ⬜ reporté (le code `RATE_LIMITED` existe mais n'est jamais envoyé) | — |
@@ -58,7 +58,7 @@ Tout est dans [`shared/src/websockets.types.ts`](../shared/src/websockets.types.
 
 | Événement | Payload | Réponse (ack) |
 |---|---|---|
-| `table:join` | `{ casinoId, tableId }` (UUID) | `{ ok: true }` ou `{ ok: false, code }` |
+| `table:join` | `{ casinoId, tableId }` (UUID) | `{ ok: true, snapshot }` (`snapshot` : `Table`, même forme que `table:state`) ou `{ ok: false, code }`. **`ok: false` = pas dans la room**, même après un join précédent réussi |
 | `table:leave` | `{ tableId }` (UUID) | **aucune** (fire-and-forget) |
 | `staff:join` | `{ casinoId }` (UUID) | `{ ok: true }` ou `{ ok: false, code }` |
 | `staff:leave` | `{ casinoId }` (UUID) | **aucune** |
@@ -93,7 +93,7 @@ Résumé de l'en-tête de [`websockets.gateway.ts`](../backend/src/websockets/we
 
 - Réussir en **retournant** l'ack, échouer en **lançant** `WebSocketsException(code, raison)`. Ne jamais retourner `{ ok: false }` soi-même (rien ne serait loggué). `INTERNAL` est réservé au filtre.
 - Le payload est une **classe DTO** (`dto/websockets.dto.ts`), pas une interface : sinon rien n'est validé.
-- Un handler qui retourne un objet déclare `@SerializeOptions({ schema: wsAckSchema })` : l'intercepteur global de sérialisation s'applique aussi aux WebSockets et rejette toute réponse non déclarée.
+- Un handler qui retourne un objet déclare son schéma d'ack avec `@SerializeOptions` (`wsAckSchema`, ou `tableJoinAckSchema` pour `table:join`) : l'intercepteur global de sérialisation s'applique aussi aux WebSockets et rejette toute réponse non déclarée (chaque succès deviendrait `INTERNAL`).
 - Ne jamais retourner un objet avec un champ `event` (Nest l'émettrait comme un événement au lieu de répondre à l'ack).
 - Les permissions se vérifient **dans le handler** : `@Roles()` sur un handler WS lève une erreur exprès.
 - Les erreurs HTTP de Nest (`NotFoundException`…) dans un handler WS deviennent `INTERNAL` : les traduire explicitement.
@@ -106,8 +106,9 @@ Résumé de l'en-tête de [`websockets.gateway.ts`](../backend/src/websockets/we
 |---|---|---|
 | 1–2 | Gateway, handshake (Origin + cookie), room `user:<id>`, expiration, filtre de logs | `websockets.gateway.ts`, `websockets.logging-exception-filter.ts` |
 | 4 (minimal) | Contrat partagé : `WS_EVENTS`, payloads, `wsAckSchema` / `WsAck`, codes, maps typées client↔serveur | `shared/src/websockets.types.ts`, `utils/websockets.types.ts` |
-| 3 | `table:join/leave`, `staff:join/leave`, DTO, `WebSocketsException`, filtre qui répond par l'ack, vérification d'accès aux tables | `websockets.gateway.ts`, `websockets.join-table.service.ts`, `dto/`, `utils/` |
+| 3 | `table:join/leave`, `staff:join/leave`, DTO, `WebSocketsException`, filtre qui répond par l'ack, vérification d'accès aux tables | `websockets.gateway.ts`, `dto/`, `utils/` |
 | 5 | Émissions des événements de domaine (Fred) ; listener qui relit la table, valide avec `tableSchema` et envoie `table:state` / `table:removed` / `casino:day-reset` | `common/domain-events.ts`, `websockets.listener.ts`, `shared/src/websockets.types.ts` |
+| 6 | Snapshot dans l'ack de `table:join` (`tableJoinAckSchema`), accès + snapshot via `TablesService.findById`, sortie de la room sur tout échec | `websockets.gateway.ts`, `shared/src/websockets.types.ts` |
 
 Tests : unitaires dans `backend/src/websockets/tests/`, e2e dans `backend/test/websockets.*.e2e-spec.ts`. Lancer les e2e comme le Makefile :
 
@@ -136,14 +137,18 @@ Décisions :
 - **Table supprimée** (`findById` lève `NotFoundException` : supprimée, introuvable, ou casino supprimé) : événement `table:removed { tableId }` dans les deux rooms, puis les sockets sont sorties de `table:<id>`.
 - **Cron de 5 h** : un seul événement global `casino.day-reset`, envoyé à **toutes** les sockets ; le front recharge.
 - **Réservations** : aucun événement temps réel. La règle des 2 heures reste une vérification HTTP.
-- **Événements manqués** : rien avant l'issue 6 (voir section 5).
+- **Événements manqués** : corrigé par le snapshot de l'issue 6 (refaire le join à chaque `connect`).
 
-### Issue 6 : snapshot au join
+### Issue 6 : snapshot au join (terminée)
 
-- `table:join` renverra `{ ok: true, snapshot }` : l'état de la table et de ses places au moment du join, pour que le front n'ait pas à faire un GET séparé.
-- La vérification d'accès passera de `WsTableJoinService` à `TablesService.findById` (déjà exporté et utilisé par le listener), qui charge déjà les places.
-- Le snapshot sera ajouté à `wsAckSchema`, avec la même forme que les événements de l'issue 5 (`tableSchema`).
-- Ordre des messages : si un événement arrive pendant le join, il faudra savoir s'il est plus récent que le snapshot. À décider en issue 6 (probablement un numéro de version croissant).
+`table:join` renvoie `{ ok: true, snapshot }` : l'état complet de la table au moment du join. Décisions :
+
+- **Un schéma d'ack dédié**, `tableJoinAckSchema` (succès = `{ ok: true, snapshot }`, échec = le même que les autres) ; `staff:join` garde `wsAckSchema`. Le côté échec est partagé (`wsAckFailureSchema`).
+- **Une seule lecture** : `TablesService.findById` fait la vérification d'accès **et** charge le snapshot. `WsTableJoinService` est supprimé. `NotFoundException` → `NOT_FOUND`, avec une raison de log qui nomme la table et le casino.
+- **Join d'abord, lecture ensuite** : un changement entre les deux est soit dans le snapshot, soit envoyé en `table:state`. Lire puis joindre pourrait le perdre.
+- **Course acceptée** : un `table:state` plus récent peut, dans une fenêtre de quelques millisecondes, arriver **avant** l'ack (donc avant un snapshot plus ancien). L'écran reste alors en retard jusqu'au changement suivant. Jugé acceptable pour le projet (une version par table coûterait des changements dans toutes les transitions).
+- **`parse()` du snapshot** avec `tableSchema` dans le handler : une ligne qui casse le contrat donne `INTERNAL`, jamais un snapshot à moitié valide.
+- **Tout échec après le join sort la socket de la room** (introuvable, base indisponible, ligne invalide), même si elle y était déjà grâce à un join précédent : `ok: false` veut toujours dire « pas dans la room ».
 
 ### Issue 7 : révocation
 
@@ -217,27 +222,28 @@ Les réservations (création, annulation, expiration, no-show) n'émettent **rie
    - `socket.disconnect()` au logout (le serveur ne le fait pas encore, issue 7) ;
    - `connect_error` avec `unauthorized` → session absente ou invalide : renvoyer vers le login, ne pas boucler ;
    - `disconnect` avec la raison `io server disconnect` → session expirée : renvoyer vers le login.
-3. **Page d'une table** : au montage, `table:join { casinoId, tableId }` avec un délai ; au démontage, `table:leave { tableId }` (simple `emit`, pas d'ack). **Refaire le join à chaque `connect`.**
+3. **Page d'une table** : au montage, `table:join { casinoId, tableId }` avec un délai ; au démontage, `table:leave { tableId }` (simple `emit`, pas d'ack). **Refaire le join à chaque `connect`** : l'ack redonne l'état à jour, ce qui rattrape ce qui a été manqué pendant la coupure.
    ```ts
    const ack = await socket
      .timeout(5000)
      .emitWithAck(WS_EVENTS.TABLE_JOIN, { casinoId, tableId }); // rejette au timeout
-   if (!ack.ok) showError(t(`ws.errors.${ack.code}`));
+   if (!ack.ok) return showError(t(`ws.errors.${ack.code}`)); // pas dans la room
+   setTable(ack.snapshot); // après le test sur ok, TypeScript sait que snapshot existe
    ```
 4. **Page staff d'un casino** : pareil avec `staff:join { casinoId }` / `staff:leave { casinoId }`. Un refus (`NOT_FOUND`) veut dire « pas staff ici » : ne pas afficher la page.
 5. **Traductions** : une clé de locale par code (`NOT_FOUND`, `INVALID`, `INTERNAL`, `RATE_LIMITED`) plus le timeout. Le serveur n'envoie jamais de texte.
 6. **`useEffect`** : chaque `socket.on(...)` a son `socket.off(...)` dans le cleanup. En mode Strict de React, le double montage fait deux joins : c'est sans danger (joindre deux fois est sans effet).
-7. **Données affichées** : charger la table et ses places en HTTP (`GET /api/casinos/:casinoId/tables/:id`) au premier affichage, puis :
+7. **Données affichées** : page d'une table, l'état initial vient de `ack.snapshot` (plus besoin du GET) ; page staff, charger la liste des tables en HTTP (`GET /api/casinos/:casinoId/tables`). Puis :
    - `table:state` → **remplacer** la table affichée par le payload (c'est l'état complet, pas un delta) ; sur la page staff, remplacer la ligne dont l'`id` correspond ;
    - `table:removed { tableId }` → page de la table : prévenir et quitter la page (la socket n'est plus dans la room) ; page staff : retirer la ligne ;
-   - `casino:day-reset` → recharger les données de la page en HTTP.
-8. **Limite connue (jusqu'à l'issue 6)** : une socket déconnectée quelques secondes rate les événements ; l'écran peut rester en retard jusqu'au changement suivant ou un rafraîchissement.
+   - `casino:day-reset` → recharger les données de la page (page table : refaire le `table:join` ; page staff : le GET).
+8. **Ordre** : appliquer le snapshot de l'ack, puis chaque `table:state` qui suit. Limite connue : dans une fenêtre de quelques millisecondes, un `table:state` plus récent peut arriver avant l'ack ; l'écran reste alors en retard jusqu'au changement suivant.
+9. **Page staff après une coupure** : `staff:join` ne renvoie pas de snapshot ; refaire le GET de la liste à chaque `connect` pour rattraper les événements manqués.
 
 ### Ce qui changera avec les prochaines issues
 
 | Issue | Changement côté front |
 |---|---|
-| 6 | L'ack de `table:join` contiendra `snapshot` : il pourra remplacer le GET initial et corriger la limite des événements manqués (refaire le join à chaque `connect` redonne l'état à jour). Prévoir de lire `ack.snapshot` quand il apparaît dans le type. |
 | 7 | Le serveur fermera lui-même les sockets au logout et sortira de la room staff un membre retiré : gérer la sortie de la page staff. |
 | 8 | Éventuellement des notifications personnelles (paiement, réservation expirée) : sinon, polling. |
 

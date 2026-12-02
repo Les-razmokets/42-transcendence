@@ -43,6 +43,9 @@ const ACK_MS = 3000;
 
 type Ack = { ok: boolean; code?: string };
 
+// Issue 6: a successful table:join carries the table snapshot (checked in detail
+// in websockets.business-events.e2e-spec.ts); here only its presence matters.
+const JOINED = { ok: true, snapshot: expect.any(Object) };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 describe('WebSocket rooms: table:join (e2e)', () => {
@@ -216,11 +219,11 @@ describe('WebSocket rooms: table:join (e2e)', () => {
 
   // ---------------------------------------------------------------- success
   describe('allowed', () => {
-    it('valid join -> ack is exactly { ok: true } (global interceptors included)', async () => {
+    it('valid join -> ack is exactly { ok: true, snapshot } (global interceptors included)', async () => {
       const s = await connectAs('ann');
       await expect(
         joinTable(s, { casinoId: liveCasino, tableId: tableA }),
-      ).resolves.toStrictEqual({ ok: true });
+      ).resolves.toStrictEqual(JOINED);
     });
 
     it('after the ack, the socket really is in table:<tableId>', async () => {
@@ -233,14 +236,14 @@ describe('WebSocket rooms: table:join (e2e)', () => {
       const s = await connectAs('ben');
       await expect(
         joinTable(s, { casinoId: liveCasino, tableId: tableA }),
-      ).resolves.toStrictEqual({ ok: true });
+      ).resolves.toStrictEqual(JOINED);
     });
 
     it('joining twice is harmless: ok twice, in the room once', async () => {
       const s = await connectAs('ann');
       const payload = { casinoId: liveCasino, tableId: tableA };
-      await expect(joinTable(s, payload)).resolves.toStrictEqual({ ok: true });
-      await expect(joinTable(s, payload)).resolves.toStrictEqual({ ok: true });
+      await expect(joinTable(s, payload)).resolves.toStrictEqual(JOINED);
+      await expect(joinTable(s, payload)).resolves.toStrictEqual(JOINED);
       const ids = await socketIdsIn(tableRoom(tableA));
       expect(ids.filter((id) => id === s.id)).toHaveLength(1);
     });
@@ -318,7 +321,7 @@ describe('WebSocket rooms: table:join (e2e)', () => {
       expect(s.connected).toBe(true);
       await expect(
         joinTable(s, { casinoId: liveCasino, tableId: tableA }),
-      ).resolves.toStrictEqual({ ok: true });
+      ).resolves.toStrictEqual(JOINED);
     });
   });
 
@@ -388,7 +391,7 @@ describe('WebSocket rooms: table:join (e2e)', () => {
       expect(s.connected).toBe(true);
       await expect(
         joinTable(s, { casinoId: liveCasino, tableId: tableA }),
-      ).resolves.toStrictEqual({ ok: true });
+      ).resolves.toStrictEqual(JOINED);
     });
 
     it('rooms are lost on reconnect: the new socket must join again', async () => {
@@ -414,7 +417,7 @@ describe('WebSocket rooms: table:join (e2e)', () => {
       );
       expect(acks).toHaveLength(20);
       acks.forEach((ack, i) =>
-        expect(ack).toStrictEqual(i % 2 ? { ok: true } : NOT_FOUND),
+        expect(ack).toStrictEqual(i % 2 ? JOINED : NOT_FOUND),
       );
     });
   });
