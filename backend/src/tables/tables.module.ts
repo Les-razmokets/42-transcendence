@@ -7,5 +7,6 @@ import { CasinosModule } from '../casinos/casinos.module';
   controllers: [TablesController],
   providers: [TablesService],
   imports: [CasinosModule],
+  exports: [TablesService],
 })
 export class TablesModule {}
