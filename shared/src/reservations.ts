@@ -4,7 +4,6 @@ import { ReservationStatus } from './enums.js';
 
 // response schema for a reservation
 // not exposed:
-// not exposed:
 // - seat / user / notifications: relations, not loaded without `include`
 //   (seatId / userId are enough for the front for now)
 // - payment: not embedded, exposed by the /payments routes (see payments.ts)
@@ -24,7 +23,6 @@ export const reservationSchema = z.object({
   leftAt: isoDate.nullable(),
   cancelledAt: isoDate.nullable(),
   status: z.enum(ReservationStatus),
-// - payment: not embedded, exposed by the /payments routes (see payments.ts)
 });
 export type Reservation = z.infer<typeof reservationSchema>;
 export type ReservationInput = z.input<typeof reservationSchema>;
