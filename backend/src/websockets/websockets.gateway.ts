@@ -59,17 +59,25 @@ import { COOKIE_NAME } from '../auth/utils/cookie';
 import type { AppServer, AppSocket } from './utils/websockets.types';
 import { casinoStaffRoom, tableRoom, userRoom } from './utils/rooms';
 import { WsLoggingExceptionFilter } from './websockets.logging-exception-filter';
-import { WS_EVENTS, WsAck, wsAckSchema } from '@transcendence/shared';
+import {
+  Table,
+  TableJoinAck,
+  tableJoinAckSchema,
+  tableSchema,
+  WS_EVENTS,
+  WsAck,
+  wsAckSchema,
+} from '@transcendence/shared';
 import {
   StaffJoinDto,
   StaffLeaveDto,
   TableJoinDto,
   TableLeaveDto,
 } from './dto/websockets.dto';
-import { WsTableJoinService } from './websockets.join-table.service';
 import { CasinosAccessService } from '../casinos/casinos-access.service';
 import { WebSocketsException } from './utils/websockets.exception';
 import { CasinoRole } from '../generated/prisma/enums';
+import { TablesService } from '../tables/tables.service';
 
 // No options: default namespace "/" and default path "/socket.io/", which is what
 // nginx routes here and what socket.io-client uses by default.
@@ -88,7 +96,7 @@ export class WebsocketsGateway
   constructor(
     private readonly config: ConfigService,
     private readonly session: SessionService,
-    private readonly tableAccess: WsTableJoinService,
+    private readonly tables: TablesService,
     private readonly casinoAccess: CasinosAccessService,
   ) {
     // Read once at startup: a missing FRONTEND_URL crashes the app at boot,
@@ -247,19 +255,39 @@ export class WebsocketsGateway
     clearTimeout(client.data.expiryTimer);
   }
 
-  // Watch a table. Open to any authenticated user. Refused (same NOT_FOUND for every
-  // case, D6) if the table or its casino is missing or deleted, or if the table is
-  // not in the casino named. The check lives in WsTableJoinService until issue 6
-  // (then TablesService.findById, which also loads the seats for the snapshot).
-  @SerializeOptions({ schema: wsAckSchema })
+  // Watch a table and get its current state. Open to any authenticated user.
+  // Refused (same NOT_FOUND for every case, D6) if the table or its casino is
+  // missing or deleted, or if the table is not in the casino named: one
+  // TablesService.findById does the access check AND loads the snapshot.
+  // - JOIN FIRST, THEN READ: a change committed in between is then either in the
+  //   snapshot or sent as table:state. Read-then-join could lose it. The remaining
+  //   race (a newer table:state arriving before the ack) is accepted, see docs.
+  // - The snapshot is parsed with tableSchema (same contract as table:state); a row
+  //   that breaks it is an INTERNAL, never a half-valid snapshot.
+  // - ANY failure after the join takes the socket OUT of the room, even if an
+  //   earlier join had succeeded: ok:false always means "not in the room".
+  @SerializeOptions({ schema: tableJoinAckSchema })
   @SubscribeMessage(WS_EVENTS.TABLE_JOIN)
   async joinTable(
     @MessageBody() payload: TableJoinDto,
     @ConnectedSocket() socket: AppSocket,
-  ): Promise<WsAck> {
-    await this.tableAccess.assertCanJoin(payload.casinoId, payload.tableId);
+  ): Promise<TableJoinAck> {
     await socket.join(tableRoom(payload.tableId));
-    return { ok: true };
+    let table: Table;
+    let parsed: Table;
+    try {
+      table = await this.tables.findById(payload.casinoId, payload.tableId);
+      parsed = tableSchema.parse(table);
+    } catch (error) {
+      await socket.leave(tableRoom(payload.tableId));
+      if (error instanceof NotFoundException)
+        throw new WebSocketsException(
+          'NOT_FOUND',
+          `Table ${payload.tableId} in casino ${payload.casinoId} could not be found.`,
+        );
+      throw error;
+    }
+    return { ok: true, snapshot: parsed };
   }
 
   // Stop watching a table. No DB check and no ack: leaving is always allowed, and
