@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Table } from './tables.js';
+import { tableSchema, type Table } from './tables.js';
 
 export const wsErrorCodeSchema = z.enum([
   'NOT_FOUND',
@@ -10,17 +10,29 @@ export const wsErrorCodeSchema = z.enum([
 
 export type WsErrorCode = z.infer<typeof wsErrorCodeSchema>;
 
+export const wsAckFailureSchema = z.object({
+  ok: z.literal(false),
+  code: wsErrorCodeSchema,
+});
+
 export const wsAckSchema = z.discriminatedUnion('ok', [
   z.object({
     ok: z.literal(true),
   }),
-  z.object({
-    ok: z.literal(false),
-    code: wsErrorCodeSchema,
-  }),
+  wsAckFailureSchema,
 ]);
 
 export type WsAck = z.infer<typeof wsAckSchema>;
+
+export const tableJoinAckSchema = z.discriminatedUnion('ok', [
+  z.object({
+    ok: z.literal(true),
+    snapshot: tableSchema,
+  }),
+  wsAckFailureSchema,
+]);
+
+export type TableJoinAck = z.infer<typeof tableJoinAckSchema>;
 
 export const WS_EVENTS = {
   TABLE_JOIN: 'table:join',
@@ -65,7 +77,7 @@ export interface StaffRevokedPayload {
 export interface WsClientToServerEvents {
   [WS_EVENTS.TABLE_JOIN]: (
     payload: TableJoinPayload,
-    ack: (res: WsAck) => void,
+    ack: (res: TableJoinAck) => void,
   ) => void;
   [WS_EVENTS.TABLE_LEAVE]: (payload: TableLeavePayload) => void;
   [WS_EVENTS.STAFF_JOIN]: (
