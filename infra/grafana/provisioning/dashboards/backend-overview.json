@@ -32,6 +32,30 @@
       "targets": [
         { "expr": "nodejs_eventloop_lag_seconds", "refId": "A" }
       ]
+    },
+    {
+      "id": 4,
+      "title": "Taux de requêtes HTTP",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "targets": [
+        {
+          "expr": "rate(http_request_duration_seconds_count{route!~\"/api/(health|metrics)\"}[1m])",
+          "legendFormat": "{{route}} {{status_code}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 100,
+            "gradientMode": "hue",
+            "stacking": { "mode": "normal", "group": "A" }
+          }
+        }
+      }
     }
   ]
 }
