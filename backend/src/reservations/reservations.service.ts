@@ -17,7 +17,7 @@ import {
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { DOMAIN_EVENTS, TableChangedEvent } from '../common/domain-events';
 
-const PAYMENT_DELAY_MS = 15 * 60 * 1000;
+export const PAYMENT_DELAY_MS = 15 * 60 * 1000;
 const NO_SHOW_DELAY_MS = 30 * 60 * 1000;
 const ACTIVE_RESERVATION_STATUSES = [
   ReservationStatus.PENDING_PAYMENT,

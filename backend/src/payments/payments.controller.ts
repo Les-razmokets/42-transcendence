@@ -1,12 +1,12 @@
 import {
-  SerializeOptions,
   Post,
   Controller,
   ParseUUIDPipe,
   Param,
   Body,
+  SerializeOptions,
 } from '@nestjs/common';
-import { paymentSchema } from '@transcendence/shared';
+import { createPaymentResponseSchema } from '@transcendence/shared';
 import { CreatePaymentDto } from './dto/create-payment.dto';
 import { Roles } from '../auth/utils/roles.decorator';
 import { Role } from '../generated/prisma/client';
@@ -20,6 +20,7 @@ export class PaymentsController {
   constructor(private readonly paymentsService: PaymentsService) {}
 
   @Post('reservations/:id/payment')
+  @SerializeOptions({schema: createPaymentResponseSchema})
   createPayment(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseUUIDPipe) id: string,

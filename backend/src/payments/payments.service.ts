@@ -1,12 +1,20 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { CreatePaymentDto } from './dto/create-payment.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { StripeService } from './stripe.service';
 import { Prisma } from '../generated/prisma/client';
-import { isValidBuyIn, PaymentStatus, ReservationStatus } from '@transcendence/shared';
-import { table } from 'console';
-
-const PAYMENT_DELAY_MS = 15 * 60 * 1000;
+import {
+  isValidBuyIn,
+  PaymentStatus,
+  ReservationStatus,
+  PAYMENT_CURRENCY,
+} from '@transcendence/shared';
+import { PAYMENT_DELAY_MS } from '../reservations/reservations.service';
 
 @Injectable()
 export class PaymentsService {
@@ -19,21 +27,69 @@ export class PaymentsService {
       where: { id: id, userId: userId },
       include: { payment: true, seat: { include: { table: true } } },
     });
-	const expiresAt = new Date(reservation?.createdAt) + PAYMENT_DELAY_MS;
-	if (!reservation)
-		throw new NotFoundException('');
-	if (reservation.status !== ReservationStatus.PENDING_PAYMENT)
-		throw new ConflictException('');
-	if (new Date() >= expiresAt)
-		throw new ConflictException('');
-	isValidBuyIn(dto.amount, table.bigblind * 100)
-
-	if (reservation.payment)
-	{
-		if (reservation.payment.status === PaymentStatus.SUCCEEDED || reservation.payment.status === PaymentStatus.REFUNDED)
-			throw new ConflictException('');
-		if (reservation.payment.status === PaymentStatus.PENDING || reservation.payment.status === PaymentStatus.FAILED)
-			this.stripeService.client.paymentIntents.update(payment)
-	}
+    if (!reservation) throw new NotFoundException('Reservation not found');
+    if (reservation.status !== ReservationStatus.PENDING_PAYMENT)
+      throw new ConflictException('The reservation is not awaiting payment');
+    const expiresAt = new Date(
+      reservation.createdAt.getTime() + PAYMENT_DELAY_MS,
+    );
+    if (new Date() >= expiresAt)
+      throw new ConflictException('The payment window has expired');
+    if (!isValidBuyIn(dto.amount, reservation.seat.table.bigBlind * 100))
+      throw new BadRequestException('Invalid buy-in amount for this table');
+    if (reservation.payment) {
+      if (
+        reservation.payment.status === PaymentStatus.SUCCEEDED ||
+        reservation.payment.status === PaymentStatus.REFUNDED
+      )
+        throw new ConflictException('This reservation is already paid');
+      const intent = await this.stripeService.client.paymentIntents.update(
+        reservation.payment.stripePaymentIntentId,
+        { amount: dto.amount },
+      );
+      await this.prismaService.payment.update({
+        where: { id: reservation.payment.id },
+        data: { amount: dto.amount, status: PaymentStatus.PENDING },
+      });
+      return {
+        clientSecret: intent.client_secret,
+        amount: intent.amount,
+        currency: intent.currency,
+        expiresAt,
+      };
+    }
+    const intent = await this.stripeService.client.paymentIntents.create(
+      {
+        amount: dto.amount,
+        currency: PAYMENT_CURRENCY,
+        automatic_payment_methods: { enabled: true },
+        metadata: { reservationId: id },
+      },
+      { idempotencyKey: `pi-${id}` },
+    );
+    try {
+      await this.prismaService.payment.create({
+        data: {
+          reservationId: id,
+          amount: dto.amount,
+          stripePaymentIntentId: intent.id,
+        },
+      });
+    } catch (e) {
+      if (
+        e instanceof Prisma.PrismaClientKnownRequestError &&
+        e.code === 'P2002'
+      )
+        throw new ConflictException(
+          'A payment is already in progress for this reservation',
+        );
+      throw e;
+    }
+    return {
+      clientSecret: intent.client_secret,
+      amount: intent.amount,
+      currency: intent.currency,
+      expiresAt,
+    };
   }
 }
