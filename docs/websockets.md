@@ -17,7 +17,7 @@ Ce document décrit le temps réel du projet : ce qui existe déjà, ce qui arri
 | Photo de l'état de la table au moment du join (snapshot) | ✅ prêt | 6 |
 | Exclusion de la room staff quand un membre est retiré ; fermeture des sockets au logout | ⬜ à faire | 7 |
 | Notifications personnelles (paiement confirmé, réservation expirée) | ⬜ reporté, seulement si on a le temps | 8 |
-| Limite de débit (rate limiting) par utilisateur sur les joins | ⬜ reporté (le code `RATE_LIMITED` existe mais n'est jamais envoyé) | — |
+| Limite de débit (rate limiting) par utilisateur sur les joins | ✅ prêt (20 joins / 10 s) | — |
 
 ---
 
@@ -82,7 +82,7 @@ Rien n'est envoyé pour une transition refusée (400, 403, 404, 409), pour un GE
 | `NOT_FOUND` | refusé : n'existe pas, supprimé, mauvais casino, ou pas le droit. **Volontairement indistinct** : on ne révèle pas si un casino existe | afficher « introuvable », ne pas réessayer |
 | `INVALID` | payload mal formé (pas un UUID, champ manquant ou en trop) | bug du front : logguer, ne pas réessayer |
 | `INTERNAL` | erreur serveur (base de données indisponible…) | proposer de réessayer |
-| `RATE_LIMITED` | prévu, jamais envoyé pour l'instant | réessayer plus tard |
+| `RATE_LIMITED` | trop de `table:join` ou de `staff:join` : plus de 20 en 10 s pour cet utilisateur (tous ses onglets ensemble, un compteur par événement). Le join n'est **pas** fait ; la socket reste connectée et garde ses rooms | ne pas réessayer en boucle : attendre quelques secondes (bug du front le plus souvent, un utilisateur normal n'atteint jamais la limite) |
 | *(timeout)* | pas de réponse dans le délai | comme `INTERNAL` |
 
 Pas d'événement `exception` : **l'ack est le seul canal d'erreur**.
@@ -97,6 +97,7 @@ Résumé de l'en-tête de [`websockets.gateway.ts`](../backend/src/websockets/we
 - Ne jamais retourner un objet avec un champ `event` (Nest l'émettrait comme un événement au lieu de répondre à l'ack).
 - Les permissions se vérifient **dans le handler** : `@Roles()` sur un handler WS lève une erreur exprès.
 - Les erreurs HTTP de Nest (`NotFoundException`…) dans un handler WS deviennent `INTERNAL` : les traduire explicitement.
+- **Limite de débit** : un handler qui lit la base se protège avec `@UseGuards(WsThrottlerGuard)` + `@Throttle(...)` ([`utils/websockets.throttler-guard.ts`](../backend/src/websockets/utils/websockets.throttler-guard.ts)). Le guard global `AppThrottlerGuard` ignore les WebSockets exprès : sans ces décorateurs, un handler n'a **aucune** limite.
 
 ---
 
@@ -158,6 +159,14 @@ Décisions :
 ### Issue 8 : notifications (reportée)
 
 Paiement confirmé (webhook Stripe), réservation expirée : push vers `user:<id>`, ou polling côté front. Seulement si le temps le permet.
+
+### Limite de débit sur les joins (terminée)
+
+- **Quoi** : `table:join` et `staff:join` (chacun lit la base) sont limités à **20 en 10 s**, **par utilisateur** (`socket.data.user.id` : ouvrir des onglets ou se reconnecter ne remet pas le compteur à zéro) et **par événement** (atteindre la limite de `table:join` ne bloque pas `staff:join`). Les leaves et `ping` ne sont pas limités.
+- **Au-delà** : ack `{ ok: false, code: 'RATE_LIMITED' }`, le join n'est pas fait, pas de déconnexion. Les payloads invalides comptent aussi (les guards passent avant la validation).
+- **Comment** : `WsThrottlerGuard` étend `ThrottlerGuard` (pas `AppThrottlerGuard`, qui ignore les WebSockets) et l'adapte à une socket (pas d'en-têtes HTTP, compteur par utilisateur, `RATE_LIMITED` au lieu d'un 429). La limite est dans une seule constante, `WS_JOIN_THROTTLE`.
+- **`THROTTLE_DISABLED=true`** la coupe, comme pour HTTP (c'est le cas dans les tests e2e ; `websockets.throttling.e2e-spec.ts` la réactive pour lui-même).
+- **Limite connue** : le **handshake** n'est pas limité (c'est un middleware, le throttler ne le voit pas) ; chaque connexion coûte une lecture en base (`SessionService.verify`). Le stockage des compteurs est en mémoire, par instance du backend.
 
 ---
 

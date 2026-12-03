@@ -35,12 +35,12 @@
  */
 import {
   ForbiddenException,
-  Injectable,
   Logger,
   NotFoundException,
   SerializeOptions,
   UnauthorizedException,
   UseFilters,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ConnectedSocket,
@@ -78,6 +78,11 @@ import { CasinosAccessService } from '../casinos/casinos-access.service';
 import { WebSocketsException } from './utils/websockets.exception';
 import { CasinoRole } from '../generated/prisma/enums';
 import { TablesService } from '../tables/tables.service';
+import {
+  WS_JOIN_THROTTLE,
+  WsThrottlerGuard,
+} from './utils/websockets.throttler-guard';
+import { Throttle } from '@nestjs/throttler';
 
 // No options: default namespace "/" and default path "/socket.io/", which is what
 // nginx routes here and what socket.io-client uses by default.
@@ -266,6 +271,8 @@ export class WebsocketsGateway
   //   that breaks it is an INTERNAL, never a half-valid snapshot.
   // - ANY failure after the join takes the socket OUT of the room, even if an
   //   earlier join had succeeded: ok:false always means "not in the room".
+  @UseGuards(WsThrottlerGuard)
+  @Throttle(WS_JOIN_THROTTLE)
   @SerializeOptions({ schema: tableJoinAckSchema })
   @SubscribeMessage(WS_EVENTS.TABLE_JOIN)
   async joinTable(
@@ -304,6 +311,8 @@ export class WebsocketsGateway
   // Join a casino's PRIVATE staff room (every table of the casino). Access is the same rule
   // as the HTTP staff routes: CasinosAccessService.assertAccess at FLOOR level, which
   // also lets global ADMINs in (D4). Do not copy that rule here.
+  @UseGuards(WsThrottlerGuard)
+  @Throttle(WS_JOIN_THROTTLE)
   @SerializeOptions({ schema: wsAckSchema })
   @SubscribeMessage(WS_EVENTS.STAFF_JOIN)
   async staffJoin(
