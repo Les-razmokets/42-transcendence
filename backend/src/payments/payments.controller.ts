@@ -20,7 +20,7 @@ export class PaymentsController {
   constructor(private readonly paymentsService: PaymentsService) {}
 
   @Post('reservations/:id/payment')
-  @SerializeOptions({schema: createPaymentResponseSchema})
+  @SerializeOptions({ schema: createPaymentResponseSchema })
   createPayment(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseUUIDPipe) id: string,
