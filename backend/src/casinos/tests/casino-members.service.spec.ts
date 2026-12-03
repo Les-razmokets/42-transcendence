@@ -9,6 +9,8 @@ import { CasinosMembersService } from '../members/casinos-members.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CasinoRole, Prisma, Role } from '../../generated/prisma/client';
 import { CasinosService } from '../casinos.service';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { DOMAIN_EVENTS } from '../../common/domain-events';
 
 /*
  * Unit spec for the members rules, with a stubbed Prisma (no database).
@@ -50,6 +52,8 @@ describe('CasinoMembersService', () => {
   let update: Stub;
   let del: Stub;
   let service: CasinosMembersService;
+  // Domain events sent by the service (issue 7: membership.changed).
+  let emitted: { name: string; payload: unknown }[];
 
   // what a write returns: the whole row plus the relation, to prove the service flattens it
   const fullRow = (role: CasinoRole) => ({
@@ -82,10 +86,20 @@ describe('CasinoMembersService', () => {
     update = stub().mockResolvedValue(fullRow(CasinoRole.OWNER));
     del = stub().mockResolvedValue(fullRow(CasinoRole.FLOOR));
 
+    emitted = [];
     const moduleRef = await Test.createTestingModule({
       providers: [
         CasinosService,
         CasinosMembersService,
+        {
+          provide: EventEmitter2,
+          useValue: {
+            emit: (name: string, payload: unknown) => {
+              emitted.push({ name, payload });
+              return true;
+            },
+          },
+        },
         {
           provide: PrismaService,
           useValue: {
@@ -554,6 +568,181 @@ describe('CasinoMembersService', () => {
       await expect(
         service.removeMember(caller(Role.USER), CASINO, target.pseudo),
       ).rejects.toBe(boom);
+    });
+  });
+  // ===================================================== membership.changed
+  // Issue 7: every membership change that really happened sends ONE signal
+  // { casinoId, userId } (the WebSocket side re-checks access from it); a refused
+  // or failed change sends nothing.
+  describe('membership.changed (issue 7)', () => {
+    const changed = () =>
+      emitted.filter((e) => e.name === DOMAIN_EVENTS.MEMBERSHIP_CHANGED);
+    const signal = [
+      {
+        name: 'membership.changed',
+        payload: { casinoId: CASINO, userId: target.id },
+      },
+    ];
+
+    it('the event name is membership.changed', () => {
+      expect(DOMAIN_EVENTS.MEMBERSHIP_CHANGED).toBe('membership.changed');
+    });
+
+    describe('a change that happened -> exactly one signal for THAT user and casino', () => {
+      it('addMember', async () => {
+        await service.addMember(
+          caller(Role.USER),
+          CASINO,
+          addDto(CasinoRole.FLOOR),
+        );
+        expect(changed()).toStrictEqual(signal);
+      });
+
+      it('changeRole', async () => {
+        await service.changeRole(
+          caller(Role.ADMIN),
+          CASINO,
+          target.pseudo,
+          roleDto(CasinoRole.OWNER),
+        );
+        expect(changed()).toStrictEqual(signal);
+      });
+
+      it('removeMember', async () => {
+        await service.removeMember(caller(Role.USER), CASINO, target.pseudo);
+        expect(changed()).toStrictEqual(signal);
+      });
+
+      it('the signal carries ids only (no pseudo, no role)', async () => {
+        await service.removeMember(caller(Role.USER), CASINO, target.pseudo);
+        expect(Object.keys(changed()[0].payload as object).sort()).toEqual([
+          'casinoId',
+          'userId',
+        ]);
+      });
+
+      it('the userId is the MEMBER, never the caller', async () => {
+        await service.removeMember(
+          caller(Role.USER, 'the-owner'),
+          CASINO,
+          target.pseudo,
+        );
+        expect(JSON.stringify(changed())).not.toContain('the-owner');
+      });
+    });
+
+    describe('a refused or failed change -> no signal', () => {
+      it('addMember: a USER caller appoints an OWNER (403)', async () => {
+        await capture(
+          service.addMember(
+            caller(Role.USER),
+            CASINO,
+            addDto(CasinoRole.OWNER),
+          ),
+        );
+        expect(changed()).toEqual([]);
+      });
+
+      it('addMember: unknown pseudo (404)', async () => {
+        userFindFirst.mockResolvedValue(null);
+        await capture(
+          service.addMember(
+            caller(Role.USER),
+            CASINO,
+            addDto(CasinoRole.FLOOR),
+          ),
+        );
+        expect(changed()).toEqual([]);
+      });
+
+      it('addMember: already a member (409)', async () => {
+        create.mockRejectedValue(
+          new Prisma.PrismaClientKnownRequestError('dup', {
+            code: 'P2002',
+            clientVersion: 'x',
+          }),
+        );
+        await capture(
+          service.addMember(
+            caller(Role.USER),
+            CASINO,
+            addDto(CasinoRole.FLOOR),
+          ),
+        );
+        expect(changed()).toEqual([]);
+      });
+
+      it('changeRole: caller is not ADMIN (403)', async () => {
+        await capture(
+          service.changeRole(
+            caller(Role.USER),
+            CASINO,
+            target.pseudo,
+            roleDto(CasinoRole.OWNER),
+          ),
+        );
+        expect(changed()).toEqual([]);
+      });
+
+      it('changeRole: no such membership (404)', async () => {
+        update.mockRejectedValue(
+          new Prisma.PrismaClientKnownRequestError('none', {
+            code: 'P2025',
+            clientVersion: 'x',
+          }),
+        );
+        await capture(
+          service.changeRole(
+            caller(Role.ADMIN),
+            CASINO,
+            target.pseudo,
+            roleDto(CasinoRole.OWNER),
+          ),
+        );
+        expect(changed()).toEqual([]);
+      });
+
+      it('removeMember: not a member (404)', async () => {
+        findMembership.mockResolvedValue(null);
+        await capture(
+          service.removeMember(caller(Role.USER), CASINO, target.pseudo),
+        );
+        expect(changed()).toEqual([]);
+      });
+
+      it('removeMember: an OWNER removed by a non-ADMIN (403)', async () => {
+        findMembership.mockResolvedValue({ role: CasinoRole.OWNER });
+        await capture(
+          service.removeMember(caller(Role.USER), CASINO, target.pseudo),
+        );
+        expect(changed()).toEqual([]);
+      });
+
+      it('removeMember: deleted in the meantime (404)', async () => {
+        del.mockRejectedValue(
+          new Prisma.PrismaClientKnownRequestError('none', {
+            code: 'P2025',
+            clientVersion: 'x',
+          }),
+        );
+        await capture(
+          service.removeMember(caller(Role.USER), CASINO, target.pseudo),
+        );
+        expect(changed()).toEqual([]);
+      });
+
+      it('database down on the write', async () => {
+        del.mockRejectedValue(new Error('db down'));
+        await capture(
+          service.removeMember(caller(Role.USER), CASINO, target.pseudo),
+        );
+        expect(changed()).toEqual([]);
+      });
+    });
+
+    it('listMembers never signals', async () => {
+      await service.listMembers(CASINO);
+      expect(emitted).toEqual([]);
     });
   });
 });

@@ -15,6 +15,8 @@ import { WebsocketsGateway } from '../websockets.gateway';
 import { TablesService } from '../../tables/tables.service';
 import { DOMAIN_EVENTS } from '../../common/domain-events';
 import { casinoStaffRoom, tableRoom } from '../utils/rooms';
+import { UsersService } from '../../users/users.service';
+import { CasinosAccessService } from '../../casinos/casinos-access.service';
 
 /*
  * Issue 5, unit level: the listener that turns domain events into socket messages.
@@ -121,6 +123,9 @@ describe('WebsocketsListener (unit)', () => {
         WebsocketsListener,
         { provide: WebsocketsGateway, useValue: { server } },
         { provide: TablesService, useValue: { findById } },
+        // issue 7 dependencies, unused by the table events tested here
+        { provide: UsersService, useValue: {} },
+        { provide: CasinosAccessService, useValue: {} },
       ],
     }).compile();
     listener = moduleRef.get(WebsocketsListener);
@@ -373,6 +378,9 @@ describe('WebsocketsListener wiring (@OnEvent)', () => {
         WebsocketsListener,
         { provide: WebsocketsGateway, useValue: { server: makeServer(calls) } },
         { provide: TablesService, useValue: { findById } },
+        // issue 7 dependencies, unused by the table events tested here
+        { provide: UsersService, useValue: {} },
+        { provide: CasinosAccessService, useValue: {} },
       ],
     }).compile();
     const app = moduleRef.createNestApplication();

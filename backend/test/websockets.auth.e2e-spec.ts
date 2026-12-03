@@ -358,7 +358,7 @@ describe('WebSocket handshake auth (e2e)', () => {
 
     it('expired token: refused', async () => {
       const expired = await jwt.signAsync(
-        { sub: logged.alice.id, role: Role.USER },
+        { sub: logged.alice.id, role: Role.USER, jti: 'e2e-session' },
         { expiresIn: -10 },
       );
       expectRefused(await connect({ token: expired }));
@@ -368,7 +368,7 @@ describe('WebSocket handshake auth (e2e)', () => {
       const forged = await new JwtService({
         secret: 'another-secret-entirely-0123456789abcdef',
       }).signAsync(
-        { sub: logged.alice.id, role: Role.USER },
+        { sub: logged.alice.id, role: Role.USER, jti: 'e2e-session' },
         { expiresIn: 60 },
       );
       expectRefused(await connect({ token: forged }));
@@ -376,17 +376,29 @@ describe('WebSocket handshake auth (e2e)', () => {
 
     it('token signed with another algorithm (HS384): refused', async () => {
       const other = await jwt.signAsync(
-        { sub: logged.alice.id, role: Role.USER },
+        { sub: logged.alice.id, role: Role.USER, jti: 'e2e-session' },
         { algorithm: 'HS384' },
       );
       expectRefused(await connect({ token: other }));
+    });
+
+    it('validly signed token without jti: refused (issue 7: a session must have an id)', async () => {
+      const noJti = await jwt.signAsync(
+        { sub: logged.alice.id, role: Role.USER },
+        { expiresIn: 60 },
+      );
+      expectRefused(await connect({ token: noJti }));
     });
 
     it('validly signed token without exp: refused (a WS session must expire)', async () => {
       expect(process.env.JWT_SECRET).toBeTruthy();
       const noExp = await new JwtService({
         secret: process.env.JWT_SECRET,
-      }).signAsync({ sub: logged.alice.id, role: Role.USER });
+      }).signAsync({
+        sub: logged.alice.id,
+        role: Role.USER,
+        jti: 'e2e-session',
+      });
       expect(
         (
           JSON.parse(
@@ -434,7 +446,7 @@ describe('WebSocket handshake auth (e2e)', () => {
   describe('session expiry while connected', () => {
     it('the server disconnects the socket when its JWT expires (io server disconnect), and the client does not auto-reconnect', async () => {
       const shortLived = await jwt.signAsync(
-        { sub: logged.alice.id, role: Role.USER },
+        { sub: logged.alice.id, role: Role.USER, jti: 'e2e-session' },
         { expiresIn: 2 },
       );
       const result = await connect({ token: shortLived, reconnection: true });
