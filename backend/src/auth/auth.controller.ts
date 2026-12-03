@@ -32,6 +32,10 @@ import { FortyTwoAuthException } from './oauth/forty-two/utils/forty-two-auth.ex
 import { User } from '../generated/prisma/client';
 import { FortyTwoCompleteDto } from './oauth/forty-two/dto/forty-two-complete.dto';
 import { AUTH_ROUTE } from '../common/routes';
+import { SessionService } from './session.service';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { DOMAIN_EVENTS, SessionEndedEvent } from '../common/domain-events';
+import { VerifiedSession } from './utils/verified.session';
 
 @Controller(AUTH_ROUTE)
 export class AuthController {
@@ -41,6 +45,8 @@ export class AuthController {
     private readonly auth: AuthService,
     private readonly config: ConfigService,
     private readonly fortyTwoClient: FortyTwoClientService,
+    private readonly session: SessionService,
+    private readonly events: EventEmitter2,
   ) {}
 
   // Build the cookie options.
@@ -89,7 +95,22 @@ export class AuthController {
   @Public()
   @HttpCode(HttpStatus.NO_CONTENT)
   @Post('logout')
-  logout(@Res({ passthrough: true }) res: Response) {
+  async logout(@Res({ passthrough: true }) res: Response, @Req() req: Request) {
+    const token = req.cookies?.[COOKIE_NAME];
+    let userSession: VerifiedSession | undefined;
+    if (token) {
+      try {
+        userSession = await this.session.verify(token);
+      } catch {
+        // Ignore expired/invalid/missing session errors during logout
+      }
+    }
+    if (userSession) {
+      this.events.emit(DOMAIN_EVENTS.SESSION_ENDED, {
+        userId: userSession.id,
+        sessionId: userSession.sessionId,
+      } satisfies SessionEndedEvent);
+    }
     // Destructure out maxAge to retain matching cookie options (path, domain, secure flags) required to successfully clear it
     const { maxAge: _maxAge, ...clearOptions } = this.cookieOptions(); // same name/path/sameSite/secure, no maxAge
     // Clear the authentication cookie from the client browser
