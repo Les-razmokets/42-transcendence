@@ -19,7 +19,7 @@ import { ConfigService } from '@nestjs/config';
 import { MESSAGE_METADATA } from '@nestjs/websockets/constants';
 import { WS_EVENTS } from '@transcendence/shared';
 import { WebsocketsGateway } from '../websockets.gateway';
-import { WsTableJoinService } from '../websockets.join-table.service';
+import { TablesService } from '../../tables/tables.service';
 import { WebSocketsException } from '../utils/websockets.exception';
 import {
   StaffJoinDto,
@@ -76,7 +76,7 @@ const handlerNameFor = (event: string) => {
 describe('issue 3 handlers: leaves and staff room (challenge)', () => {
   let gateway: WebsocketsGateway;
   let assertAccess: jest.Mock<CasinosAccessService['assertAccess']>;
-  let assertCanJoin: jest.Mock<WsTableJoinService['assertCanJoin']>;
+  let findById: jest.Mock<TablesService['findById']>;
   let socket: FakeSocket;
 
   beforeEach(() => {
@@ -85,13 +85,13 @@ describe('issue 3 handlers: leaves and staff room (challenge)', () => {
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
     assertAccess = jest.fn<CasinosAccessService['assertAccess']>();
     assertAccess.mockResolvedValue(undefined);
-    assertCanJoin = jest.fn<WsTableJoinService['assertCanJoin']>();
+    findById = jest.fn<TablesService['findById']>();
     gateway = new WebsocketsGateway(
       {
         getOrThrow: () => 'https://app.example.test',
       } as unknown as ConfigService,
       { verify: jest.fn() } as unknown as SessionService,
-      { assertCanJoin } as unknown as WsTableJoinService,
+      { findById } as unknown as TablesService,
       { assertAccess } as unknown as CasinosAccessService,
     );
     socket = {
@@ -176,7 +176,7 @@ describe('issue 3 handlers: leaves and staff room (challenge)', () => {
 
     it('never touches the DB or the access checks', async () => {
       await call(WS_EVENTS.TABLE_LEAVE, { tableId: TABLE });
-      expect(assertCanJoin).not.toHaveBeenCalled();
+      expect(findById).not.toHaveBeenCalled();
       expect(assertAccess).not.toHaveBeenCalled();
     });
 
@@ -370,7 +370,7 @@ describe('issue 3 handlers: leaves and staff room (challenge)', () => {
     it('staff:join never touches table rooms', async () => {
       await join();
       expect(String(socket.join.mock.calls[0][0])).not.toContain('table:');
-      expect(assertCanJoin).not.toHaveBeenCalled();
+      expect(findById).not.toHaveBeenCalled();
     });
   });
 });

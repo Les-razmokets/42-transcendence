@@ -10,171 +10,119 @@ import {
   ArgumentMetadata,
   BadRequestException,
   Logger,
+  NotFoundException,
   ValidationPipe,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { MESSAGE_METADATA } from '@nestjs/websockets/constants';
-import { WS_EVENTS } from '@transcendence/shared';
+import {
+  WS_EVENTS,
+  tableJoinAckSchema,
+  tableSchema,
+} from '@transcendence/shared';
 import { WebsocketsGateway } from '../websockets.gateway';
-import { WsTableJoinService } from '../websockets.join-table.service';
 import { WebSocketsException } from '../utils/websockets.exception';
 import { TableJoinDto } from '../dto/websockets.dto';
 import { SessionService } from '../../auth/session.service';
-import { PrismaService } from '../../prisma/prisma.service';
+import { TablesService } from '../../tables/tables.service';
 import { CasinosAccessService } from '../../casinos/casinos-access.service';
 import type { AppSocket } from '../utils/websockets.types';
 
 /*
- * Challenge tests for `table:join` (issue 3, step 4), written from the RULES:
- *  - any authenticated user may join `table:<tableId>` if the table exists, is not
- *    deleted, its casino is not deleted, and it belongs to the casino named;
- *  - the client's casinoId is a CLAIM: the casino checked is the table's real one;
- *  - every refusal is the same NOT_FOUND for the client, with a distinct reason
- *    for the log (D6);
- *  - a database failure is NOT a refusal: it must surface as itself (-> INTERNAL);
- *  - success: join exactly `table:<tableId>`, then return exactly { ok: true };
- *  - payload validated as a DTO: UUIDs, nothing missing, nothing extra.
+ * Challenge tests for `table:join` (issue 3 rules + issue 6 snapshot), written
+ * from the RULES, not from the handler:
+ *  - access: TablesService.findById(casinoId, tableId) is the single check AND
+ *    the snapshot source; NotFoundException (missing, deleted, wrong casino,
+ *    casino deleted) -> NOT_FOUND, identical for the client, reason in the log
+ *    naming the table and the casino (the filter never logs the payload);
+ *  - JOIN FIRST, THEN READ (F2): a change in between is never lost;
+ *  - success -> exactly { ok: true, snapshot }, snapshot = tableSchema.parse(row):
+ *    same contract as table:state, DB-only fields stripped (F5);
+ *  - ANY failure after the join (not found, DB down, broken row) -> the socket
+ *    LEAVES the room, even if an earlier join had succeeded: ok:false always
+ *    means "not in the room" (F4);
+ *  - DB down / broken row are NOT refusals: they surface as themselves (-> INTERNAL);
+ *  - behaviour only: an in-memory table store and a socket with real rooms;
+ *    no assertion on which methods the handler calls. (The serializer schema
+ *    is covered end to end: a wrong one turns every join into INTERNAL.)
  */
 
 const CASINO_LYON = '11111111-1111-4111-8111-111111111111';
 const CASINO_PARIS = '22222222-2222-4222-8222-222222222222';
 const TABLE = '33333333-3333-4333-8333-333333333333';
+const OTHER_TABLE = '44444444-4444-4444-8444-444444444444';
+const ROOM = `table:${TABLE}`;
 
-type Row = {
-  casinoId: string;
-  deletedAt: Date | null;
-  casino: { deletedAt: Date | null };
-};
-const liveTable = (overrides: Partial<Row> = {}): Row => ({
+// A table as findById returns it: more fields than the contract.
+const dbTable = (over: Record<string, unknown> = {}) => ({
+  id: TABLE,
   casinoId: CASINO_LYON,
+  name: 'Table 1',
+  variant: 'TEXAS_HOLDEM',
+  smallBlind: 1,
+  bigBlind: 2,
+  maxSeats: 2,
+  status: 'OPEN',
+  moneyOnTable: 300,
+  moneyUpdatedAt: null,
+  createdAt: new Date('2026-11-01T10:00:00Z'),
+  updatedAt: new Date('2026-11-30T20:00:00Z'),
   deletedAt: null,
-  casino: { deletedAt: null },
-  ...overrides,
+  seats: [
+    {
+      id: 's1',
+      tableId: TABLE,
+      seatNumber: 1,
+      status: 'OCCUPIED',
+      deletedAt: null,
+    },
+    {
+      id: 's2',
+      tableId: TABLE,
+      seatNumber: 2,
+      status: 'FREE',
+      deletedAt: null,
+    },
+  ],
+  ...over,
 });
 
-// ====================================================================== service
-describe('WsTableJoinService.assertCanJoin (challenge)', () => {
-  let findUnique: jest.Mock<(args: unknown) => Promise<Row | null>>;
-  let service: WsTableJoinService;
-
-  beforeEach(() => {
-    findUnique = jest.fn<(args: unknown) => Promise<Row | null>>();
-    service = new WsTableJoinService({
-      pokerTable: { findUnique },
-    } as unknown as PrismaService);
-  });
-
-  const refusal = async (p: Promise<void>) => {
-    const err = await p.then(
-      () => {
-        throw new Error('expected a refusal, got success');
-      },
-      (e: unknown) => e,
-    );
-    expect(err).toBeInstanceOf(WebSocketsException);
-    return err as WebSocketsException;
-  };
-
-  it('active table in an active casino, matching ids -> allowed', async () => {
-    findUnique.mockResolvedValue(liveTable());
-    await expect(
-      service.assertCanJoin(CASINO_LYON, TABLE),
-    ).resolves.toBeUndefined();
-  });
-
-  it('looks the table up by the TABLE id', async () => {
-    findUnique.mockResolvedValue(liveTable());
-    await service.assertCanJoin(CASINO_LYON, TABLE);
-    expect(JSON.stringify(findUnique.mock.calls)).toContain(TABLE);
-  });
-
-  describe('refusals', () => {
-    const cases: [string, Row | null, string][] = [
-      ['table does not exist', null, CASINO_LYON],
-      [
-        'table is deleted',
-        liveTable({ deletedAt: new Date('2026-01-01') }),
-        CASINO_LYON,
-      ],
-      [
-        'table belongs to another casino',
-        liveTable({ casinoId: CASINO_PARIS }),
-        CASINO_LYON,
-      ],
-      [
-        'casino is deleted, table is not (the seeded Paris trap)',
-        liveTable({
-          casinoId: CASINO_PARIS,
-          casino: { deletedAt: new Date('2026-01-01') },
-        }),
-        CASINO_PARIS,
-      ],
-      [
-        'table deleted AND in another casino',
-        liveTable({ casinoId: CASINO_PARIS, deletedAt: new Date() }),
-        CASINO_LYON,
-      ],
-    ];
-
-    it.each(cases)('%s -> NOT_FOUND', async (_l, row, claimedCasino) => {
-      findUnique.mockResolvedValue(row);
-      const err = await refusal(service.assertCanJoin(claimedCasino, TABLE));
-      expect(err.code).toBe('NOT_FOUND');
-    });
-
-    it('the client cannot launder a deleted casino by naming a live one', async () => {
-      // Table really lives in deleted Paris; the client claims live Lyon.
-      findUnique.mockResolvedValue(
-        liveTable({
-          casinoId: CASINO_PARIS,
-          casino: { deletedAt: new Date() },
-        }),
+// In-memory stand-in with findById's contract: the live table of THAT casino in a
+// live casino, or NotFoundException; `down` simulates a DB failure. `onRead` lets a
+// test look at the world at the moment of the read.
+class FakeTables {
+  rows = new Map<string, Record<string, unknown>>();
+  deletedCasinos = new Set<string>();
+  down: Error | null = null;
+  onRead: () => void = () => {};
+  findById(casinoId: string, id: string): Promise<unknown> {
+    this.onRead();
+    if (this.down) return Promise.reject(this.down);
+    const row = this.rows.get(id);
+    if (
+      !row ||
+      row.casinoId !== casinoId ||
+      row.deletedAt ||
+      this.deletedCasinos.has(casinoId)
+    )
+      return Promise.reject(
+        new NotFoundException(`Table with ID ${id} not found`),
       );
-      const err = await refusal(service.assertCanJoin(CASINO_LYON, TABLE));
-      expect(err.code).toBe('NOT_FOUND');
-    });
-
-    it('what the client could see (getError) is identical for every refusal', async () => {
-      const seen = new Set<string>();
-      for (const [, row, claimed] of cases) {
-        findUnique.mockResolvedValue(row);
-        const err = await refusal(service.assertCanJoin(claimed, TABLE));
-        seen.add(JSON.stringify(err.getError()));
-      }
-      expect(seen.size).toBe(1);
-    });
-
-    it('each refusal carries a reason for the log, and they are distinct', async () => {
-      const reasons = new Set<string>();
-      for (const [, row, claimed] of cases.slice(0, 4)) {
-        findUnique.mockResolvedValue(row);
-        const err = await refusal(service.assertCanJoin(claimed, TABLE));
-        expect(err.reason).toBeTruthy();
-        reasons.add(err.reason as string);
-      }
-      expect(reasons.size).toBe(4);
-    });
-  });
-
-  it('a database failure is NOT disguised as a refusal', async () => {
-    const dbDown = new Error('connection refused');
-    findUnique.mockRejectedValue(dbDown);
-    const err = await service
-      .assertCanJoin(CASINO_LYON, TABLE)
-      .catch((e: unknown) => e);
-    expect(err).toBe(dbDown);
-    expect(err).not.toBeInstanceOf(WebSocketsException);
-  });
-});
+    return Promise.resolve(structuredClone(row));
+  }
+}
 
 // ====================================================================== handler
-describe('table:join handler (challenge)', () => {
+describe('table:join handler (behaviour)', () => {
   let gateway: WebsocketsGateway;
-  let assertCanJoin: jest.Mock<WsTableJoinService['assertCanJoin']>;
+  let db: FakeTables;
+  // A fake socket with REAL room membership: tests look at `rooms`, not at calls.
   let socket: {
     id: string;
     data: { user: { id: string } };
-    join: jest.Mock<(room: string) => Promise<void> | void>;
+    rooms: Set<string>;
+    join: (room: string | string[]) => Promise<void>;
+    leave: (room: string) => Promise<void>;
     emit: jest.Mock;
   };
 
@@ -182,20 +130,29 @@ describe('table:join handler (challenge)', () => {
     jest.spyOn(Logger.prototype, 'log').mockImplementation(() => {});
     jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
-    assertCanJoin = jest.fn<WsTableJoinService['assertCanJoin']>();
-    assertCanJoin.mockResolvedValue(undefined);
+    db = new FakeTables();
+    db.rows.set(TABLE, dbTable());
     gateway = new WebsocketsGateway(
       {
         getOrThrow: () => 'https://app.example.test',
       } as unknown as ConfigService,
       { verify: jest.fn() } as unknown as SessionService,
-      { assertCanJoin } as unknown as WsTableJoinService,
+      db as unknown as TablesService,
       { assertAccess: jest.fn() } as unknown as CasinosAccessService,
     );
+    const rooms = new Set<string>(['sock-1']);
     socket = {
       id: 'sock-1',
       data: { user: { id: 'u1' } },
-      join: jest.fn<(room: string) => Promise<void> | void>(),
+      rooms,
+      join: (room) => {
+        for (const r of Array.isArray(room) ? room : [room]) rooms.add(r);
+        return Promise.resolve();
+      },
+      leave: (room) => {
+        rooms.delete(room);
+        return Promise.resolve();
+      },
       emit: jest.fn(),
     };
   });
@@ -218,75 +175,224 @@ describe('table:join handler (challenge)', () => {
     expect(names).toHaveLength(1);
     return names[0];
   };
-  const join = (payload: unknown) =>
+  const join = (p: unknown) =>
     (
       gateway as unknown as Record<
         string,
         (data: unknown, client: AppSocket) => Promise<unknown>
       >
-    )[handlerName()](payload, socket as unknown as AppSocket);
+    )[handlerName()](p, socket as unknown as AppSocket);
 
   const payload = { casinoId: CASINO_LYON, tableId: TABLE };
+  const tableRooms = () => [...socket.rooms].filter((r) => r !== socket.id);
+
+  const failure = async (p: unknown = payload) =>
+    join(p).then(
+      () => {
+        throw new Error('expected a failure, got success');
+      },
+      (e: unknown) => e,
+    );
 
   it('exactly one handler is subscribed to "table:join"', () => {
     handlerName();
   });
 
-  it('allowed -> joins exactly table:<tableId> and returns exactly { ok: true }', async () => {
-    await expect(join(payload)).resolves.toStrictEqual({ ok: true });
-    expect(socket.join).toHaveBeenCalledTimes(1);
-    expect(socket.join).toHaveBeenCalledWith(`table:${TABLE}`);
-  });
-
-  it('the room is built from the TABLE id, never the casino id', async () => {
-    await join(payload);
-    expect(String(socket.join.mock.calls[0][0])).not.toContain(CASINO_LYON);
-  });
-
-  it('asks the access check with (casinoId, tableId) in that order', async () => {
-    await join(payload);
-    expect(assertCanJoin).toHaveBeenCalledWith(CASINO_LYON, TABLE);
-  });
-
-  it('checks BEFORE joining', async () => {
-    const order: string[] = [];
-    assertCanJoin.mockImplementation(() => {
-      order.push('check');
-      return Promise.resolve();
+  // ------------------------------------------------------------------ success
+  describe('success', () => {
+    it('returns exactly { ok: true, snapshot } with the parsed table', async () => {
+      await expect(join(payload)).resolves.toStrictEqual({
+        ok: true,
+        snapshot: tableSchema.parse(dbTable()),
+      });
     });
-    socket.join.mockImplementation(() => {
-      order.push('join');
+
+    it('the ack is valid for tableJoinAckSchema, nothing extra', async () => {
+      const ack = (await join(payload)) as Record<string, unknown>;
+      expect(() => tableJoinAckSchema.parse(ack)).not.toThrow();
+      expect(Object.keys(ack).sort()).toEqual(['ok', 'snapshot']);
     });
-    await join(payload);
-    expect(order).toEqual(['check', 'join']);
+
+    it('the snapshot has the contract keys only: no DB-only fields', async () => {
+      const ack = (await join(payload)) as {
+        snapshot: Record<string, unknown>;
+      };
+      expect(Object.keys(ack.snapshot).sort()).toEqual(
+        Object.keys(tableSchema.shape).sort(),
+      );
+      for (const seat of ack.snapshot.seats as Record<string, unknown>[]) {
+        expect(seat).not.toHaveProperty('tableId');
+        expect(seat).not.toHaveProperty('deletedAt');
+      }
+    });
+
+    it('money and blinds are in the snapshot (public, same as table:state)', async () => {
+      db.rows.set(TABLE, dbTable({ moneyOnTable: 999, bigBlind: 50 }));
+      await expect(join(payload)).resolves.toMatchObject({
+        snapshot: { moneyOnTable: 999, bigBlind: 50 },
+      });
+    });
+
+    it('the snapshot is THE table asked for', async () => {
+      const ack = (await join(payload)) as { snapshot: { id: string } };
+      expect(ack.snapshot.id).toBe(TABLE);
+    });
+
+    it('ends up in exactly table:<tableId>, nothing else', async () => {
+      await join(payload);
+      expect(tableRooms()).toEqual([ROOM]);
+    });
+
+    it('the room is named after the TABLE, never the casino', async () => {
+      await join(payload);
+      expect(tableRooms().join()).not.toContain(CASINO_LYON);
+    });
+
+    it('is ALREADY in the room when the table is read (F2: no change lost in between)', async () => {
+      let inRoomAtRead: boolean | undefined;
+      db.onRead = () => {
+        inRoomAtRead = socket.rooms.has(ROOM);
+      };
+      await join(payload);
+      expect(inRoomAtRead).toBe(true);
+    });
+
+    it('joining twice: ok twice, in the room once', async () => {
+      await join(payload);
+      await expect(join(payload)).resolves.toMatchObject({ ok: true });
+      expect(tableRooms()).toEqual([ROOM]);
+    });
+
+    it('never emits anything itself (the reply is the ack)', async () => {
+      await join(payload);
+      expect(socket.emit).not.toHaveBeenCalled();
+    });
   });
 
-  it('refused -> rejects with the refusal, never joins, never acks ok', async () => {
-    const refused = new WebSocketsException('NOT_FOUND', 'table is deleted');
-    assertCanJoin.mockRejectedValue(refused);
-    await expect(join(payload)).rejects.toBe(refused);
-    expect(socket.join).not.toHaveBeenCalled();
-  });
+  // ------------------------------------------------------------------ refusals
+  describe('refusals (findById says not found)', () => {
+    const refusals: [string, () => void, unknown][] = [
+      ['missing table', () => db.rows.delete(TABLE), payload],
+      [
+        'deleted table',
+        () => db.rows.set(TABLE, dbTable({ deletedAt: new Date() })),
+        payload,
+      ],
+      [
+        'table of another casino (the client names the wrong one)',
+        () => undefined,
+        { casinoId: CASINO_PARIS, tableId: TABLE },
+      ],
+      [
+        'casino deleted, table not',
+        () => db.deletedCasinos.add(CASINO_LYON),
+        payload,
+      ],
+    ];
 
-  it('a DB failure propagates unchanged (filter -> INTERNAL), never joins', async () => {
-    const boom = new Error('db down');
-    assertCanJoin.mockRejectedValue(boom);
-    await expect(join(payload)).rejects.toBe(boom);
-    expect(socket.join).not.toHaveBeenCalled();
-  });
-
-  it('an async join failure is awaited: no { ok: true } for a join that failed', async () => {
-    socket.join.mockImplementation(() =>
-      Promise.reject(new Error('adapter down')),
+    it.each(refusals)(
+      '%s -> WebSocketsException NOT_FOUND',
+      async (_l, setup, p) => {
+        setup();
+        const err = await failure(p);
+        expect(err).toBeInstanceOf(WebSocketsException);
+        expect((err as WebSocketsException).code).toBe('NOT_FOUND');
+      },
     );
-    await expect(join(payload)).rejects.toThrow('adapter down');
+
+    it.each(refusals)('%s -> not in the room', async (_l, setup, p) => {
+      setup();
+      await failure(p);
+      expect(tableRooms()).toEqual([]);
+    });
+
+    it.each(refusals)(
+      '%s -> the log reason names the table and the casino asked',
+      async (_l, setup, p) => {
+        setup();
+        const err = (await failure(p)) as WebSocketsException;
+        const asked = p as { casinoId: string; tableId: string };
+        expect(err.reason).toContain(asked.tableId);
+        expect(err.reason).toContain(asked.casinoId);
+      },
+    );
+
+    it('what the client could see is identical for every refusal (D6)', async () => {
+      const seen = new Set<string>();
+      for (const [, setup, p] of refusals) {
+        db = Object.assign(db, { deletedCasinos: new Set<string>() });
+        db.rows.set(TABLE, dbTable());
+        setup();
+        const err = (await failure(p)) as WebSocketsException;
+        seen.add(JSON.stringify(err.getError()));
+      }
+      expect(seen.size).toBe(1);
+    });
+
+    it('the NotFound message (internal, may contain ids) never reaches the client', async () => {
+      db.findById = () =>
+        Promise.reject(new NotFoundException('SECRET-internal-detail'));
+      const err = (await failure()) as WebSocketsException;
+      expect(JSON.stringify(err.getError())).not.toContain('SECRET');
+    });
+
+    it('a refusal does not cost the socket its OTHER rooms', async () => {
+      await socket.join(`table:${OTHER_TABLE}`);
+      db.rows.delete(TABLE);
+      await failure();
+      expect(tableRooms()).toEqual([`table:${OTHER_TABLE}`]);
+    });
   });
 
-  it('never emits anything itself (the reply is the ack)', async () => {
-    await join(payload);
-    expect(socket.emit).not.toHaveBeenCalled();
+  // ------------------------------------------------------------------ failures
+  describe('failures that are NOT refusals (-> INTERNAL through the filter)', () => {
+    it('DB down: the error surfaces unchanged, not as NOT_FOUND', async () => {
+      const boom = new Error('connection refused');
+      db.down = boom;
+      const err = await failure();
+      expect(err).toBe(boom);
+      expect(err).not.toBeInstanceOf(WebSocketsException);
+    });
+
+    it('DB down: not in the room', async () => {
+      db.down = new Error('connection refused');
+      await failure();
+      expect(tableRooms()).toEqual([]);
+    });
+
+    it.each([
+      ['money is a string', { moneyOnTable: 'a lot' }],
+      ['unknown table status', { status: 'BROKEN' }],
+      [
+        'seat with an unknown status',
+        { seats: [{ id: 's1', seatNumber: 1, status: 'RESERVED' }] },
+      ],
+      ['seats missing', { seats: undefined }],
+    ])(
+      'row breaks the contract (%s): fails, not as NOT_FOUND, not in the room',
+      async (_l, over) => {
+        db.rows.set(TABLE, dbTable(over));
+        const err = await failure();
+        expect(err).not.toBeInstanceOf(WebSocketsException);
+        expect(tableRooms()).toEqual([]);
+      },
+    );
+
+    it('already in the room from an earlier join, then a failing join -> OUT (ok:false = not in the room)', async () => {
+      await join(payload);
+      expect(tableRooms()).toEqual([ROOM]);
+      db.down = new Error('connection refused');
+      await failure();
+      expect(tableRooms()).toEqual([]);
+    });
+
+    it('the join itself fails (adapter down): no { ok: true }', async () => {
+      socket.join = () => Promise.reject(new Error('adapter down'));
+      await expect(join(payload)).rejects.toThrow('adapter down');
+    });
   });
 
+  // ------------------------------------------------------------------ wiring
   it('the payload parameter is the DTO CLASS (otherwise nothing is validated)', () => {
     const types = Reflect.getMetadata(
       'design:paramtypes',
