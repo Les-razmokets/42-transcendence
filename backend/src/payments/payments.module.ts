@@ -9,6 +9,6 @@ import { PaymentsService } from './payments.service';
   imports: [ConfigModule.forFeature(stripeConfig)],
   providers: [StripeService, PaymentsService],
   exports: [StripeService],
-  controllers: [PaymentsController]
+  controllers: [PaymentsController],
 })
 export class PaymentsModule {}
