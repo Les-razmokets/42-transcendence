@@ -22,7 +22,7 @@ import { ROLES_KEY } from '../../auth/utils/roles.decorator';
 import type { VerifiedSession } from '../../auth/utils/verified.session';
 import type { AppServer, AppSocket } from '../utils/websockets.types';
 import { userRoom } from '../utils/rooms';
-import type { WsTableJoinService } from '../websockets.join-table.service';
+import type { TablesService } from '../../tables/tables.service';
 import type { CasinosAccessService } from '../../casinos/casinos-access.service';
 import { Role } from '../../generated/prisma/client'; // value import: we use Role.USER
 
@@ -90,10 +90,10 @@ describe('WebsocketsGateway', () => {
   let gateway: WebsocketsGateway;
   let config: { getOrThrow: jest.Mock<(key: string) => string> };
   let session: { verify: jest.Mock<SessionService['verify']> };
-  // issue 3: table:join access check (tested in websockets.table-join.spec.ts)
+  // issue 6: table:join access check + snapshot (tested in websockets.table-join.spec.ts)
   const tableJoin = {
-    assertCanJoin: jest.fn<WsTableJoinService['assertCanJoin']>(),
-  } as unknown as WsTableJoinService;
+    findById: jest.fn<TablesService['findById']>(),
+  } as unknown as TablesService;
   // issue 3: staff:join access check (tested in the staff room specs)
   const casinoAccess = {
     assertAccess: jest.fn<CasinosAccessService['assertAccess']>(),
