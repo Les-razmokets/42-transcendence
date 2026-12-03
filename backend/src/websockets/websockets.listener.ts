@@ -56,6 +56,12 @@ export class WebsocketsListener {
     }
   }
 
+  // Issue 7: may this user (still) be in this casino's staff room? Answers from
+  // the DATABASE, never from socket.data.user (a snapshot taken at the handshake:
+  // an ADMIN demoted since then would keep access). Same rule as staff:join:
+  // assertAccess at FLOOR level, global ADMINs included. A deleted or missing
+  // user is refused. Refusals (404 / 403) are a normal answer (false); any other
+  // error (DB down) is rethrown: a crash must never be mistaken for a refusal.
   private async hasStaffAccess(
     userId: string,
     casinoId: string,
@@ -75,6 +81,16 @@ export class WebsocketsListener {
     }
   }
 
+  // Issue 7: a membership changed (added, role changed, removed). Re-check, never
+  // kick directly: a global ADMIN who loses his membership keeps the room.
+  // - Only THIS user's sockets that ARE in THIS staff room are concerned. Socket.IO
+  //   has no "room A AND room B" (to(a).to(b) is a union), hence the fetch of the
+  //   user's sockets + filter on socket.rooms. None concerned: no DB read at all.
+  // - Refused: each one gets staff:revoked { casinoId } and THEN leaves the room
+  //   (tell, then take out, like table:removed). Sockets stay connected and keep
+  //   their other rooms.
+  // - Any failure is logged, nobody is revoked, nothing is thrown (the emit comes
+  //   from an HTTP request that already succeeded).
   @OnEvent(DOMAIN_EVENTS.MEMBERSHIP_CHANGED)
   async onMembershipChanged(event: MembershipChangedEvent): Promise<void> {
     try {
@@ -96,6 +112,10 @@ export class WebsocketsListener {
     }
   }
 
+  // Issue 7: logout. Disconnects the sockets of THIS session only: same user AND
+  // same sessionId (the JWT jti). Every tab of the browser shares the cookie, so
+  // they all go; the user's other devices have another jti and stay. The client
+  // sees 'io server disconnect', like an expired session. No DB read needed.
   @OnEvent(DOMAIN_EVENTS.SESSION_ENDED)
   async onSessionEnded(event: SessionEndedEvent): Promise<void> {
     try {

@@ -246,7 +246,7 @@ describe('WebSocket handshake auth (e2e)', () => {
 
   // ------------------------------------------------------------------ server-side state
   describe('server-side state of an accepted socket', () => {
-    it('socket.data.user is exactly { id, role, exp } of the logged user, taken from the DB', async () => {
+    it('socket.data.user is exactly { id, role, exp, sessionId } of the logged user, taken from the DB', async () => {
       const socket = await connectOk(logged.alice.token);
 
       const remote = (await gateway.server.fetchSockets()).find(
@@ -255,10 +255,22 @@ describe('WebSocket handshake auth (e2e)', () => {
 
       expect(remote).toBeDefined();
       const user = remote?.data.user;
-      expect(Object.keys(user ?? {}).sort()).toEqual(['exp', 'id', 'role']);
+      expect(Object.keys(user ?? {}).sort()).toEqual([
+        'exp',
+        'id',
+        'role',
+        'sessionId',
+      ]);
       expect(user?.id).toBe(logged.alice.id);
       expect(user?.role).toBe(Role.USER);
       expect(user?.exp).toBeGreaterThan(Math.floor(Date.now() / 1000));
+      // sessionId is the jti of THIS cookie (issue 7: logout ends this session only)
+      const { jti } = JSON.parse(
+        Buffer.from(logged.alice.token.split('.')[1], 'base64url').toString(
+          'utf8',
+        ),
+      ) as { jti: string };
+      expect(user?.sessionId).toBe(jti);
     });
 
     it('every tab of a user joins user:<id>, and only that user is in it', async () => {

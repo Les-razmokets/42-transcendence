@@ -33,6 +33,10 @@ export class CasinosMembersService {
     private readonly events: EventEmitter2,
   ) {}
 
+  // Issue 7: tells the WebSocket side that this member's rights in this casino may
+  // have changed (it re-checks and revokes the staff room if needed). Called AFTER
+  // the try/catch of each write: only for a change that really happened, never for
+  // a refusal, and a listener problem can never turn a done change into a 500.
   private emitMembershipChanged(casinoId: string, userId: string) {
     this.events.emit(DOMAIN_EVENTS.MEMBERSHIP_CHANGED, {
       casinoId,

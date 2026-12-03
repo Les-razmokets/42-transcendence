@@ -91,7 +91,12 @@ export class AuthController {
     return user;
   }
 
-  // Logout endpoint
+  // Logout endpoint. Public (no guard, no req.user) and always 204: it must work
+  // even with an expired or broken cookie. Issue 7: if the cookie is a valid
+  // session, emit session.ended so the WebSocket side disconnects the sockets of
+  // THIS session (its jti) only; the user's other devices stay logged in.
+  // verify(), never jwt.decode(): an unsigned token must not end anyone's session.
+  // The JWT itself is not revoked (stateless): a copy stays valid until it expires.
   @Public()
   @HttpCode(HttpStatus.NO_CONTENT)
   @Post('logout')
