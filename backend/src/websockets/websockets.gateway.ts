@@ -35,7 +35,6 @@
  */
 import {
   ForbiddenException,
-  Injectable,
   Logger,
   NotFoundException,
   SerializeOptions,
@@ -179,7 +178,9 @@ export class WebsocketsGateway
       }
       // 3. Same verification as HTTP (SessionService): signature, expiry, user
       //    still exists and is not deleted. The result stays on the socket for
-      //    its whole life: socket.data.user = { id, role, exp }.
+      //    its whole life: socket.data.user = { id, role, exp, sessionId }.
+      //    role is a snapshot from the handshake: access re-checks read the DB.
+      //    sessionId (JWT jti) lets logout end this session's sockets only.
       try {
         socket.data.user = await this.session.verify(token);
         return next();
