@@ -1,5 +1,6 @@
-import type { PokerVariant } from "@transcendence/shared";
-import type { NouvelleTable } from "./api";
+import type { PokerVariant, Table } from "@transcendence/shared";
+import type { ConfigTable } from "./api";
+import { formaterBlinde } from '@/lib/format';
 
 export type ChampsTable = {
 	nom: string;
@@ -52,12 +53,22 @@ export function validerTable(champs: ChampsTable): ErreursTable {
 	return e;
 }
 
-export function versNouvelleTable(champs: ChampsTable): NouvelleTable {
+export function versConfigTable(champs: ChampsTable): ConfigTable {
 	return {
 		name: champs.nom.trim(),
 		variant: champs.variante,
 		smallBlind: enCentimes(champs.petiteBlinde) ?? 0,
 		bigBlind: enCentimes(champs.grosseBlinde) ?? 0,
 		maxSeats: Number(champs.places),
+	};
+}
+
+export function versChamps(table: Table): ChampsTable {
+	return {
+		nom: table.name,
+		variante: table.variant,
+		petiteBlinde: formaterBlinde(table.smallBlind),
+		grosseBlinde: formaterBlinde(table.bigBlind),
+		places: String(table.maxSeats),
 	};
 }

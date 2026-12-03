@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { enCentimes, placesMax, validerTable, versNouvelleTable, type ChampsTable } from './formulaire';
+import { enCentimes, placesMax, validerTable, versConfigTable, versChamps, type ChampsTable } from './formulaire';
+import type { Table } from '@transcendence/shared';
+
 
 const valide: ChampsTable = {
   nom: 'Table 1',
@@ -65,9 +67,9 @@ describe('validerTable', () => {
   });
 });
 
-describe('versNouvelleTable', () => {
+describe('versConfigTable', () => {
   it('prepare le corps de la requete, blinds en centimes', () => {
-    expect(versNouvelleTable({ ...valide, nom: ' Table 1 ', petiteBlinde: '0,50' })).toEqual({
+    expect(versConfigTable({ ...valide, nom: ' Table 1 ', petiteBlinde: '0,50' })).toEqual({
       name: 'Table 1',
       variant: 'TEXAS_HOLDEM',
       smallBlind: 50,
@@ -76,3 +78,40 @@ describe('versNouvelleTable', () => {
     });
   });
 });
+
+describe('versChamps', () => {
+	const table: Table = {
+	  id: 't1',
+	  casinoId: 'c1',
+	  name: 'Omaha High',
+	  variant: 'OMAHA',
+	  smallBlind: 150,
+	  bigBlind: 300,
+	  maxSeats: 8,
+	  status: 'OPEN',
+	  moneyOnTable: 0,
+	  seats: [],
+	};
+
+	it('convertit une table en valeurs de formulaire, blinds en francs', () => {
+	  expect(versChamps(table)).toEqual({
+		nom: 'Omaha High',
+		variante: 'OMAHA',
+		petiteBlinde: '1.5',
+		grosseBlinde: '3',
+		places: '8',
+	  });
+	});
+
+	it('aller-retour: le formulaire pre-rempli est valide et redonne la meme configuration', () => {
+	  const champs = versChamps(table);
+	  expect(validerTable(champs)).toEqual({});
+	  expect(versConfigTable(champs)).toEqual({
+		name: 'Omaha High',
+		variant: 'OMAHA',
+		smallBlind: 150,
+		bigBlind: 300,
+		maxSeats: 8,
+	  });
+	});
+  });

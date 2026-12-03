@@ -1,26 +1,30 @@
 import { ApiError } from '@/lib/api';
 
-export function cleErreurTable(err: unknown): string {
-	if (!(err instanceof ApiError))
-		return 'admin.ecranTables.erreurServeur';
-	switch (err.status) {
-		case 400:
-			return 'admin.ecranTables.erreurDonnees';
-		case 403:
-			return 'admin.ecranTables.erreurInterdit';
-		case 404:
-			return 'admin.ecranTables.erreurIntrouvable';
-		case 409:
-			return 'admin.ecranTables.erreurConflit';
-		case 429:
-			return 'admin.ecranTables.erreurTropDeTentatives';
-		default:
-			return 'admin.ecranTables.erreurServeur';
-	}
-}
+export type ActionTable = 'etat' | 'creation' | 'modification' | 'suppression' | 'place';
 
-export function cleErreurCreation(err: unknown): string {
-	if (err instanceof ApiError && (err.status === 404 || err.status === 409))
-	  return 'admin.ecranTables.erreurServeur';
-	return cleErreurTable(err);
+const GENERAUX: Partial<Record<number, string>> = {
+	400: 'admin.ecranTables.erreurDonnees',
+	403: 'admin.ecranTables.erreurInterdit',
+	404: 'admin.ecranTables.erreurIntrouvable',
+	409: 'admin.ecranTables.erreurConflit',
+	429: 'admin.ecranTables.erreurTropDeTentatives',
+};
+
+const PARTICULIERS: Record<ActionTable, Partial<Record<number, string>>> = {
+	etat: {},
+	creation: {
+		404: 'admin.ecranTables.erreurServeur',
+		409: 'admin.ecranTables.erreurServeur',
+	},
+	modification: {},
+	suppression: {},
+	place: {},
+};
+
+export function cleErreurTable(err: unknown, action: ActionTable): string {
+	if (!(err instanceof ApiError))
+			return 'admin.ecranTables.erreurServeur';
+	return PARTICULIERS[action][err.status]
+	?? GENERAUX[err.status]
+	?? 'admin.ecranTables.erreurServeur';
 }

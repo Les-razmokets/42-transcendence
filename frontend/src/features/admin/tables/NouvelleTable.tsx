@@ -4,11 +4,11 @@ import type { PokerVariant, Table } from '@transcendence/shared';
 import { Bouton, BoutonRadio, ChampSaisie, Notification } from '@/design-system';
 import { Modale } from '@/design-system/composites/Modale';
 import { createTable } from './api';
-import { cleErreurCreation } from './errors';
+import { cleErreurTable } from './errors';
 import {
 	placesMax,
 	validerTable,
-	versNouvelleTable,
+	versConfigTable,
 	type ChampsTable,
 	type ErreursTable,
 } from './formulaire';
@@ -69,12 +69,12 @@ export function NouvelleTable(props: NouvelleTableProps) {
 
 		setEnvoi(true);
 		try {
-			const table = await createTable(casinoId, versNouvelleTable(champs));
+			const table = await createTable(casinoId, versConfigTable(champs));
 			onCree(table);
 			fermer();
 		}
 		catch(err) {
-			setErreurServeur(t(cleErreurCreation(err)));
+			setErreurServeur(t(cleErreurTable(err, 'creation')));
 		}
 		finally {
 			setEnvoi(false);

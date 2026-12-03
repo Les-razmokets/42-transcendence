@@ -70,7 +70,7 @@ export function CasinoTablesPage() {
 			setTables((liste) => liste?.map((x) => (x.id === modifiee.id ? modifiee : x)) ?? null);
 		}
 		catch (err) {
-			setErreurAction(t(cleErreurTable(err)));
+			setErreurAction(t(cleErreurTable(err, 'etat')));
 			if (err instanceof ApiError && (err.status === 404 || err.status === 409))
 				await recharger();
 		}
