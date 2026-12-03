@@ -141,7 +141,6 @@ describe('WebsocketsListener (behaviour)', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         WebsocketsListener,
-        // issue 7 dependencies, unused by the table events tested here
         { provide: UsersService, useValue: {} },
         { provide: CasinosAccessService, useValue: {} },
         { provide: WebsocketsGateway, useValue: { server: io } },
