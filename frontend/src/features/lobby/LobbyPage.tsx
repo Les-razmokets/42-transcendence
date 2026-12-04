@@ -3,8 +3,9 @@ import { useTranslation } from "react-i18next";
 import type { Table } from "@transcendence/shared";
 import { Notification } from "@/design-system";
 import { CarteTable } from "@/design-system/composites/CarteTable";
+import { MenuDeroulant } from "@/design-system/composites/MenuDeroulant";
 import { getCasinos, getTables } from "./api";
-import { details, toPlaces } from "./format";
+import { details, toPlaces, AUCUN_FILTRE, filtrerTables, type Filtres, optionsFiltres } from "./format";
 import styles from './LobbyPage.module.css';
 
 export function LobbyPage() {
@@ -13,6 +14,7 @@ export function LobbyPage() {
 	const [casinos, setCasinos] = useState<Map<string, string>>(new Map());
 	const [load, setLoad] = useState(true);
 	const [error, setError] = useState(false);
+	const [filtres, setFiltres] = useState<Filtres>(AUCUN_FILTRE);
 
 	useEffect(() => {
     let annule = false;
@@ -47,19 +49,53 @@ export function LobbyPage() {
 	if (tables.length === 0)
 		return <p className="typo-texte-base">{t('lobby.aucuneTable')}</p>
 	
+	const options = optionsFiltres(tables, casinos);
+	const visibles = filtrerTables(tables, casinos, filtres);
+
+	function changer(cle: keyof Filtres) {
+		return (valeur: string | null) => setFiltres((avant) => ({...avant, [cle]: valeur}))
+	}
+	
 	return (
-		<ul className={styles.grille}>
-			{tables.map((table) => (
-				<li key={table.id}>
-					<CarteTable
-						casino={casinos.get(table.casinoId) ?? ''}
-						details={details(table, t)}
-						places={toPlaces(table)}
-						link={`/casinos/${table.casinoId}/tables/${table.id}`}
-						nomTransition={`table-${table.id}`}
-					/>
-				</li>
-			))}
-		</ul>
-	);
+        <div className={styles.lobby}>
+            <div className={styles.filtres} role="group" aria-label={t('lobby.filtres.titre')}>
+                <MenuDeroulant
+                    libelle={t('lobby.filtres.casino')}
+                    options={options.casino}
+                    valeur={filtres.casino}
+                    onChange={changer('casino')}
+                />
+                <MenuDeroulant
+                    libelle={t('lobby.filtres.jeu')}
+                    options={options.jeu}
+                    valeur={filtres.jeu}
+                    onChange={changer('jeu')}
+                />
+                <MenuDeroulant
+                    libelle={t('lobby.filtres.blindes')}
+                    options={options.blindes}
+                    valeur={filtres.blindes}
+                    onChange={changer('blindes')}
+                />
+            </div>
+
+            {visibles.length === 0 ? (
+                <p className="typo-texte-base">{t('lobby.filtres.aucunResultat')}</p>
+            ) : (
+                <ul className={styles.grille}>
+                    {visibles.map((table) => (
+                        <li key={table.id}>
+                            <CarteTable
+                                casino={casinos.get(table.casinoId) ?? ''}
+                                details={details(table, t)}
+                                places={toPlaces(table)}
+                                link={`/casinos/${table.casinoId}/tables/${table.id}`}
+                                nomTransition={`table-${table.id}`}
+                            />
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </div>
+    );
 }

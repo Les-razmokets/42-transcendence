@@ -20,6 +20,14 @@ export function formaterPrix(centimes: number): string {
     return prixCHF.format(centimes / 100);
 }
 
+export function formaterVariante(table: Table): string {
+    return VARIANTES[table.variant];
+}
+
+export function formaterBlindes(table: Table): string {
+    return `${formaterBlinde(table.smallBlind)}/${formaterBlinde(table.bigBlind)}`;
+}
+
 export function formaterJeu(table: Table): string {
-    return `${VARIANTES[table.variant]} ${formaterBlinde(table.smallBlind)}/${formaterBlinde(table.bigBlind)}`;
+    return `${formaterVariante(table)} ${formaterBlindes(table)}`;
 }

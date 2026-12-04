@@ -14,6 +14,7 @@ import { StatusPage } from './features/status/StatusPage';
 import { AdminLayout } from './features/admin/AdminLayout';
 import { CasinoLayout } from './features/admin/CasinoLayout';
 import { SignupFortyTwoPage } from './features/auth/SignupFortyTwoPage';
+import { ConfirmationPage } from './features/account/ConfirmationPage';
 import {
   AdminHomePage,
   CasinosPage,
@@ -44,6 +45,7 @@ export const router = createBrowserRouter([
             children: [
               { index: true, element: <LobbyPage /> },
               { path: 'account', element: <AccountPage /> },
+              { path: 'reservations/:reservationId', element: <ConfirmationPage />},
             ],
           },
             { path: 'casinos/:casinoId/tables/:tableId', element: <TablePage />, loader: loadTable },

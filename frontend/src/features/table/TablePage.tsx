@@ -9,6 +9,7 @@ import { formaterJeu } from '@/lib/format';
 import { placesTable, limitesBuyIn } from './format';
 import { LegendePlaces } from './LegendePlaces';
 import { BuyIn } from './BuyIn';
+import { PayementModal, type PayementMethod } from './PayementModal';
 import type { loadTable } from './loader';
 import styles from './TablePage.module.css';
 
@@ -22,6 +23,7 @@ export function TablePage() {
     const [choisie, setChoisie] = useState<number | null>(null);
     const [etape, setEtape] = useState<Etape>('choix');
     const [assise, setAssise] = useState(false);
+	const [buyIn, setBuyIn] = useState<number | null>(null);
 
     if (!user)
         return null;
@@ -45,8 +47,19 @@ export function TablePage() {
         }
     }
 
-	function toPay(montant: number) {
-		void montant;
+	function pay(method: PayementMethod) {
+		if (buyIn == null || choisie == null)
+				return;
+		//a definir avec stripe
+		void method;
+		navigate('/reservations/demo', {
+			state: {
+				casino: casino.name,
+				place: t('table.paiement.valeurPlace', {table: table.name, place: choisie + 1}),
+				game: formaterJeu(table),
+				amount: buyIn,
+			},
+		});
 	}
 
     const titre = etape === 'assis' && choisie !== null
@@ -97,9 +110,19 @@ export function TablePage() {
 					<BuyIn
 						details={details}
 						{...limitesBuyIn(table)}
-						onContinue={toPay}
+						onContinue={setBuyIn}
 					/>
 				)}
+				{buyIn !== null && choisie !== null && (
+                    <PayementModal
+                        casino={casino.name}
+                        place={t('table.paiement.valeurPlace', { table: table.name, place: choisie + 1 })}
+                        game={formaterJeu(table)}
+                        amount={buyIn}
+                        onCancel={() => setBuyIn(null)}
+                        onPay={pay}
+                    />
+                )}
             </main>
         </div>
     );

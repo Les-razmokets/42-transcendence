@@ -1,0 +1,17 @@
+.recap {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-16);
+    margin: 0;
+}
+
+.secondaire {
+    margin: 0;
+    color: var(--texte-secondaire);
+}
+
+.methods {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--espace-8);
+}

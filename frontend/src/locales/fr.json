@@ -106,7 +106,14 @@
     "placesLibres_other": "{{count}} libres",
     "aucuneTable": "Aucune table ouverte pour le moment.",
     "erreurChargement": "Impossible de charger les tables, réessaie plus tard.",
-    "enJeu": "{{montant}} en jeu"
+    "enJeu": "{{montant}} en jeu",
+    "filtres": {
+      "titre": "Filtrer les tables",
+      "casino": "Tous les casinos",
+      "jeu": "Tous les jeux",
+      "blindes": "Toutes les blinds",
+      "aucunResultat": "Aucune table ne correspond à ces filtres."
+    }
   },
   "entete": {
     "monCompte": "Mon compte"
@@ -132,6 +139,22 @@
       "mid": "Moitié · {{montant}}",
       "max": "Max · {{montant}}",
       "continuer": "Continuer vers le paiement"
+    },
+    "paiement": {
+      "titre": "Confirmer et payer",
+      "casino": "Casino",
+      "place": "Place",
+      "valeurPlace": "{{table}} · Place {{place}}",
+      "blinds": "Blinds",
+      "buyIn": "Buy-in",
+      "moyen": "Moyen de paiement",
+      "moyens": {
+        "card": "Carte bancaire",
+        "twint": "TWINT"
+      },
+      "annulation": "Annulation gratuite jusqu'à 2 h avant la partie. Tes jetons t'attendent à l'accueil poker.",
+      "annuler": "Annuler",
+      "payer": "Payer {{montant}}"
     }
   },
   "statut": {
@@ -142,5 +165,15 @@
     "ok": "opérationnel",
     "panne": "en panne",
     "inconnu": "inconnu"
+  },
+  "confirmation": {
+    "surtitre": "Réservation confirmée",
+    "titre": "À bientôt au {{casino}}",
+    "qr": "QR code de ta réservation",
+    "reference": "Réf. {{ref}}",
+    "consigne": "Présente ce QR code à l'accueil poker pour récupérer tes jetons.",
+    "place": "Place",
+    "buyIn": "Buy-in payé",
+    "mesReservations": "Voir mes réservations"
   }
 }
