@@ -6,11 +6,17 @@ import { PaymentsController } from './payments.controller';
 import { PaymentsService } from './payments.service';
 import { PaymentsWebhookController } from './payments-webhook.controller';
 import { PaymentsScheduler } from './utils/payments.scheduler';
+import { CasinosModule } from '../casinos/casinos.module';
+import { CasinoPaymentsController } from './casino-payments.controller';
 
 @Module({
-  imports: [ConfigModule.forFeature(stripeConfig)],
+  imports: [ConfigModule.forFeature(stripeConfig), CasinosModule],
   providers: [StripeService, PaymentsService, PaymentsScheduler],
   exports: [StripeService, PaymentsService],
-  controllers: [PaymentsController, PaymentsWebhookController],
+  controllers: [
+    PaymentsController,
+    PaymentsWebhookController,
+    CasinoPaymentsController,
+  ],
 })
 export class PaymentsModule {}

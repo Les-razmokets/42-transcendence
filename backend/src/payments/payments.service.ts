@@ -17,6 +17,7 @@ import {
 } from '@transcendence/shared';
 import { PAYMENT_DELAY_MS } from '../reservations/reservations.service';
 import Stripe from 'stripe';
+import { CasinoPaymentsQueryDto } from './dto/casino-payments-query.dto';
 
 // Réservation morte alors que l'argent a été pris : il faut rembourser.
 const ORPHAN_STATUSES: ReservationStatus[] = [
@@ -245,5 +246,88 @@ export class PaymentsService {
       }
     }
     return cancelled;
+  }
+
+  findMine(userId: string) {
+    return this.prismaService.payment.findMany({
+      where: { reservation: { userId } },
+      include: {
+        reservation: {
+          select: {
+            id: true,
+            arrivalAt: true,
+            status: true,
+            seat: {
+              select: {
+                seatNumber: true,
+                table: {
+                  select: {
+                    id: true,
+                    name: true,
+                    casino: { select: { id: true, name: true } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async findForCasino(casinoId: string, query: CasinoPaymentsQueryDto) {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const from = query.from ? new Date(`${query.from}T00:00:00Z`) : undefined;
+    const to = query.to
+      ? new Date(new Date(`${query.to}T00:00:00Z`).getTime() + DAY_MS)
+      : undefined;
+    if (from && to && from >= to)
+      throw new BadRequestException('`from` must be before or equal to `to`');
+
+    const where: Prisma.PaymentWhereInput = {
+      reservation: { seat: { table: { casinoId } } },
+      status: query.status,
+      createdAt: { gte: from, lt: to },
+    };
+
+    const [items, sums] = await Promise.all([
+      this.prismaService.payment.findMany({
+        where,
+        include: {
+          reservation: {
+            select: {
+              id: true,
+              arrivalAt: true,
+              status: true,
+              user: { select: { pseudo: true } },
+              seat: {
+                select: {
+                  seatNumber: true,
+                  table: { select: { id: true, name: true } },
+                },
+              },
+            },
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
+      this.prismaService.payment.groupBy({
+        by: ['status'],
+        where,
+        _sum: { amount: true },
+      }),
+    ]);
+    const sumOf = (status: PaymentStatus) =>
+      sums.find((s) => s.status === status)?._sum.amount ?? 0;
+    return {
+      items,
+      totals: {
+        // money actually charged: a refunded payment was collected first
+        collected:
+          sumOf(PaymentStatus.SUCCEEDED) + sumOf(PaymentStatus.REFUNDED),
+        refunded: sumOf(PaymentStatus.REFUNDED),
+      },
+    };
   }
 }

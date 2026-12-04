@@ -723,3 +723,147 @@ describe('PaymentsService.handleWebhookEvent', () => {
     });
   });
 });
+
+// History routes: only the Prisma queries are checked (shape, filters, totals).
+describe('PaymentsService history', () => {
+  const CASINO_ID = 'casino-1';
+  const prisma = {
+    payment: { findMany: jest.fn(), groupBy: jest.fn() },
+  };
+  let service: PaymentsService;
+
+  beforeEach(async () => {
+    jest.resetAllMocks();
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        PaymentsService,
+        { provide: PrismaService, useValue: prisma },
+        { provide: StripeService, useValue: {} },
+      ],
+    }).compile();
+    service = moduleRef.get(PaymentsService);
+  });
+
+  describe('findMine', () => {
+    it('lists the player’s payments, newest first, with reservation / table / casino', async () => {
+      prisma.payment.findMany.mockResolvedValue([{ id: 'pay-1' }]);
+
+      await expect(service.findMine('user-1')).resolves.toEqual([
+        { id: 'pay-1' },
+      ]);
+
+      const args = prisma.payment.findMany.mock.calls[0][0];
+      expect(args.where).toEqual({ reservation: { userId: 'user-1' } });
+      expect(args.orderBy).toEqual({ createdAt: 'desc' });
+      // the shape myPaymentSchema expects
+      expect(
+        args.include.reservation.select.seat.select.table.select.casino,
+      ).toEqual({ select: { id: true, name: true } });
+    });
+  });
+
+  describe('findForCasino', () => {
+    const groups = (rows: Array<[PaymentStatus, number | null]>) =>
+      prisma.payment.groupBy.mockResolvedValue(
+        rows.map(([status, amount]) => ({ status, _sum: { amount } })),
+      );
+
+    beforeEach(() => {
+      prisma.payment.findMany.mockResolvedValue([]);
+      groups([]);
+    });
+
+    const whereOf = () => prisma.payment.findMany.mock.calls[0][0].where;
+
+    it('scopes to the casino; no filter -> no status / date constraint', async () => {
+      await service.findForCasino(CASINO_ID, {});
+
+      expect(whereOf()).toEqual({
+        reservation: { seat: { table: { casinoId: CASINO_ID } } },
+        status: undefined,
+        createdAt: { gte: undefined, lt: undefined },
+      });
+    });
+
+    it('list and totals use the very same where', async () => {
+      await service.findForCasino(CASINO_ID, {
+        status: PaymentStatus.REFUNDED,
+        from: '2026-12-01',
+      });
+
+      expect(prisma.payment.groupBy).toHaveBeenCalledWith({
+        by: ['status'],
+        where: whereOf(),
+        _sum: { amount: true },
+      });
+      expect(whereOf().status).toBe(PaymentStatus.REFUNDED);
+    });
+
+    it('`to` is inclusive: the bound is midnight UTC of the next day (exclusive)', async () => {
+      await service.findForCasino(CASINO_ID, {
+        from: '2026-12-01',
+        to: '2026-12-04',
+      });
+
+      expect(whereOf().createdAt).toEqual({
+        gte: new Date('2026-12-01T00:00:00Z'),
+        lt: new Date('2026-12-05T00:00:00Z'),
+      });
+    });
+
+    it('accepts a single day (from = to)', async () => {
+      await service.findForCasino(CASINO_ID, {
+        from: '2026-12-04',
+        to: '2026-12-04',
+      });
+
+      expect(whereOf().createdAt).toEqual({
+        gte: new Date('2026-12-04T00:00:00Z'),
+        lt: new Date('2026-12-05T00:00:00Z'),
+      });
+    });
+
+    it('400 when from is after to, without querying', async () => {
+      await expect(
+        service.findForCasino(CASINO_ID, {
+          from: '2026-12-05',
+          to: '2026-12-04',
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.payment.findMany).not.toHaveBeenCalled();
+      expect(prisma.payment.groupBy).not.toHaveBeenCalled();
+    });
+
+    it('collected = SUCCEEDED + REFUNDED, refunded = REFUNDED; PENDING / FAILED ignored', async () => {
+      groups([
+        [PaymentStatus.SUCCEEDED, 150000],
+        [PaymentStatus.REFUNDED, 50000],
+        [PaymentStatus.PENDING, 70000],
+        [PaymentStatus.FAILED, 90000],
+      ]);
+
+      const result = await service.findForCasino(CASINO_ID, {});
+
+      expect(result.totals).toEqual({ collected: 200000, refunded: 50000 });
+    });
+
+    it('a status with no row, or a null sum, counts as 0', async () => {
+      groups([[PaymentStatus.SUCCEEDED, null]]);
+
+      const result = await service.findForCasino(CASINO_ID, {});
+
+      expect(result.totals).toEqual({ collected: 0, refunded: 0 });
+    });
+
+    it('returns the items as listed by Prisma', async () => {
+      prisma.payment.findMany.mockResolvedValue([{ id: 'a' }, { id: 'b' }]);
+
+      const result = await service.findForCasino(CASINO_ID, {});
+
+      expect(result.items).toEqual([{ id: 'a' }, { id: 'b' }]);
+      expect(prisma.payment.findMany.mock.calls[0][0].orderBy).toEqual({
+        createdAt: 'desc',
+      });
+    });
+  });
+});
