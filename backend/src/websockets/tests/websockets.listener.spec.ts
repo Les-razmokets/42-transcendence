@@ -15,6 +15,9 @@ import { WebsocketsGateway } from '../websockets.gateway';
 import { TablesService } from '../../tables/tables.service';
 import { DOMAIN_EVENTS } from '../../common/domain-events';
 import { casinoStaffRoom, tableRoom } from '../utils/rooms';
+import { UsersService } from '../../users/users.service';
+import { CasinosAccessService } from '../../casinos/casinos-access.service';
+import { WsStaffAccessService } from '../websockets.staff-access.service';
 import { FakeIo, FakeClient, allReceived } from './fake-io';
 
 /*
@@ -139,6 +142,9 @@ describe('WebsocketsListener (behaviour)', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         WebsocketsListener,
+        WsStaffAccessService,
+        { provide: UsersService, useValue: {} },
+        { provide: CasinosAccessService, useValue: {} },
         { provide: WebsocketsGateway, useValue: { server: io } },
         { provide: TablesService, useValue: db },
       ],
@@ -408,6 +414,10 @@ describe('WebsocketsListener wiring (@OnEvent)', () => {
       imports: [EventEmitterModule.forRoot()],
       providers: [
         WebsocketsListener,
+        WsStaffAccessService,
+        // issue 7 dependencies, unused by the table events tested here
+        { provide: UsersService, useValue: {} },
+        { provide: CasinosAccessService, useValue: {} },
         { provide: WebsocketsGateway, useValue: { server: io } },
         { provide: TablesService, useValue: db },
       ],

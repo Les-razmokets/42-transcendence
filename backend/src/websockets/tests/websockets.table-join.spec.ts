@@ -25,7 +25,7 @@ import { WebSocketsException } from '../utils/websockets.exception';
 import { TableJoinDto } from '../dto/websockets.dto';
 import { SessionService } from '../../auth/session.service';
 import { TablesService } from '../../tables/tables.service';
-import { CasinosAccessService } from '../../casinos/casinos-access.service';
+import type { WsStaffAccessService } from '../websockets.staff-access.service';
 import type { AppSocket } from '../utils/websockets.types';
 
 /*
@@ -138,7 +138,7 @@ describe('table:join handler (behaviour)', () => {
       } as unknown as ConfigService,
       { verify: jest.fn() } as unknown as SessionService,
       db as unknown as TablesService,
-      { assertAccess: jest.fn() } as unknown as CasinosAccessService,
+      { hasStaffAccess: jest.fn() } as unknown as WsStaffAccessService,
     );
     const rooms = new Set<string>(['sock-1']);
     socket = {
