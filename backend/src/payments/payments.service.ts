@@ -99,13 +99,41 @@ export class PaymentsService {
   async handleWebhookEvent(event: Stripe.Event): Promise<void> {
     switch (event.type) {
       case 'payment_intent.succeeded':
-        this.logger.log(`succeeded ${event.data.object.id}`);
-        return;
+        return this.onPaymentSucceeded(event.data.object);
       case 'payment_intent.payment_failed':
+        // Stripe permet de réessayer sur le même PaymentIntent :
+        // on ne touche à rien, la réservation expirera seule si besoin.
         this.logger.log(`payment_failed ${event.data.object.id}`);
         return;
       default:
         this.logger.warn(`Ignored Stripe event ${event.type}`);
     }
+  }
+
+  private async onPaymentSucceeded(intent: Stripe.PaymentIntent) {
+    const [payment, reservation] = await this.prismaService.$transaction([
+      this.prismaService.payment.updateMany({
+        where: {
+          stripePaymentIntentId: intent.id,
+          status: PaymentStatus.PENDING,
+        },
+        data: { status: PaymentStatus.SUCCEEDED, paidAt: new Date() },
+      }),
+      this.prismaService.reservation.updateMany({
+        where: {
+          status: ReservationStatus.PENDING_PAYMENT,
+          payment: { stripePaymentIntentId: intent.id },
+        },
+        data: { status: ReservationStatus.CONFIRMED },
+      }),
+    ]);
+    if (payment.count === 0) {
+      this.logger.log(`Already handled or unknown intent ${intent.id}`);
+      return;
+    }
+    if (reservation.count === 0)
+      this.logger.warn(
+        `Payment ${intent.id} succeeded but reservation is no longer pending: refund needed`,
+      );
   }
 }
