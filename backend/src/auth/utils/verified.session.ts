@@ -12,4 +12,7 @@ import { AuthenticatedUser } from './auth-request';
 export interface VerifiedSession extends AuthenticatedUser {
   // JWT "exp" claim: expiry time in SECONDS since 1970 (not milliseconds).
   exp: number;
+  // JWT "jti" claim: identifies THIS session (one per login). The WebSocket side keeps
+  // it in socket.data so logout can end this session's sockets and no others.
+  sessionId: string;
 }

@@ -125,7 +125,7 @@ describe('Auth cookie: register / login / logout (e2e)', () => {
       expect(payload.role).toBe(res.body.role);
     });
 
-    it('contains only sub, role, iat and exp, and expires after the lifetime', async () => {
+    it('contains only sub, role, jti, iat and exp, and expires after the lifetime', async () => {
       const token = cookieValue(findCookie(await login().expect(200))!);
       const payload = await jwt.verifyAsync<{ iat: number; exp: number }>(
         token,
@@ -134,10 +134,24 @@ describe('Auth cookie: register / login / logout (e2e)', () => {
       expect(Object.keys(payload).sort()).toEqual([
         'exp',
         'iat',
+        'jti',
         'role',
         'sub',
       ]);
       expect(payload.exp - payload.iat).toBe(lifetime);
+    });
+
+    it('two logins of the same user (same second) get two different session ids (jti)', async () => {
+      const [a, b] = await Promise.all([
+        login().expect(200),
+        login().expect(200),
+      ]);
+      const jtiOf = async (res: Awaited<ReturnType<typeof login>>) =>
+        (await jwt.verifyAsync<{ jti: string }>(cookieValue(findCookie(res)!)))
+          .jti;
+      const [ja, jb] = await Promise.all([jtiOf(a), jtiOf(b)]);
+      expect(typeof ja).toBe('string');
+      expect(ja).not.toBe(jb);
     });
 
     it('never appears in the response body, and the body still has no hash', async () => {
