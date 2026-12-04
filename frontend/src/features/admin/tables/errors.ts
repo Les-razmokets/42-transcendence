@@ -16,9 +16,15 @@ const PARTICULIERS: Record<ActionTable, Partial<Record<number, string>>> = {
 		404: 'admin.ecranTables.erreurServeur',
 		409: 'admin.ecranTables.erreurServeur',
 	},
-	modification: {},
-	suppression: {},
-	place: {},
+	modification: {
+		409: 'admin.pageTable.erreurModification',
+	},
+	suppression: {
+		409: 'admin.pageTable.erreurSuppression',
+	},
+	place: {
+		409: 'admin.pageTable.erreurPlace',
+	},
 };
 
 export function cleErreurTable(err: unknown, action: ActionTable): string {
@@ -28,3 +34,4 @@ export function cleErreurTable(err: unknown, action: ActionTable): string {
 	?? GENERAUX[err.status]
 	?? 'admin.ecranTables.erreurServeur';
 }
+

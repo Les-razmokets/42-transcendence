@@ -72,3 +72,11 @@ export function versChamps(table: Table): ChampsTable {
 		places: String(table.maxSeats),
 	};
 }
+
+export const TABLE_VIDE: ChampsTable = {
+	nom: '',
+	variante: 'TEXAS_HOLDEM',
+	petiteBlinde: '',
+	grosseBlinde: '',
+	places: '9',
+  };
