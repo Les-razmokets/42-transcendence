@@ -242,7 +242,11 @@ describe('PaymentsService.handleWebhookEvent', () => {
 
   const prisma = {
     $transaction: jest.fn(),
-    payment: { updateMany: jest.fn(), findUnique: jest.fn() },
+    payment: {
+      updateMany: jest.fn(),
+      findUnique: jest.fn(),
+      findMany: jest.fn(),
+    },
     reservation: { updateMany: jest.fn() },
   };
   const refunds = { create: jest.fn() };
@@ -267,11 +271,12 @@ describe('PaymentsService.handleWebhookEvent', () => {
   const storedPayment = (
     reservationStatus: ReservationStatus,
     stripeRefundId: string | null = null,
+    status: PaymentStatus = PaymentStatus.SUCCEEDED,
   ) =>
     prisma.payment.findUnique.mockResolvedValue({
       id: 'pay-1',
       stripePaymentIntentId: PI_ID,
-      status: PaymentStatus.SUCCEEDED,
+      status,
       stripeRefundId,
       reservation: { id: 'res-1', status: reservationStatus },
     });
@@ -322,7 +327,9 @@ describe('PaymentsService.handleWebhookEvent', () => {
       await service.handleWebhookEvent(succeeded());
 
       expect(refunds.create).not.toHaveBeenCalled();
-      expect(logSpy).toHaveBeenCalledWith(`Unknown intent ${PI_ID}`);
+      expect(logSpy).toHaveBeenCalledWith(
+        expect.stringContaining('No payment for'),
+      );
     });
 
     // Replay of an already processed event: the player keeps the seat.
@@ -411,6 +418,99 @@ describe('PaymentsService.handleWebhookEvent', () => {
 
       await expect(service.handleWebhookEvent(succeeded())).rejects.toThrow(
         'db down',
+      );
+    });
+  });
+
+  // Called directly by ReservationsService.cancel and by the cron.
+  describe('refundIfOrphan (direct call)', () => {
+    it('finds the payment by reservationId and refunds a CANCELLED reservation', async () => {
+      storedPayment(ReservationStatus.CANCELLED);
+      refunds.create.mockResolvedValue({ id: 're_1' });
+
+      await service.refundIfOrphan({ reservationId: 'res-1' });
+
+      expect(prisma.payment.findUnique).toHaveBeenCalledWith({
+        where: { reservationId: 'res-1' },
+        include: { reservation: true },
+      });
+      // idempotency key always derived from the stored intent id
+      expect(refunds.create).toHaveBeenCalledWith(
+        { payment_intent: PI_ID },
+        { idempotencyKey: `refund-${PI_ID}` },
+      );
+    });
+
+    it.each([
+      PaymentStatus.PENDING,
+      PaymentStatus.FAILED,
+      PaymentStatus.REFUNDED,
+    ])('never refunds a %s payment (nothing to give back)', async (status) => {
+      storedPayment(ReservationStatus.CANCELLED, null, status);
+
+      await service.refundIfOrphan({ reservationId: 'res-1' });
+
+      expect(refunds.create).not.toHaveBeenCalled();
+      expect(prisma.payment.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('does nothing when the reservation has no payment', async () => {
+      prisma.payment.findUnique.mockResolvedValue(null);
+
+      await service.refundIfOrphan({ reservationId: 'res-1' });
+
+      expect(refunds.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('refundOrphans (cron sweep)', () => {
+    it('looks for SUCCEEDED payments without refund on EXPIRED / CANCELLED reservations', async () => {
+      prisma.payment.findMany.mockResolvedValue([]);
+
+      await expect(service.refundOrphans()).resolves.toBe(0);
+
+      expect(prisma.payment.findMany).toHaveBeenCalledWith({
+        where: {
+          status: PaymentStatus.SUCCEEDED,
+          stripeRefundId: null,
+          reservation: {
+            status: {
+              in: [ReservationStatus.EXPIRED, ReservationStatus.CANCELLED],
+            },
+          },
+        },
+        select: { id: true },
+      });
+      expect(refunds.create).not.toHaveBeenCalled();
+    });
+
+    it('refunds each orphan, and one failure does not stop the others', async () => {
+      prisma.payment.findMany.mockResolvedValue([
+        { id: 'pay-a' },
+        { id: 'pay-b' },
+      ]);
+      storedPayment(ReservationStatus.EXPIRED);
+      refunds.create
+        .mockRejectedValueOnce(new Error('stripe down'))
+        .mockResolvedValueOnce({ id: 're_b' });
+      const errorSpy = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation();
+
+      await expect(service.refundOrphans()).resolves.toBe(2);
+
+      expect(prisma.payment.findUnique).toHaveBeenNthCalledWith(1, {
+        where: { id: 'pay-a' },
+        include: { reservation: true },
+      });
+      expect(prisma.payment.findUnique).toHaveBeenNthCalledWith(2, {
+        where: { id: 'pay-b' },
+        include: { reservation: true },
+      });
+      expect(refunds.create).toHaveBeenCalledTimes(2);
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.stringContaining('pay-a'),
+        expect.any(Error),
       );
     });
   });

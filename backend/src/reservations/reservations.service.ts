@@ -16,6 +16,7 @@ import {
 } from '@transcendence/shared';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { DOMAIN_EVENTS, TableChangedEvent } from '../common/domain-events';
+import { PaymentsService } from '../payments/payments.service';
 
 export const PAYMENT_DELAY_MS = 15 * 60 * 1000;
 const NO_SHOW_DELAY_MS = 30 * 60 * 1000;
@@ -32,6 +33,7 @@ export class ReservationsService {
   constructor(
     private readonly prismaService: PrismaService,
     private readonly events: EventEmitter2,
+    private readonly paymentsService: PaymentsService,
   ) {}
   async create(userId: string, dto: CreateReservationDto) {
     if (isCasinoClosed(dto.arrivalAt)) {
@@ -105,8 +107,8 @@ export class ReservationsService {
       );
     if (now >= reservation.arrivalAt)
       throw new ConflictException('The arrival time has passed');
-    try {
-      return await this.prismaService.reservation.update({
+    const cancelled = await this.prismaService.reservation
+      .update({
         // status and arrival time re-checked atomically: the row may have
         // changed, or arrival time passed, since the findFirst above
         where: {
@@ -115,17 +117,28 @@ export class ReservationsService {
           arrivalAt: { gt: now },
         },
         data: { status: ReservationStatus.CANCELLED, cancelledAt: now },
+      })
+      .catch((error: unknown) => {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2025'
+        )
+          throw new ConflictException(
+            'The reservation changed and can no longer be cancelled',
+          );
+        throw error;
       });
+    // Full refund. If Stripe fails, the cancellation still stands:
+    // PaymentsScheduler retries within 5 minutes.
+    try {
+      await this.paymentsService.refundIfOrphan({ reservationId });
     } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2025'
-      )
-        throw new ConflictException(
-          'The reservation changed and can no longer be cancelled',
-        );
-      throw error;
+      this.logger.error(
+        `Refund failed for reservation ${reservationId}`,
+        error,
+      );
     }
+    return cancelled;
   }
 
   async expirePendingPayments() {

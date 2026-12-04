@@ -1,0 +1,20 @@
+import { Injectable } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
+import { PaymentsService } from '../payments.service';
+
+@Injectable()
+export class PaymentsScheduler {
+  private readonly logger = new Logger(PaymentsScheduler.name);
+  constructor(private readonly paymentsService: PaymentsService) {}
+
+  @Cron(CronExpression.EVERY_5_MINUTES)
+  async handleOrphanRefunds() {
+    try {
+      const count = await this.paymentsService.refundOrphans();
+      if (count > 0) this.logger.log(`${count} orphan payments processed`);
+    } catch (error) {
+      this.logger.error('Failed to refund orphan payments', error);
+    }
+  }
+}

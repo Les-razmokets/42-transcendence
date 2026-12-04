@@ -136,18 +136,20 @@ export class PaymentsService {
       }),
     ]);
     if (reservation.count === 1) return;
-    await this.refundIfOrphan(intent.id);
+    await this.refundIfOrphan({ stripePaymentIntentId: intent.id });
   }
 
-  private async refundIfOrphan(intentId: string) {
+  async refundIfOrphan(where: Prisma.PaymentWhereUniqueInput) {
     const payment = await this.prismaService.payment.findUnique({
-      where: { stripePaymentIntentId: intentId },
+      where,
       include: { reservation: true },
     });
     if (!payment) {
-      this.logger.log(`Unknown intent ${intentId}`);
+      this.logger.log(`No payment for ${JSON.stringify(where)}`);
       return;
     }
+    if (payment.status !== PaymentStatus.SUCCEEDED) return;
+    const intentId = payment.stripePaymentIntentId;
     if (payment.stripeRefundId) {
       this.logger.log(`Already refunded ${intentId}`);
       return;
@@ -161,11 +163,11 @@ export class PaymentsService {
       { idempotencyKey: `refund-${intentId}` },
     );
     await this.prismaService.payment.updateMany({
-      where: { id: payment?.id, stripeRefundId: null },
+      where: { id: payment.id, stripeRefundId: null },
       data: { stripeRefundId: refund.id },
     });
     this.logger.warn(
-      `Refunded ${intentId}: reservation ${payment?.reservation.status}`,
+      `Refunded ${intentId}: reservation ${payment.reservation.status}`,
     );
   }
 
@@ -184,5 +186,24 @@ export class PaymentsService {
       data: { status: PaymentStatus.REFUNDED, refundedAt: new Date() },
     });
     if (count === 0) this.logger.log('Already handled or unknown');
+  }
+
+  async refundOrphans(): Promise<number> {
+    const orphans = await this.prismaService.payment.findMany({
+      where: {
+        status: PaymentStatus.SUCCEEDED,
+        stripeRefundId: null,
+        reservation: { status: { in: ORPHAN_STATUSES } },
+      },
+      select: { id: true },
+    });
+    for (const { id } of orphans) {
+      try {
+        await this.refundIfOrphan({ id });
+      } catch (error) {
+        this.logger.error(`Refund failed for payment ${id}`, error);
+      }
+    }
+    return orphans.length;
   }
 }

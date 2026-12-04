@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -14,12 +15,16 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateReservationDto } from '../dto/create-reservation.dto';
 import { ReservationsService } from '../reservations.service';
+import { PaymentsService } from '../../payments/payments.service';
 
 // Test unitaire : PrismaService est remplacé par un mock, aucune base n'est touchée.
 // Il vérifie la traduction des erreurs Prisma, pas les index partiels eux-mêmes :
 // ça, c'est le rôle du test d'intégration.
 describe('ReservationsService', () => {
   let service: ReservationsService;
+  // Le remboursement est testé côté PaymentsService : ici on vérifie seulement
+  // que cancel le déclenche, et qu'un échec ne bloque pas l'annulation.
+  const paymentsMock = { refundIfOrphan: jest.fn() };
   const prismaMock = {
     seat: { findFirst: jest.fn() },
     reservation: {
@@ -70,6 +75,7 @@ describe('ReservationsService', () => {
         ReservationsService,
         { provide: PrismaService, useValue: prismaMock },
         { provide: EventEmitter2, useValue: { emit: jest.fn() } },
+        { provide: PaymentsService, useValue: paymentsMock },
       ],
     }).compile();
     service = moduleRef.get(ReservationsService);
@@ -434,6 +440,71 @@ describe('ReservationsService', () => {
       prismaMock.reservation.update.mockRejectedValue(error);
 
       await expect(service.cancel(USER_ID, RESERVATION_ID)).rejects.toBe(error);
+    });
+
+    describe('remboursement intégral', () => {
+      it('rembourse la réservation une fois passée en CANCELLED', async () => {
+        prismaMock.reservation.findFirst.mockResolvedValue(makeReservation());
+        prismaMock.reservation.update.mockResolvedValue({});
+
+        await service.cancel(USER_ID, RESERVATION_ID);
+
+        expect(paymentsMock.refundIfOrphan).toHaveBeenCalledWith({
+          reservationId: RESERVATION_ID,
+        });
+        // le statut doit être CANCELLED avant l'appel : refundIfOrphan ne
+        // rembourse que les réservations EXPIRED / CANCELLED
+        expect(
+          prismaMock.reservation.update.mock.invocationCallOrder[0],
+        ).toBeLessThan(paymentsMock.refundIfOrphan.mock.invocationCallOrder[0]);
+      });
+
+      it('un échec Stripe ne bloque pas l’annulation (le cron rattrapera)', async () => {
+        const cancelled = {
+          id: RESERVATION_ID,
+          status: ReservationStatus.CANCELLED,
+        };
+        prismaMock.reservation.findFirst.mockResolvedValue(makeReservation());
+        prismaMock.reservation.update.mockResolvedValue(cancelled);
+        paymentsMock.refundIfOrphan.mockRejectedValueOnce(
+          new Error('stripe down'),
+        );
+        const errorSpy = jest
+          .spyOn(Logger.prototype, 'error')
+          .mockImplementation();
+
+        await expect(service.cancel(USER_ID, RESERVATION_ID)).resolves.toBe(
+          cancelled,
+        );
+        expect(errorSpy).toHaveBeenCalledWith(
+          expect.stringContaining(RESERVATION_ID),
+          expect.any(Error),
+        );
+        errorSpy.mockRestore();
+      });
+
+      it('ne rembourse pas si l’annulation échoue (P2025)', async () => {
+        prismaMock.reservation.findFirst.mockResolvedValue(makeReservation());
+        prismaMock.reservation.update.mockRejectedValue(
+          makePrismaError('P2025'),
+        );
+
+        await expect(
+          service.cancel(USER_ID, RESERVATION_ID),
+        ).rejects.toBeInstanceOf(ConflictException);
+        expect(paymentsMock.refundIfOrphan).not.toHaveBeenCalled();
+      });
+
+      it('ne rembourse pas une réservation refusée avant l’écriture', async () => {
+        prismaMock.reservation.findFirst.mockResolvedValue(
+          makeReservation({ status: ReservationStatus.SEATED }),
+        );
+
+        await expect(
+          service.cancel(USER_ID, RESERVATION_ID),
+        ).rejects.toBeInstanceOf(ConflictException);
+        expect(paymentsMock.refundIfOrphan).not.toHaveBeenCalled();
+      });
     });
   });
 
