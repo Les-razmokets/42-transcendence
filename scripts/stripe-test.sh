@@ -99,11 +99,17 @@ setup() {
         and r.status in ('PENDING_PAYMENT', 'CONFIRMED', 'SEATED'))
     order by random() limit 1")
   [ -n "$seat" ] || { red "  aucune place libre sur une table 5/10 : make re && make seed"; exit 1; }
-  RID=$(curl -sfk -b "$JAR" -X POST "$API/reservations" -H 'content-type: application/json' \
-    -d "{\"seatId\":\"$seat\",\"arrivalAt\":\"$arrival\"}" | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
-  PI=$(curl -sfk -b "$JAR" -X POST "$API/reservations/$RID/payment" -H 'content-type: application/json' \
-    -d "{\"amount\":$AMOUNT}" | grep -o 'pi_[A-Za-z0-9]*' | head -1)
-  [ -n "$RID" ] && [ -n "$PI" ] || { red "  setup incomplet (rid=$RID pi=$PI)"; exit 1; }
+  # No -f and `|| true`: on an API error (409, 429, backend restarting) we
+  # want its body printed below, not a silent exit from `set -e`.
+  local body
+  body=$(curl -sk -b "$JAR" -X POST "$API/reservations" -H 'content-type: application/json' \
+    -d "{\"seatId\":\"$seat\",\"arrivalAt\":\"$arrival\"}" || true)
+  RID=$(echo "$body" | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4 || true)
+  [ -n "$RID" ] || { red "  POST /reservations : ${body:-pas de réponse}"; return 1; }
+  body=$(curl -sk -b "$JAR" -X POST "$API/reservations/$RID/payment" -H 'content-type: application/json' \
+    -d "{\"amount\":$AMOUNT}" || true)
+  PI=$(echo "$body" | grep -o 'pi_[A-Za-z0-9]*' | head -1 || true)
+  [ -n "$PI" ] || { red "  POST /reservations/$RID/payment : ${body:-pas de réponse}"; return 1; }
   step "réservation $RID, intent $PI"
 }
 
@@ -114,19 +120,19 @@ pay() {
 }
 
 scenario_pay() {
-  setup
+  setup || return 1
   pay
   wait_state 'CONFIRMED|SUCCEEDED'
 }
 
 scenario_fail() {
-  setup
+  setup || return 1
   pay pm_card_chargeDeclined
   wait_state 'PENDING_PAYMENT|FAILED'
 }
 
 scenario_retry() {
-  setup
+  setup || return 1
   pay pm_card_chargeDeclined
   wait_state 'PENDING_PAYMENT|FAILED'
   step "nouvel essai sur le même intent"
@@ -135,7 +141,7 @@ scenario_retry() {
 }
 
 scenario_cancel() {
-  setup
+  setup || return 1
   pay
   wait_state 'CONFIRMED|SUCCEEDED'
   step "DELETE /reservations/$RID"
@@ -146,7 +152,7 @@ scenario_cancel() {
 }
 
 scenario_late() {
-  setup
+  setup || return 1
   step "réservation forcée en EXPIRED avant le paiement"
   q "update \"Reservation\" set status = 'EXPIRED' where id = '$RID'" >/dev/null
   pay
@@ -154,7 +160,7 @@ scenario_late() {
 }
 
 scenario_expire() {
-  setup
+  setup || return 1
   step "createdAt reculé de 16 min, attente du cron d'expiration (1 min)"
   q "update \"Reservation\" set \"createdAt\" = now() - interval '16 minutes' where id = '$RID'" >/dev/null
   wait_state 'EXPIRED|FAILED' 75
@@ -164,7 +170,7 @@ scenario_expire() {
 }
 
 scenario_noshow() {
-  setup
+  setup || return 1
   pay
   wait_state 'CONFIRMED|SUCCEEDED'
   step "réservation forcée en NO_SHOW, attente du cron de remboursement (5 min max)"

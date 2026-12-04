@@ -4,7 +4,10 @@ import { PaymentsService } from '../payments.service';
 import { PaymentsScheduler } from '../utils/payments.scheduler';
 
 describe('PaymentsScheduler', () => {
-  const paymentsService = { refundOrphans: jest.fn() };
+  const paymentsService = {
+    refundOrphans: jest.fn(),
+    cancelExpiredIntents: jest.fn(),
+  };
   let scheduler: PaymentsScheduler;
   let logSpy: jest.SpyInstance;
   let errorSpy: jest.SpyInstance;
@@ -50,5 +53,29 @@ describe('PaymentsScheduler', () => {
       'Failed to refund orphan payments',
       expect.any(Error),
     );
+  });
+
+  describe('handleExpiredIntents', () => {
+    it('runs the catch-up and logs the count', async () => {
+      paymentsService.cancelExpiredIntents.mockResolvedValue(1);
+
+      await scheduler.handleExpiredIntents();
+
+      expect(logSpy).toHaveBeenCalledWith(
+        '1 expired payment intents cancelled',
+      );
+    });
+
+    it('never throws: a failure is logged and the next tick retries', async () => {
+      paymentsService.cancelExpiredIntents.mockRejectedValue(
+        new Error('db down'),
+      );
+
+      await expect(scheduler.handleExpiredIntents()).resolves.toBeUndefined();
+      expect(errorSpy).toHaveBeenCalledWith(
+        'Failed to cancel expired payment intents',
+        expect.any(Error),
+      );
+    });
   });
 });

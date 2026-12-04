@@ -56,4 +56,4 @@ Toutes les routes sont préfixées par `/api`. La colonne Conditions dit qui peu
 | POST | `/api/payments/webhook` | Public, signature Stripe | Événements Stripe |
 | GET | `/api/casinos/:casinoId/payments` | FLOOR | Paiements du casino, filtres et totaux |
 
-Sans route : quatre tâches planifiées tournent dans le backend (paiement expiré et no-show chaque minute, rattrapage des remboursements toutes les 5 minutes, fermeture du casino à 5 h, heure de Paris).
+Sans route : cinq tâches planifiées tournent dans le backend (paiement expiré et no-show chaque minute, rattrapage des remboursements et des intents ouverts toutes les 5 minutes, fermeture du casino à 5 h, heure de Paris).

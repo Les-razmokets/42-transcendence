@@ -439,11 +439,12 @@ Tâches planifiées (`ReservationsScheduler`, `backend/src/reservations/utils/re
 | No-show automatique | Toutes les minutes | `CONFIRMED` dont `arrivalAt` est dépassé de plus de 30 min (`NO_SHOW_DELAY_MS`) → `NO_SHOW`. La place ne change pas |
 | Fermeture du casino | Chaque jour à 5h, heure de Paris | Toutes les `SEATED` → `COMPLETED` (`leftAt` = heure de fermeture), et **toutes** les places `OCCUPIED` → `FREE`, walk-ins compris, dans tous les casinos |
 
-Une quatrième tâche est côté paiements (`PaymentsScheduler`, `backend/src/payments/utils/payments.scheduler.ts`) :
+Deux autres tâches sont côté paiements (`PaymentsScheduler`, `backend/src/payments/utils/payments.scheduler.ts`) :
 
 | Tâche | Quand | Effet |
 |---|---|---|
 | Rattrapage des remboursements | Toutes les 5 minutes | Rembourse les paiements `SUCCEEDED` sans remboursement dont la réservation est `EXPIRED`, `CANCELLED` ou `NO_SHOW` (no-show, ou remboursement qui avait échoué) |
+| Rattrapage des intents ouverts | Toutes les 5 minutes | Annule chez Stripe le PaymentIntent des paiements encore `PENDING` dont la réservation est `EXPIRED` (annulation qui avait échoué à l'expiration) |
 
 Toutes ces tâches sont coupées en test par `SCHEDULER_DISABLED=true`.
 
@@ -461,7 +462,7 @@ Fonctionnement complet, configuration et tests : [`docs/payments.md`](payments.m
 Règles de `POST /api/reservations/:id/payment` :
 - **Montant** : entier de 50 à 150 big blinds de la table, par pas de 5 big blinds, en centimes (`buyInLimits(bigBlind)`, `shared/src/payments.ts`). Sinon 400.
 - **Réservation** : elle doit appartenir au joueur (sinon 404) et être `PENDING_PAYMENT` dans son délai de 15 minutes (sinon 409).
-- **Un seul paiement par réservation** : un nouvel appel avec un autre montant met à jour le même PaymentIntent. 409 si la réservation est déjà payée.
+- **Un seul paiement par réservation** : un nouvel appel avec un autre montant met à jour le même PaymentIntent. 409 si la réservation est déjà payée, ou si le paiement est en cours de traitement chez Stripe (le webhook n'est pas encore arrivé).
 - **`clientSecret`** : à passer à Stripe Elements (`stripe.confirmPayment`) côté front. `expiresAt` est la fin du délai de 15 minutes, pour le compte à rebours.
 - **Le front ne confirme rien** : la réservation passe en `CONFIRMED` quand le webhook reçoit `payment_intent.succeeded`. Après le paiement, le front relit `GET /api/reservations` (le passage peut prendre une ou deux secondes).
 
@@ -490,6 +491,7 @@ Règles de `GET /api/casinos/:casinoId/payments` :
 | 409 | `The payment window has expired` |
 | 409 | `This reservation is already paid` |
 | 409 | `A payment is already in progress for this reservation` (deux créations simultanées) |
+| 409 | `This payment can no longer be changed` (montant changé alors que Stripe a déjà encaissé ou annulé) |
 
 ### Cycle de vie d'une réservation
 

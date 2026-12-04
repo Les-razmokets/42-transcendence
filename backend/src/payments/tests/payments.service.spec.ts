@@ -5,11 +5,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import type Stripe from 'stripe';
+import Stripe from 'stripe';
 import { PaymentStatus, ReservationStatus } from '@transcendence/shared';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { PAYMENT_DELAY_MS } from '../../reservations/reservations.service';
+import { PAYMENT_DELAY_MS } from '../../reservations/reservations.constants';
 import { PaymentsService } from '../payments.service';
 import { StripeService } from '../stripe.service';
 
@@ -21,7 +21,7 @@ describe('PaymentsService.createOrUpdate', () => {
 
   const prisma = {
     reservation: { findFirst: jest.fn() },
-    payment: { create: jest.fn(), update: jest.fn() },
+    payment: { create: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
   };
   const paymentIntents = { create: jest.fn(), update: jest.fn() };
   const stripe = { client: { paymentIntents } };
@@ -211,7 +211,7 @@ describe('PaymentsService.createOrUpdate', () => {
           }),
         );
         paymentIntents.update.mockResolvedValue(intent(20000));
-        prisma.payment.update.mockResolvedValue({});
+        prisma.payment.updateMany.mockResolvedValue({ count: 1 });
 
         const result = await service.createOrUpdate(USER_ID, RES_ID, {
           amount: 20000,
@@ -220,10 +220,15 @@ describe('PaymentsService.createOrUpdate', () => {
         expect(paymentIntents.update).toHaveBeenCalledWith('pi_existing', {
           amount: 20000,
         });
-        expect(prisma.payment.update).toHaveBeenCalledWith({
-          where: { id: 'pay-1' },
+        // conditional: never overwrites a payment the webhook just confirmed
+        expect(prisma.payment.updateMany).toHaveBeenCalledWith({
+          where: {
+            id: 'pay-1',
+            status: { in: [PaymentStatus.PENDING, PaymentStatus.FAILED] },
+          },
           data: { amount: 20000, status: PaymentStatus.PENDING },
         });
+        expect(prisma.payment.update).not.toHaveBeenCalled();
         expect(paymentIntents.create).not.toHaveBeenCalled();
         expect(prisma.payment.create).not.toHaveBeenCalled();
         expect(result).toMatchObject({
@@ -232,6 +237,85 @@ describe('PaymentsService.createOrUpdate', () => {
         });
       },
     );
+
+    const existing = () =>
+      prisma.reservation.findFirst.mockResolvedValue(
+        reservation({
+          payment: {
+            id: 'pay-1',
+            status: PaymentStatus.PENDING,
+            stripePaymentIntentId: 'pi_existing',
+          },
+        }),
+      );
+
+    // Review fix 1: the webhook confirms the payment between the Stripe
+    // update and the DB write -> 409, and the SUCCEEDED row is left alone.
+    it('409 when the payment was confirmed in between (never back to PENDING)', async () => {
+      existing();
+      paymentIntents.update.mockResolvedValue(intent(20000));
+      prisma.payment.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        service.createOrUpdate(USER_ID, RES_ID, { amount: 20000 }),
+      ).rejects.toThrow(
+        new ConflictException('This reservation is already paid'),
+      );
+    });
+
+    // Review fix 2: intent already paid but webhook not landed yet ->
+    // Stripe refuses the update -> 409, not 500. DB untouched.
+    it('409 when Stripe refuses the update (intent no longer open)', async () => {
+      existing();
+      paymentIntents.update.mockRejectedValue(
+        new Stripe.errors.StripeInvalidRequestError({
+          message: 'This PaymentIntent cannot be updated: status succeeded',
+          code: 'payment_intent_unexpected_state',
+        }),
+      );
+
+      await expect(
+        service.createOrUpdate(USER_ID, RES_ID, { amount: 20000 }),
+      ).rejects.toThrow(
+        new ConflictException('This payment can no longer be changed'),
+      );
+      expect(prisma.payment.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('other Stripe errors on update are not hidden behind a 409', async () => {
+      existing();
+      const down = new Stripe.errors.StripeConnectionError({
+        message: 'network down',
+      });
+      paymentIntents.update.mockRejectedValue(down);
+
+      await expect(
+        service.createOrUpdate(USER_ID, RES_ID, { amount: 20000 }),
+      ).rejects.toBe(down);
+    });
+  });
+
+  // Review fix 3: double submit with two amounts before the Payment row
+  // exists -> same idempotency key, other params -> Stripe refuses.
+  describe('concurrent creation', () => {
+    it('409 when Stripe rejects the reused idempotency key', async () => {
+      prisma.reservation.findFirst.mockResolvedValue(reservation());
+      paymentIntents.create.mockRejectedValue(
+        new Stripe.errors.StripeIdempotencyError({
+          message:
+            'Keys for idempotent requests can only be used with the same parameters',
+        }),
+      );
+
+      await expect(
+        service.createOrUpdate(USER_ID, RES_ID, { amount: 20000 }),
+      ).rejects.toThrow(
+        new ConflictException(
+          'A payment is already in progress for this reservation',
+        ),
+      );
+      expect(prisma.payment.create).not.toHaveBeenCalled();
+    });
   });
 });
 
@@ -650,6 +734,42 @@ describe('PaymentsService.handleWebhookEvent', () => {
         'Could not cancel pi_a',
         expect.any(Error),
       );
+    });
+  });
+
+  // Review fix 4: catch-up for intents left open by a failed cancel at expiry.
+  describe('cancelExpiredIntents (cron catch-up)', () => {
+    it('only PENDING payments of EXPIRED reservations (FAILED = already cancelled)', async () => {
+      prisma.payment.findMany.mockResolvedValue([
+        { id: 'pay-a', stripePaymentIntentId: 'pi_a' },
+      ]);
+      paymentIntents.cancel.mockResolvedValue({});
+      prisma.payment.updateMany.mockResolvedValue({ count: 1 });
+
+      await expect(service.cancelExpiredIntents()).resolves.toBe(1);
+
+      expect(prisma.payment.findMany).toHaveBeenCalledWith({
+        where: {
+          status: PaymentStatus.PENDING,
+          reservation: { status: ReservationStatus.EXPIRED },
+        },
+        select: { id: true, stripePaymentIntentId: true },
+      });
+      expect(paymentIntents.cancel).toHaveBeenCalledWith('pi_a');
+      expect(prisma.payment.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 'pay-a',
+          status: { in: [PaymentStatus.PENDING, PaymentStatus.FAILED] },
+        },
+        data: { status: PaymentStatus.FAILED },
+      });
+    });
+
+    it('nothing left open: no Stripe call', async () => {
+      prisma.payment.findMany.mockResolvedValue([]);
+
+      await expect(service.cancelExpiredIntents()).resolves.toBe(0);
+      expect(paymentIntents.cancel).not.toHaveBeenCalled();
     });
   });
 

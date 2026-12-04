@@ -15,7 +15,7 @@ import {
   ReservationStatus,
   PAYMENT_CURRENCY,
 } from '@transcendence/shared';
-import { PAYMENT_DELAY_MS } from '../reservations/reservations.service';
+import { PAYMENT_DELAY_MS } from '../reservations/reservations.constants';
 import Stripe from 'stripe';
 import { CasinoPaymentsQueryDto } from './dto/casino-payments-query.dto';
 
@@ -54,14 +54,30 @@ export class PaymentsService {
         reservation.payment.status === PaymentStatus.REFUNDED
       )
         throw new ConflictException('This reservation is already paid');
-      const intent = await this.stripeService.client.paymentIntents.update(
-        reservation.payment.stripePaymentIntentId,
-        { amount: dto.amount },
-      );
-      await this.prismaService.payment.update({
-        where: { id: reservation.payment.id },
+      // Stripe refuses to update an intent that is no longer open (paid,
+      // processing, canceled): the webhook just has not landed yet -> 409.
+      const intent = await this.stripeService.client.paymentIntents
+        .update(reservation.payment.stripePaymentIntentId, {
+          amount: dto.amount,
+        })
+        .catch((error: unknown) => {
+          if (error instanceof Stripe.errors.StripeInvalidRequestError)
+            throw new ConflictException(
+              'This payment can no longer be changed',
+            );
+          throw error;
+        });
+      // Conditional: a succeeded webhook that landed in between must never
+      // be put back to PENDING (it would then never be refunded).
+      const { count } = await this.prismaService.payment.updateMany({
+        where: {
+          id: reservation.payment.id,
+          status: { in: [PaymentStatus.PENDING, PaymentStatus.FAILED] },
+        },
         data: { amount: dto.amount, status: PaymentStatus.PENDING },
       });
+      if (count === 0)
+        throw new ConflictException('This reservation is already paid');
       return {
         clientSecret: intent.client_secret,
         amount: intent.amount,
@@ -69,15 +85,25 @@ export class PaymentsService {
         expiresAt,
       };
     }
-    const intent = await this.stripeService.client.paymentIntents.create(
-      {
-        amount: dto.amount,
-        currency: PAYMENT_CURRENCY,
-        automatic_payment_methods: { enabled: true },
-        metadata: { reservationId: id },
-      },
-      { idempotencyKey: `pi-${id}` },
-    );
+    // The key dedupes concurrent creations for one reservation. Reused with
+    // another amount (double submit), Stripe refuses it: same 409 as P2002.
+    const intent = await this.stripeService.client.paymentIntents
+      .create(
+        {
+          amount: dto.amount,
+          currency: PAYMENT_CURRENCY,
+          automatic_payment_methods: { enabled: true },
+          metadata: { reservationId: id },
+        },
+        { idempotencyKey: `pi-${id}` },
+      )
+      .catch((error: unknown) => {
+        if (error instanceof Stripe.errors.StripeIdempotencyError)
+          throw new ConflictException(
+            'A payment is already in progress for this reservation',
+          );
+        throw error;
+      });
     try {
       await this.prismaService.payment.create({
         data: {
@@ -219,6 +245,7 @@ export class PaymentsService {
     else this.logger.log(`payment_failed ${intent.id}`);
   }
 
+  // Called by ReservationsService.expirePendingPayments right after the expiry.
   async cancelIntents(reservationIds: string[]): Promise<number> {
     const payments = await this.prismaService.payment.findMany({
       where: {
@@ -227,6 +254,30 @@ export class PaymentsService {
       },
       select: { id: true, stripePaymentIntentId: true },
     });
+    return this.cancelEach(payments);
+  }
+
+  // Catch-up (PaymentsScheduler): intents left open because the cancel at
+  // expiry failed (Stripe down). Only PENDING: FAILED is also what a
+  // successful cancel writes, so including it would re-cancel the same
+  // intents forever.
+  async cancelExpiredIntents(): Promise<number> {
+    const payments = await this.prismaService.payment.findMany({
+      where: {
+        status: PaymentStatus.PENDING,
+        reservation: { status: ReservationStatus.EXPIRED },
+      },
+      select: { id: true, stripePaymentIntentId: true },
+    });
+    return this.cancelEach(payments);
+  }
+
+  // Best effort, one by one: a failure is logged and does not stop the others.
+  // A payment that succeeded in between makes Stripe refuse the cancel, and
+  // the webhook refunds it.
+  private async cancelEach(
+    payments: { id: string; stripePaymentIntentId: string }[],
+  ): Promise<number> {
     let cancelled = 0;
     for (const { id, stripePaymentIntentId } of payments) {
       try {

@@ -17,4 +17,15 @@ export class PaymentsScheduler {
       this.logger.error('Failed to refund orphan payments', error);
     }
   }
+
+  @Cron(CronExpression.EVERY_5_MINUTES)
+  async handleExpiredIntents() {
+    try {
+      const count = await this.paymentsService.cancelExpiredIntents();
+      if (count > 0)
+        this.logger.log(`${count} expired payment intents cancelled`);
+    } catch (error) {
+      this.logger.error('Failed to cancel expired payment intents', error);
+    }
+  }
 }

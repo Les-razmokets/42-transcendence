@@ -77,7 +77,7 @@ Toutes ces voies passent par la même méthode, `PaymentsService.refundIfOrphan(
 
 **Si Stripe est indisponible**, l'annulation du joueur réussit quand même : l'erreur est loggée et la **tâche de rattrapage** (`PaymentsScheduler`, toutes les 5 minutes) rembourse tous les paiements `SUCCEEDED` sans remboursement dont la réservation est `EXPIRED`, `CANCELLED` ou `NO_SHOW`.
 
-**Expiration sans paiement** : quand le cron passe une réservation en `EXPIRED`, il annule aussi son PaymentIntent encore ouvert (`paymentIntents.cancel`) et passe le Payment en `FAILED`. Le joueur ne peut plus payer une place qu'il n'a plus. Si l'annulation échoue (le paiement vient de réussir), le webhook rembourse.
+**Expiration sans paiement** : quand le cron passe une réservation en `EXPIRED`, il annule aussi son PaymentIntent encore ouvert (`paymentIntents.cancel`) et passe le Payment en `FAILED`. Le joueur ne peut plus payer une place qu'il n'a plus. Si l'annulation échoue parce que le paiement vient de réussir, le webhook rembourse. Si elle échoue parce que Stripe est indisponible, `PaymentsScheduler` la retente toutes les 5 minutes pour les paiements encore `PENDING` d'une réservation `EXPIRED`.
 
 ## 4. Configuration
 
@@ -151,6 +151,6 @@ N'importe quelle date future et n'importe quel CVC. Liste complète : https://do
 | `backend/src/payments/payments.controller.ts` | `POST /reservations/:id/payment`, `GET /payments/me` |
 | `backend/src/payments/payments-webhook.controller.ts` | `POST /payments/webhook` (public, signature vérifiée) |
 | `backend/src/payments/casino-payments.controller.ts` | `GET /casinos/:casinoId/payments` |
-| `backend/src/payments/utils/payments.scheduler.ts` | Rattrapage des remboursements, toutes les 5 minutes |
+| `backend/src/payments/utils/payments.scheduler.ts` | Rattrapage des remboursements et des annulations d'intents, toutes les 5 minutes |
 | `backend/src/reservations/reservations.service.ts` | `cancel()` rembourse, `expirePendingPayments()` annule les intents |
 | `shared/src/payments.ts` | Schémas de réponse et règle du buy-in |
