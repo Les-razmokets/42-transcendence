@@ -175,5 +175,8 @@
     "ok": "in Betrieb",
     "panne": "ausgefallen",
     "inconnu": "unbekannt"
+  },
+  "commun": {
+    "langue": "Sprache"
   }
 }

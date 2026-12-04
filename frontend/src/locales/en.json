@@ -175,5 +175,8 @@
     "ok": "operational",
     "panne": "down",
     "inconnu": "unknown"
+  },
+  "commun": {
+    "langue": "Language"
   }
 }
