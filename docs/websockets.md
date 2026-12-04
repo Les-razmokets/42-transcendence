@@ -33,7 +33,9 @@ Ce document décrit le temps réel du projet : ce qui existe déjà, ce qui arri
 - **Acceptée** → la socket rejoint automatiquement sa room personnelle `user:<userId>`.
 - **Expiration** : quand le JWT expire, le serveur ferme la socket (`disconnect` avec la raison `io server disconnect`). Socket.IO ne se reconnecte **pas** tout seul dans ce cas : il faut se reconnecter après un nouveau login.
 - **Logout** : `POST /api/auth/logout` efface le cookie **et** le serveur ferme les sockets de **cette session** (cet onglet et les autres onglets du même navigateur), avec la raison `io server disconnect`. Les autres appareils du même utilisateur restent connectés. Chaque login a son identifiant de session (`jti` dans le JWT, `sessionId` dans `socket.data.user`).
-- **Limite connue** : le logout ne révoque pas le JWT ; une copie du cookie reste valide jusqu'à son expiration.
+- **Limites connues** :
+  - le logout ne révoque pas le JWT ; une copie du cookie reste valide jusqu'à son expiration ;
+  - une socket qui se (re)connecte **pendant** le logout (handshake déjà validé, pas encore dans `user:<id>`) n'est pas fermée. Fenêtre de quelques microsecondes, et le cookie est effacé juste après. La vraie correction serait une liste de `jti` révoqués vérifiée à chaque handshake : hors périmètre.
 
 > [!WARNING]
 > `FRONTEND_URL` doit être une origine complète, par exemple `https://localhost:8443`. Une valeur comme `127.0.0.1` fait refuser **tous** les navigateurs (et casse CORS et la redirection OAuth).
@@ -61,7 +63,7 @@ Tout est dans [`shared/src/websockets.types.ts`](../shared/src/websockets.types.
 |---|---|---|
 | `table:join` | `{ casinoId, tableId }` (UUID) | `{ ok: true, snapshot }` (`snapshot` : `Table`, même forme que `table:state`) ou `{ ok: false, code }`. **`ok: false` = pas dans la room**, même après un join précédent réussi |
 | `table:leave` | `{ tableId }` (UUID) | **aucune** (fire-and-forget) |
-| `staff:join` | `{ casinoId }` (UUID) | `{ ok: true }` ou `{ ok: false, code }` |
+| `staff:join` | `{ casinoId }` (UUID) | `{ ok: true }` ou `{ ok: false, code }`. Accès vérifié en base à chaque join (rôle global et appartenance actuels, pas ceux de la connexion). **`ok: false` = pas dans la room** |
 | `staff:leave` | `{ casinoId }` (UUID) | **aucune** |
 | `ping` | une chaîne | événement `pong` (test uniquement, ne pas s'en servir) |
 
@@ -159,6 +161,8 @@ Décisions :
 
 - **Un signal, pas un ordre.** Le service des membres émet `membership.changed { casinoId, userId }` après **chaque** changement réussi (ajout, rôle, retrait), jamais pour un refus. Le listener **revérifie** l'accès (`assertAccess` niveau FLOOR) et ne sort que les sockets refusées. Un ADMIN global qui perd son appartenance garde donc la room.
 - **Revérification depuis la base**, pas depuis `socket.data.user` (photo du handshake) : un ADMIN rétrogradé depuis, un utilisateur supprimé (`deletedAt`) ou introuvable sont refusés.
+- **`staff:join` suit la même règle** (corrigé après relecture de la PR) : il **rejoint d'abord**, puis vérifie l'accès avec la **même** vérification que le listener (utilisateur relu en base, `deletedAt`, `assertAccess`), et sort de la room si c'est refusé ou si ça échoue. Avant, il vérifiait puis rejoignait : un retrait validé entre les deux n'était pas vu par le listener (socket pas encore dans la room) et la socket restait dans la room staff. Avec « rejoindre puis vérifier », un retrait est soit vu par la vérification, soit trouve la socket déjà dans la room (le listener la sort). Même raisonnement que `table:join` (issue 6). `ok: false` veut toujours dire « pas dans la room ».
+- **Reste ouvert** (aucune route aujourd'hui) : un ADMIN rétrogradé **pendant** qu'il est déjà dans une room staff, sans changement d'appartenance, y reste jusqu'à sa déconnexion. À traiter avec la route de rétrogradation, quand elle existera.
 - **Ciblage** : seulement les sockets de cet utilisateur (`user:<id>`) **qui sont** dans cette room staff (`to(a).to(b)` est une union, d'où le filtre sur `socket.rooms`). Aucune socket concernée → rien à faire, pas de lecture en base.
 - **`staff:revoked { casinoId }`** envoyé à chacune, **puis** sortie de la room. Elles restent connectées.
 - **Une erreur n'est pas un refus** : base indisponible → loggué, personne n'est sorti.

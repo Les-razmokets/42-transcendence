@@ -19,6 +19,7 @@ import { WebsocketsGateway } from '../websockets.gateway';
 import { TablesService } from '../../tables/tables.service';
 import { UsersService } from '../../users/users.service';
 import { CasinosAccessService } from '../../casinos/casinos-access.service';
+import { WsStaffAccessService } from '../websockets.staff-access.service';
 import { DOMAIN_EVENTS } from '../../common/domain-events';
 import { casinoStaffRoom, tableRoom, userRoom } from '../utils/rooms';
 
@@ -249,6 +250,7 @@ describe('WebsocketsListener, issue 7 (behaviour)', () => {
       imports: [EventEmitterModule.forRoot()],
       providers: [
         WebsocketsListener,
+        WsStaffAccessService,
         { provide: WebsocketsGateway, useValue: { server: io } },
         { provide: TablesService, useValue: {} },
         { provide: UsersService, useValue: { findById: db.findById } },

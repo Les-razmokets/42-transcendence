@@ -1,9 +1,4 @@
-import {
-  ForbiddenException,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { WebsocketsGateway } from './websockets.gateway';
 import { OnEvent } from '@nestjs/event-emitter';
 import {
@@ -15,17 +10,14 @@ import {
 import { TablesService } from '../tables/tables.service';
 import { tableSchema, WS_EVENTS } from '@transcendence/shared';
 import { casinoStaffRoom, tableRoom, userRoom } from './utils/rooms';
-import { UsersService } from '../users/users.service';
-import { CasinosAccessService } from '../casinos/casinos-access.service';
-import { CasinoRole } from '../generated/prisma/enums';
+import { WsStaffAccessService } from './websockets.staff-access.service';
 
 @Injectable()
 export class WebsocketsListener {
   constructor(
     private readonly gateway: WebsocketsGateway,
     private readonly tables: TablesService,
-    private readonly users: UsersService,
-    private readonly casinoAccess: CasinosAccessService,
+    private readonly staffAccess: WsStaffAccessService,
   ) {}
   private readonly logger: Logger = new Logger(WebsocketsListener.name);
 
@@ -56,31 +48,6 @@ export class WebsocketsListener {
     }
   }
 
-  // Issue 7: may this user (still) be in this casino's staff room? Answers from
-  // the DATABASE, never from socket.data.user (a snapshot taken at the handshake:
-  // an ADMIN demoted since then would keep access). Same rule as staff:join:
-  // assertAccess at FLOOR level, global ADMINs included. A deleted or missing
-  // user is refused. Refusals (404 / 403) are a normal answer (false); any other
-  // error (DB down) is rethrown: a crash must never be mistaken for a refusal.
-  private async hasStaffAccess(
-    userId: string,
-    casinoId: string,
-  ): Promise<boolean> {
-    try {
-      const user = await this.users.findById(userId);
-      if (user.deletedAt) return false;
-      await this.casinoAccess.assertAccess(user, casinoId, CasinoRole.FLOOR);
-      return true;
-    } catch (error) {
-      if (
-        error instanceof NotFoundException ||
-        error instanceof ForbiddenException
-      )
-        return false;
-      throw error;
-    }
-  }
-
   // Issue 7: a membership changed (added, role changed, removed). Re-check, never
   // kick directly: a global ADMIN who loses his membership keeps the room.
   // - Only THIS user's sockets that ARE in THIS staff room are concerned. Socket.IO
@@ -99,7 +66,8 @@ export class WebsocketsListener {
         await this.gateway.server.in(userRoom(event.userId)).fetchSockets()
       ).filter((socket) => socket.rooms.has(staffRoom));
       if (sockets.length === 0) return;
-      if (await this.hasStaffAccess(event.userId, event.casinoId)) return;
+      if (await this.staffAccess.hasStaffAccess(event.userId, event.casinoId))
+        return;
       for (const socket of sockets) {
         socket.emit(WS_EVENTS.STAFF_REVOKED, { casinoId: event.casinoId });
         socket.leave(staffRoom);

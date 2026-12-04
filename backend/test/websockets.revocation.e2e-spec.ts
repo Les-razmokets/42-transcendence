@@ -21,6 +21,7 @@ import { COOKIE_NAME } from '../src/auth/utils/cookie';
 import { WebsocketsGateway } from '../src/websockets/websockets.gateway';
 import { casinoStaffRoom, tableRoom } from '../src/websockets/utils/rooms';
 import { CasinoRole, Role } from '../src/generated/prisma/client';
+import { CasinosAccessService } from '../src/casinos/casinos-access.service';
 
 /*
  * Issue 7, end to end. Written from the plan BEFORE the implementation: black box
@@ -628,6 +629,186 @@ describe('WebSocket revocation (e2e)', () => {
     it('a logout of a session with no socket open is fine', async () => {
       const token = await login('player');
       await logout(withCookie(token)).expect(204);
+    });
+  });
+  // ====================================================== review: staff:join
+  // PR review: staff:join checked access THEN joined. A removal committed between
+  // the two was missed by the listener (socket not in the room yet) and the socket
+  // then stayed in the staff room for good. Rules now:
+  //  - staff:join JOINS FIRST, then checks: a removal committed at any moment is
+  //    either seen by the check or finds the socket in the room (listener revokes);
+  //  - the check is the same as the listener's: user re-read FROM THE DB (role,
+  //    deletedAt), never the handshake copy in socket.data.user;
+  //  - any failure after the join leaves the room: ok:false = not in the room.
+  describe('staff:join (PR review: join first, check from the DB)', () => {
+    const access = () => app.get(CasinosAccessService);
+
+    it('a removal committed DURING the join is not missed: the socket ends up revoked and out', async () => {
+      const s = await connectAs('floorA');
+      const real = access().assertAccess.bind(access());
+      let raced = false;
+      jest
+        .spyOn(access(), 'assertAccess')
+        .mockImplementation(async (...args) => {
+          const result = await real(...args); // passes: still a member here
+          if (!raced) {
+            raced = true;
+            // the removal commits while staff:join is still in progress
+            await removeMember('ownerA', casinoA, 'floorA').expect(204);
+            await sleep(200); // let the listener run
+          }
+          return result;
+        });
+      const revoked = next(s, 'staff:revoked').catch(() => null);
+      const ack = await ask(s, 'staff:join', { casinoId: casinoA });
+      await sleep(300);
+      // whatever the ack said, the socket must NOT be left in the room
+      expect(await idsIn(casinoStaffRoom(casinoA))).not.toContain(s.id);
+      if (ack.ok) {
+        // it was told it was in: it must then have been told it is out
+        await expect(revoked).resolves.toEqual([{ casinoId: casinoA }]);
+      }
+      // and it hears nothing from the staff room afterwards
+      const rec = record(s);
+      await touchTableA();
+      expect(await rec.done()).toEqual([]);
+    });
+
+    it('the access is checked while the socket is ALREADY in the room (join first)', async () => {
+      const s = await connectAs('floorA');
+      const real = access().assertAccess.bind(access());
+      let inRoomAtCheck: boolean | undefined;
+      jest
+        .spyOn(access(), 'assertAccess')
+        .mockImplementation(async (...args) => {
+          if (inRoomAtCheck === undefined)
+            inRoomAtCheck = (await idsIn(casinoStaffRoom(casinoA))).includes(
+              s.id as string,
+            );
+          return real(...args);
+        });
+      await joinStaff(s, casinoA);
+      expect(inRoomAtCheck).toBe(true);
+    });
+
+    it('the global role is read from the DB: an ADMIN demoted after connecting is refused', async () => {
+      // adminA is a FLOOR member of A: remove that so only the ADMIN role could let him in
+      await prisma.membership.deleteMany({
+        where: { casinoId: casinoA, userId: ids.adminA },
+      });
+      const s = await connectAs('adminA'); // handshake says ADMIN
+      await prisma.user.update({
+        where: { id: ids.adminA },
+        data: { role: Role.USER },
+      });
+      try {
+        await expect(
+          ask(s, 'staff:join', { casinoId: casinoA }),
+        ).resolves.toStrictEqual({ ok: false, code: 'NOT_FOUND' });
+        expect(await idsIn(casinoStaffRoom(casinoA))).not.toContain(s.id);
+      } finally {
+        await prisma.user.update({
+          where: { id: ids.adminA },
+          data: { role: Role.ADMIN },
+        });
+      }
+    });
+
+    it('...and the reverse: a user promoted ADMIN after connecting is let in', async () => {
+      const s = await connectAs('player'); // handshake says USER, not a member
+      await prisma.user.update({
+        where: { id: ids.player },
+        data: { role: Role.ADMIN },
+      });
+      try {
+        await joinStaff(s, casinoA);
+      } finally {
+        await prisma.user.update({
+          where: { id: ids.player },
+          data: { role: Role.USER },
+        });
+      }
+    });
+
+    it('a user deleted after connecting is refused, even if still a member', async () => {
+      const s = await connectAs('floorA');
+      await prisma.user.update({
+        where: { id: ids.floorA },
+        data: { deletedAt: new Date() },
+      });
+      try {
+        await expect(
+          ask(s, 'staff:join', { casinoId: casinoA }),
+        ).resolves.toStrictEqual({ ok: false, code: 'NOT_FOUND' });
+        expect(await idsIn(casinoStaffRoom(casinoA))).not.toContain(s.id);
+      } finally {
+        await prisma.user.update({
+          where: { id: ids.floorA },
+          data: { deletedAt: null },
+        });
+      }
+    });
+
+    it('every refusal is the same NOT_FOUND and leaves the socket out', async () => {
+      const cases: [UserKey, string][] = [
+        ['player', casinoA], // not a member
+        ['floorB', casinoA], // member of another casino
+        ['floorA', '99999999-9999-4999-8999-999999999999'], // no such casino
+      ];
+      const seen = new Set<string>();
+      for (const [who, casinoId] of cases) {
+        const s = await connectAs(who);
+        const ack = await ask(s, 'staff:join', { casinoId });
+        seen.add(JSON.stringify(ack));
+        expect(await idsIn(casinoStaffRoom(casinoId))).not.toContain(s.id);
+      }
+      expect([...seen]).toEqual([
+        JSON.stringify({ ok: false, code: 'NOT_FOUND' }),
+      ]);
+    });
+
+    it('DB down during the check -> exactly INTERNAL, and not in the room', async () => {
+      jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      const s = await connectAs('floorA');
+      jest
+        .spyOn(access(), 'assertAccess')
+        .mockRejectedValueOnce(new Error('connection refused'));
+      await expect(
+        ask(s, 'staff:join', { casinoId: casinoA }),
+      ).resolves.toStrictEqual({ ok: false, code: 'INTERNAL' });
+      expect(await idsIn(casinoStaffRoom(casinoA))).not.toContain(s.id);
+    });
+
+    it('already in the room, then a failing rejoin -> OUT (ok:false = not in the room)', async () => {
+      jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      const s = await connectAs('floorA');
+      await joinStaff(s, casinoA);
+      jest
+        .spyOn(access(), 'assertAccess')
+        .mockRejectedValueOnce(new Error('connection refused'));
+      await expect(
+        ask(s, 'staff:join', { casinoId: casinoA }),
+      ).resolves.toMatchObject({ ok: false });
+      expect(await idsIn(casinoStaffRoom(casinoA))).not.toContain(s.id);
+    });
+
+    it('a refused staff:join does not cost the socket its other rooms', async () => {
+      const s = await connectAs('floorA');
+      await joinStaff(s, casinoA);
+      await joinTable(s, casinoA, tableA);
+      await expect(
+        ask(s, 'staff:join', { casinoId: casinoB }),
+      ).resolves.toStrictEqual({ ok: false, code: 'NOT_FOUND' });
+      expect(await idsIn(casinoStaffRoom(casinoA))).toContain(s.id);
+      expect(await idsIn(tableRoom(tableA))).toContain(s.id);
+    });
+
+    it('a successful staff:join is still exactly { ok: true }', async () => {
+      const s = await connectAs('floorA');
+      await expect(
+        ask(s, 'staff:join', { casinoId: casinoA }),
+      ).resolves.toStrictEqual({ ok: true });
+      expect(await idsIn(casinoStaffRoom(casinoA))).toContain(s.id);
     });
   });
 });
