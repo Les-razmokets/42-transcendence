@@ -18,6 +18,12 @@ import {
 import { PAYMENT_DELAY_MS } from '../reservations/reservations.service';
 import Stripe from 'stripe';
 
+// Réservation morte alors que l'argent a été pris : il faut rembourser.
+const ORPHAN_STATUSES: ReservationStatus[] = [
+  ReservationStatus.EXPIRED,
+  ReservationStatus.CANCELLED,
+];
+
 @Injectable()
 export class PaymentsService {
   private readonly logger = new Logger(PaymentsService.name);
@@ -105,13 +111,15 @@ export class PaymentsService {
         // on ne touche à rien, la réservation expirera seule si besoin.
         this.logger.log(`payment_failed ${event.data.object.id}`);
         return;
+      case 'charge.refunded':
+        return this.onChargeRefunded(event.data.object);
       default:
         this.logger.warn(`Ignored Stripe event ${event.type}`);
     }
   }
 
   private async onPaymentSucceeded(intent: Stripe.PaymentIntent) {
-    const [payment, reservation] = await this.prismaService.$transaction([
+    const [, reservation] = await this.prismaService.$transaction([
       this.prismaService.payment.updateMany({
         where: {
           stripePaymentIntentId: intent.id,
@@ -127,13 +135,54 @@ export class PaymentsService {
         data: { status: ReservationStatus.CONFIRMED },
       }),
     ]);
-    if (payment.count === 0) {
-      this.logger.log(`Already handled or unknown intent ${intent.id}`);
+    if (reservation.count === 1) return;
+    await this.refundIfOrphan(intent.id);
+  }
+
+  private async refundIfOrphan(intentId: string) {
+    const payment = await this.prismaService.payment.findUnique({
+      where: { stripePaymentIntentId: intentId },
+      include: { reservation: true },
+    });
+    if (!payment) {
+      this.logger.log(`Unknown intent ${intentId}`);
       return;
     }
-    if (reservation.count === 0)
-      this.logger.warn(
-        `Payment ${intent.id} succeeded but reservation is no longer pending: refund needed`,
-      );
+    if (payment.stripeRefundId) {
+      this.logger.log(`Already refunded ${intentId}`);
+      return;
+    }
+    if (!ORPHAN_STATUSES.includes(payment.reservation.status)) {
+      this.logger.log(`Already handled ${intentId}`);
+      return;
+    }
+    const refund = await this.stripeService.client.refunds.create(
+      { payment_intent: intentId },
+      { idempotencyKey: `refund-${intentId}` },
+    );
+    await this.prismaService.payment.updateMany({
+      where: { id: payment?.id, stripeRefundId: null },
+      data: { stripeRefundId: refund.id },
+    });
+    this.logger.warn(
+      `Refunded ${intentId}: reservation ${payment?.reservation.status}`,
+    );
+  }
+
+  private async onChargeRefunded(charge: Stripe.Charge) {
+    if (!charge.refunded) return; // remboursement partiel : on ignore
+    const intentId =
+      typeof charge.payment_intent === 'string'
+        ? charge.payment_intent
+        : charge.payment_intent?.id;
+    if (!intentId) return;
+    const { count } = await this.prismaService.payment.updateMany({
+      where: {
+        stripePaymentIntentId: intentId,
+        status: PaymentStatus.SUCCEEDED,
+      },
+      data: { status: PaymentStatus.REFUNDED, refundedAt: new Date() },
+    });
+    if (count === 0) this.logger.log('Already handled or unknown');
   }
 }
