@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Logger,
 } from '@nestjs/common';
 import { CreatePaymentDto } from './dto/create-payment.dto';
 import { PrismaService } from '../prisma/prisma.service';
@@ -15,9 +16,11 @@ import {
   PAYMENT_CURRENCY,
 } from '@transcendence/shared';
 import { PAYMENT_DELAY_MS } from '../reservations/reservations.service';
+import Stripe from 'stripe';
 
 @Injectable()
 export class PaymentsService {
+  private readonly logger = new Logger(PaymentsService.name);
   constructor(
     private readonly prismaService: PrismaService,
     private readonly stripeService: StripeService,
@@ -91,5 +94,18 @@ export class PaymentsService {
       currency: intent.currency,
       expiresAt,
     };
+  }
+
+  async handleWebhookEvent(event: Stripe.Event): Promise<void> {
+    switch (event.type) {
+      case 'payment_intent.succeeded':
+        this.logger.log(`succeeded ${event.data.object.id}`);
+        return;
+      case 'payment_intent.payment_failed':
+        this.logger.log(`payment_failed ${event.data.object.id}`);
+        return;
+      default:
+        this.logger.warn(`Ignored Stripe event ${event.type}`);
+    }
   }
 }

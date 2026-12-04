@@ -20,7 +20,10 @@ export class WebsocketsListener {
       const table = await this.tables.findById(event.casinoId, event.tableId);
       const parsed = tableSchema.safeParse(table);
       if (!parsed.success) {
-        return this.logger.error(`Table=${event.tableId} is not correctly formatted`, parsed.error);
+        return this.logger.error(
+          `Table=${event.tableId} is not correctly formatted`,
+          parsed.error,
+        );
       }
       this.gateway.server
         .to(tableRoom(event.tableId))
