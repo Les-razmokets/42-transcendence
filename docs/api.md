@@ -379,6 +379,7 @@ Règles de `DELETE /api/reservations/:id` :
 - **Statut** : seule une réservation `CONFIRMED` peut être annulée. Pour tout autre statut, y compris `PENDING_PAYMENT` (qui expire seule si le paiement n'aboutit pas), la route renvoie 409.
 - **Délai** : l'annulation est refusée (409) dès que l'heure d'arrivée est atteinte.
 - **Place libérée** : une fois la réservation annulée, la place est de nouveau réservable pour cette journée casino, par n'importe quel joueur.
+- **Remboursement intégral** : le buy-in payé est remboursé juste après l'annulation (voir [Paiements](#paiements)). Si Stripe ne répond pas, l'annulation réussit quand même et le remboursement est repris par la tâche de rattrapage, dans les 5 minutes.
 - Si la réservation change de statut pendant la requête (par exemple le joueur est marqué arrivé), la route renvoie 409 au lieu d'annuler.
 
 | Code | Message (`message`) |
@@ -392,6 +393,7 @@ Règles de `DELETE /api/reservations/:id` :
 Expiration des réservations non payées (aucune route, tâche planifiée) :
 - **Délai** : une réservation `PENDING_PAYMENT` doit être payée dans les **15 minutes** qui suivent sa création (`createdAt`).
 - **Passage en `EXPIRED`** : une tâche planifiée tourne **toutes les minutes** et passe en `EXPIRED` les réservations dont le délai est dépassé. Une réservation peut donc rester en `PENDING_PAYMENT` jusqu'à une minute après la fin du délai.
+- **Paiement bloqué** : le PaymentIntent encore ouvert de la réservation est annulé chez Stripe et le `Payment` passe en `FAILED`. Si le joueur réussit quand même à payer au même moment, le webhook le rembourse.
 - **Place et joueur libérés** : une réservation `EXPIRED` n'est plus active. La place redevient réservable pour cette journée casino, et le joueur peut de nouveau réserver ce jour-là.
 - **Historique** : la réservation n'est pas supprimée, elle reste visible dans `GET /api/reservations` avec le statut `EXPIRED`.
 - Côté code : `ReservationsService.expirePendingPayments()` (délai `PAYMENT_DELAY_MS`), appelée par `ReservationsScheduler` (`backend/src/reservations/utils/reservations.scheduler.ts`).
@@ -437,24 +439,76 @@ Tâches planifiées (`ReservationsScheduler`, `backend/src/reservations/utils/re
 | No-show automatique | Toutes les minutes | `CONFIRMED` dont `arrivalAt` est dépassé de plus de 30 min (`NO_SHOW_DELAY_MS`) → `NO_SHOW`. La place ne change pas |
 | Fermeture du casino | Chaque jour à 5h, heure de Paris | Toutes les `SEATED` → `COMPLETED` (`leftAt` = heure de fermeture), et **toutes** les places `OCCUPIED` → `FREE`, walk-ins compris, dans tous les casinos |
 
-Les trois tâches sont coupées en test par `SCHEDULER_DISABLED=true`.
+Une quatrième tâche est côté paiements (`PaymentsScheduler`, `backend/src/payments/utils/payments.scheduler.ts`) :
+
+| Tâche | Quand | Effet |
+|---|---|---|
+| Rattrapage des remboursements | Toutes les 5 minutes | Rembourse les paiements `SUCCEEDED` sans remboursement dont la réservation est `EXPIRED`, `CANCELLED` ou `NO_SHOW` (no-show, ou remboursement qui avait échoué) |
+
+Toutes ces tâches sont coupées en test par `SCHEDULER_DISABLED=true`.
+
+### Paiements
+
+Fonctionnement complet, configuration et tests : [`docs/payments.md`](payments.md). Montants en **centimes de CHF** (`Int`).
+
+| Méthode | Route | Accès | Corps | Réponse |
+|---|---|---|---|---|
+| POST | `/api/reservations/:id/payment` | `USER`, propriétaire | `{ amount }` | 201 + `{ clientSecret, amount, expiresAt, currency }` |
+| POST | `/api/payments/webhook` | Public (signature Stripe) | Événement Stripe brut | 200 (corps vide) |
+| GET | `/api/payments/me` | `USER` | – | `MyPayment[]` du joueur connecté |
+| GET | `/api/casinos/:casinoId/payments?status=&from=&to=` | `FLOOR` | – | `{ items: CasinoPayment[], totals: { collected, refunded } }` |
+
+Règles de `POST /api/reservations/:id/payment` :
+- **Montant** : entier de 50 à 150 big blinds de la table, par pas de 5 big blinds, en centimes (`buyInLimits(bigBlind)`, `shared/src/payments.ts`). Sinon 400.
+- **Réservation** : elle doit appartenir au joueur (sinon 404) et être `PENDING_PAYMENT` dans son délai de 15 minutes (sinon 409).
+- **Un seul paiement par réservation** : un nouvel appel avec un autre montant met à jour le même PaymentIntent. 409 si la réservation est déjà payée.
+- **`clientSecret`** : à passer à Stripe Elements (`stripe.confirmPayment`) côté front. `expiresAt` est la fin du délai de 15 minutes, pour le compte à rebours.
+- **Le front ne confirme rien** : la réservation passe en `CONFIRMED` quand le webhook reçoit `payment_intent.succeeded`. Après le paiement, le front relit `GET /api/reservations` (le passage peut prendre une ou deux secondes).
+
+Règles de `POST /api/payments/webhook` :
+- **Appelée par Stripe**, jamais par le front. Pas de cookie : l'authenticité vient de l'en-tête `Stripe-Signature`, vérifié sur le body brut. 400 s'il manque ou ne correspond pas.
+- **Hors limite de requêtes** (`@SkipThrottle()`) : tous les événements arrivent de la même IP.
+- **Rejouable** : un même événement reçu deux fois ne change rien. Événements traités et effets : voir [`docs/payments.md`](payments.md#événements-traités-par-le-webhook).
+
+Règles de `GET /api/payments/me` :
+- Tous les paiements du joueur, du plus récent au plus ancien, avec `reservation: { id, arrivalAt, status, seat: { seatNumber, table: { id, name, casino: { id, name } } } }` (`myPaymentSchema`).
+- Ni id Stripe ni `clientSecret` dans la réponse.
+
+Règles de `GET /api/casinos/:casinoId/payments` :
+- **Accès** : `FLOOR` ou `OWNER` du casino, ou admin. Le staff d'un autre casino et un simple joueur reçoivent **404** (le guard ne révèle pas l'existence du casino).
+- **Filtres** (facultatifs) : `status` (`PENDING`, `SUCCEEDED`, `FAILED`, `REFUNDED`), `from` et `to` au format `YYYY-MM-DD`, bornes incluses, sur la date de création du paiement (jours UTC). 400 si un filtre est invalide ou si `from` est après `to`.
+- **Totaux** sur la même sélection que la liste : `collected` = somme des paiements encaissés (`SUCCEEDED` et `REFUNDED`), `refunded` = somme des `REFUNDED`. Le net encaissé est `collected - refunded`.
+- Chaque paiement porte `reservation: { id, arrivalAt, status, user: { pseudo }, seat: { seatNumber, table: { id, name } } }` (`casinoPaymentSchema`). Ni email ni nom du joueur.
+
+| Code | Message (`message`) |
+|---|---|
+| 400 | `Invalid buy-in amount for this table` |
+| 400 | `Missing Stripe signature` / `Invalid Stripe signature` (webhook) |
+| 400 | `` `from` must be before or equal to `to` `` |
+| 404 | `Reservation not found` |
+| 409 | `The reservation is not awaiting payment` |
+| 409 | `The payment window has expired` |
+| 409 | `This reservation is already paid` |
+| 409 | `A payment is already in progress for this reservation` (deux créations simultanées) |
 
 ### Cycle de vie d'une réservation
 
 ```mermaid
 stateDiagram-v2
     [*] --> PENDING_PAYMENT: POST /api/reservations (joueur)
-    PENDING_PAYMENT --> CONFIRMED: paiement Stripe (ticket à venir)
-    PENDING_PAYMENT --> EXPIRED: cron, 15 min sans paiement
-    CONFIRMED --> CANCELLED: DELETE /api/reservations/:id (joueur, avant arrivalAt)
+    PENDING_PAYMENT --> CONFIRMED: webhook payment_intent.succeeded
+    PENDING_PAYMENT --> EXPIRED: cron, 15 min sans paiement<br/>(PaymentIntent annulé)
+    CONFIRMED --> CANCELLED: DELETE /api/reservations/:id (joueur, avant arrivalAt)<br/>buy-in remboursé
     CONFIRMED --> SEATED: POST …/seat (floor, le jour même)
-    CONFIRMED --> NO_SHOW: POST …/no-show (floor, après arrivalAt)<br/>ou cron, arrivalAt + 30 min
+    CONFIRMED --> NO_SHOW: POST …/no-show (floor, après arrivalAt)<br/>ou cron, arrivalAt + 30 min<br/>buy-in remboursé (rattrapage, 5 min)
     SEATED --> COMPLETED: POST …/leave (floor)<br/>ou cron de fermeture à 5h
     EXPIRED --> [*]
     CANCELLED --> [*]
     NO_SHOW --> [*]
     COMPLETED --> [*]
 ```
+
+Un paiement qui arrive sur une réservation déjà `EXPIRED` est remboursé automatiquement : elle reste `EXPIRED`. Les statuts `SEATED` et `COMPLETED` ne sont jamais remboursés (jetons remis, l'échange se fait en caisse).
 
 Seuls `PENDING_PAYMENT`, `CONFIRMED` et `SEATED` sont **actifs** : ils bloquent la place et le joueur pour la journée casino. Les autres statuts sont définitifs et restent dans l'historique du joueur.
 
