@@ -129,7 +129,11 @@ describe('POST /api/reservations/:id/payment (e2e)', () => {
     prisma = app.get(PrismaService);
 
     const casino = await prisma.casino.create({
-      data: { name: `${prefix}-casino`, city: 'Test', address: 'Test' },
+      data: {
+        name: `${prefix}-casino`,
+        city: 'Test',
+        address: `${prefix}-address`,
+      },
     });
     casinoId = casino.id;
     const table = await prisma.pokerTable.create({
