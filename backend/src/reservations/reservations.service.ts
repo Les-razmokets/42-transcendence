@@ -14,6 +14,8 @@ import {
   ReservationStatus,
   TableStatus,
 } from '@transcendence/shared';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { DOMAIN_EVENTS, TableChangedEvent } from '../common/domain-events';
 
 const PAYMENT_DELAY_MS = 15 * 60 * 1000;
 const NO_SHOW_DELAY_MS = 30 * 60 * 1000;
@@ -27,7 +29,10 @@ const ACTIVE_RESERVATION_STATUSES = [
 export class ReservationsService {
   private readonly logger = new Logger(ReservationsService.name);
 
-  constructor(private readonly prismaService: PrismaService) {}
+  constructor(
+    private readonly prismaService: PrismaService,
+    private readonly events: EventEmitter2,
+  ) {}
   async create(userId: string, dto: CreateReservationDto) {
     if (isCasinoClosed(dto.arrivalAt)) {
       throw new BadRequestException(
@@ -157,6 +162,7 @@ export class ReservationsService {
           data: { status: SeatStatus.FREE },
         }),
       ]);
+    this.events.emit(DOMAIN_EVENTS.CASINO_DAY_RESET);
     return { completed: reservationsResult.count, freed: seatsResult.count };
   }
 
@@ -190,13 +196,14 @@ export class ReservationsService {
   async updateLeavedForFloor(casinoId: string, id: string) {
     const reservation = await this.prismaService.reservation.findFirst({
       where: { seat: { table: { casinoId } }, id },
+      include: { seat: { select: { tableId: true } } },
     });
     if (!reservation) throw new NotFoundException('No reservations found');
     if (reservation.status !== ReservationStatus.SEATED)
       throw new ConflictException(
         'The reservation is not currently active (expected status: SEATED)',
       );
-    return await this.prismaService.$transaction(async (tx) => {
+    const updated = await this.prismaService.$transaction(async (tx) => {
       const { count } = await tx.reservation.updateMany({
         where: { id, status: ReservationStatus.SEATED },
         data: { status: ReservationStatus.COMPLETED, leftAt: new Date() },
@@ -211,6 +218,11 @@ export class ReservationsService {
       });
       return tx.reservation.findUniqueOrThrow({ where: { id } });
     });
+    this.events.emit(DOMAIN_EVENTS.TABLE_CHANGED, {
+      casinoId,
+      tableId: reservation.seat.tableId,
+    } satisfies TableChangedEvent);
+    return updated;
   }
 
   async updateSeatedForFloor(casinoId: string, id: string) {
@@ -229,7 +241,7 @@ export class ReservationsService {
       throw new ConflictException('This table is not open');
     if (reservation.seat.status !== SeatStatus.FREE)
       throw new ConflictException('Seat already occupied');
-    return await this.prismaService.$transaction(async (tx) => {
+    const updated = await this.prismaService.$transaction(async (tx) => {
       const { count } = await tx.reservation.updateMany({
         where: { id, status: ReservationStatus.CONFIRMED },
         data: { status: ReservationStatus.SEATED, seatedAt: new Date() },
@@ -252,6 +264,11 @@ export class ReservationsService {
         );
       return tx.reservation.findFirstOrThrow({ where: { id } });
     });
+    this.events.emit(DOMAIN_EVENTS.TABLE_CHANGED, {
+      casinoId,
+      tableId: reservation.seat.tableId,
+    } satisfies TableChangedEvent);
+    return updated;
   }
 
   async updateNotShowedForFloor(casinoId: string, id: string) {

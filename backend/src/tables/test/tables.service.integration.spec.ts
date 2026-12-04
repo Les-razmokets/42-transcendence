@@ -14,6 +14,8 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateTableDto } from '../dto/create-table.dto';
 import { TablesService } from '../tables.service';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { DOMAIN_EVENTS } from '../../common/domain-events';
 
 // Test d'intégration : utilise la vraie base de dev (DATABASE_URL), jamais la prod.
 describe('TablesService (intégration)', () => {
@@ -512,6 +514,45 @@ describe('TablesService (intégration)', () => {
         where: { tableId_seatNumber: { tableId, seatNumber } },
         data: { status },
       });
+
+    describe('événement TABLE_CHANGED (après le commit)', () => {
+      afterEach(() => jest.restoreAllMocks());
+      const spyEmit = () =>
+        jest.spyOn(moduleRef.get(EventEmitter2, { strict: false }), 'emit');
+
+      it('walk-in réussi -> un TABLE_CHANGED pour la table', async () => {
+        const created = await newWalkInTable('event-ok');
+        const emit = spyEmit();
+
+        await service.updateSeat(casinoId, created.id, 3, {
+          status: SeatStatus.OCCUPIED,
+        });
+
+        expect(emit).toHaveBeenCalledTimes(1);
+        expect(emit).toHaveBeenCalledWith(DOMAIN_EVENTS.TABLE_CHANGED, {
+          casinoId,
+          tableId: created.id,
+        });
+      });
+
+      it('walk-in refusé (409) -> aucun événement', async () => {
+        const created = await newWalkInTable('event-409');
+        await reserve(
+          created.id,
+          1,
+          ReservationStatus.CONFIRMED,
+          inMs(HOUR_MS),
+        );
+        const emit = spyEmit();
+
+        await expect(
+          service.updateSeat(casinoId, created.id, 1, {
+            status: SeatStatus.OCCUPIED,
+          }),
+        ).rejects.toBeInstanceOf(ConflictException);
+        expect(emit).not.toHaveBeenCalled();
+      });
+    });
 
     describe('passage en OCCUPIED', () => {
       it('place FREE sans réservation -> OCCUPIED, renvoie la table avec ses places', async () => {
