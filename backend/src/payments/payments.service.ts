@@ -217,4 +217,33 @@ export class PaymentsService {
       this.logger.log(`Already handled or unknown intent ${intent.id}`);
     else this.logger.log(`payment_failed ${intent.id}`);
   }
+
+  async cancelIntents(reservationIds: string[]): Promise<number> {
+    const payments = await this.prismaService.payment.findMany({
+      where: {
+        reservationId: { in: reservationIds },
+        status: { in: [PaymentStatus.PENDING, PaymentStatus.FAILED] },
+      },
+      select: { id: true, stripePaymentIntentId: true },
+    });
+    let cancelled = 0;
+    for (const { id, stripePaymentIntentId } of payments) {
+      try {
+        await this.stripeService.client.paymentIntents.cancel(
+          stripePaymentIntentId,
+        );
+        await this.prismaService.payment.updateMany({
+          where: {
+            id,
+            status: { in: [PaymentStatus.PENDING, PaymentStatus.FAILED] },
+          },
+          data: { status: PaymentStatus.FAILED },
+        });
+        cancelled++;
+      } catch (error) {
+        this.logger.warn(`Could not cancel ${stripePaymentIntentId}`, error);
+      }
+    }
+    return cancelled;
+  }
 }

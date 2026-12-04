@@ -22,9 +22,9 @@ import { PaymentsService } from '../../payments/payments.service';
 // ça, c'est le rôle du test d'intégration.
 describe('ReservationsService', () => {
   let service: ReservationsService;
-  // Le remboursement est testé côté PaymentsService : ici on vérifie seulement
-  // que cancel le déclenche, et qu'un échec ne bloque pas l'annulation.
-  const paymentsMock = { refundIfOrphan: jest.fn() };
+  // Stripe est testé côté PaymentsService : ici on vérifie seulement que
+  // cancel / expirePendingPayments le déclenchent, et qu'un échec ne bloque rien.
+  const paymentsMock = { refundIfOrphan: jest.fn(), cancelIntents: jest.fn() };
   const prismaMock = {
     seat: { findFirst: jest.fn() },
     reservation: {
@@ -33,6 +33,7 @@ describe('ReservationsService', () => {
       findFirst: jest.fn(),
       update: jest.fn(),
       updateMany: jest.fn(),
+      updateManyAndReturn: jest.fn(),
     },
     $queryRaw: jest.fn(),
     // Transaction interactive : le callback reçoit le mock lui-même comme `tx`.
@@ -512,28 +513,35 @@ describe('ReservationsService', () => {
   // (docs/db-schema.md). Horloge figée à 2030-01-01T12:00:00Z (beforeEach).
   describe('expirePendingPayments', () => {
     it('expire en une requête les PENDING_PAYMENT créées il y a 15 min ou plus', async () => {
-      prismaMock.reservation.updateMany.mockResolvedValue({ count: 0 });
+      prismaMock.reservation.updateManyAndReturn.mockResolvedValue([]);
 
       await service.expirePendingPayments();
 
       // le statut dans le where protège un paiement confirmé au même moment
-      expect(prismaMock.reservation.updateMany).toHaveBeenCalledWith({
+      expect(prismaMock.reservation.updateManyAndReturn).toHaveBeenCalledWith({
         where: {
           status: ReservationStatus.PENDING_PAYMENT,
           createdAt: { lte: new Date('2030-01-01T11:45:00Z') },
         },
         data: { status: ReservationStatus.EXPIRED },
+        select: { id: true },
       });
     });
 
     it('renvoie le nombre de réservations expirées', async () => {
-      prismaMock.reservation.updateMany.mockResolvedValue({ count: 3 });
+      prismaMock.reservation.updateManyAndReturn.mockResolvedValue([
+        { id: 'r1' },
+        { id: 'r2' },
+        { id: 'r3' },
+      ]);
 
       await expect(service.expirePendingPayments()).resolves.toBe(3);
     });
 
     it('ne touche à aucune autre table que les réservations', async () => {
-      prismaMock.reservation.updateMany.mockResolvedValue({ count: 1 });
+      prismaMock.reservation.updateManyAndReturn.mockResolvedValue([
+        { id: 'r1' },
+      ]);
 
       await service.expirePendingPayments();
 
@@ -541,6 +549,43 @@ describe('ReservationsService', () => {
       // réservations : expirer ne doit pas le modifier
       expect(prismaMock.seat.findFirst).not.toHaveBeenCalled();
       expect(prismaMock.reservation.update).not.toHaveBeenCalled();
+    });
+
+    describe('annulation des PaymentIntent', () => {
+      it('annule les intents des seules réservations expirées par cet appel', async () => {
+        prismaMock.reservation.updateManyAndReturn.mockResolvedValue([
+          { id: 'r1' },
+          { id: 'r2' },
+        ]);
+
+        await service.expirePendingPayments();
+
+        expect(paymentsMock.cancelIntents).toHaveBeenCalledWith(['r1', 'r2']);
+      });
+
+      it('n’appelle pas Stripe quand rien n’expire', async () => {
+        prismaMock.reservation.updateManyAndReturn.mockResolvedValue([]);
+
+        await expect(service.expirePendingPayments()).resolves.toBe(0);
+        expect(paymentsMock.cancelIntents).not.toHaveBeenCalled();
+      });
+
+      it('un échec de l’annulation ne bloque pas l’expiration', async () => {
+        prismaMock.reservation.updateManyAndReturn.mockResolvedValue([
+          { id: 'r1' },
+        ]);
+        paymentsMock.cancelIntents.mockRejectedValueOnce(new Error('db down'));
+        const errorSpy = jest
+          .spyOn(Logger.prototype, 'error')
+          .mockImplementation();
+
+        await expect(service.expirePendingPayments()).resolves.toBe(1);
+        expect(errorSpy).toHaveBeenCalledWith(
+          'Failed to cancel payment intents',
+          expect.any(Error),
+        );
+        errorSpy.mockRestore();
+      });
     });
   });
 });

@@ -142,14 +142,22 @@ export class ReservationsService {
   }
 
   async expirePendingPayments() {
-    const { count } = await this.prismaService.reservation.updateMany({
+    const expired = await this.prismaService.reservation.updateManyAndReturn({
       where: {
         status: ReservationStatus.PENDING_PAYMENT,
         createdAt: { lte: new Date(Date.now() - PAYMENT_DELAY_MS) },
       },
       data: { status: ReservationStatus.EXPIRED },
+      select: { id: true },
     });
-    return count;
+    if (expired.length > 0) {
+      try {
+        await this.paymentsService.cancelIntents(expired.map((r) => r.id));
+      } catch (error) {
+        this.logger.error('Failed to cancel payment intents', error);
+      }
+    }
+    return expired.length;
   }
 
   async expireNoShows() {

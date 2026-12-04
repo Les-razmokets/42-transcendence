@@ -250,7 +250,8 @@ describe('PaymentsService.handleWebhookEvent', () => {
     reservation: { updateMany: jest.fn() },
   };
   const refunds = { create: jest.fn() };
-  const stripe = { client: { refunds } };
+  const paymentIntents = { cancel: jest.fn() };
+  const stripe = { client: { refunds, paymentIntents } };
 
   let service: PaymentsService;
   let logSpy: jest.SpyInstance;
@@ -580,6 +581,75 @@ describe('PaymentsService.handleWebhookEvent', () => {
         }),
       );
       expect(refunds.create).not.toHaveBeenCalled();
+    });
+  });
+
+  // Called by ReservationsService.expirePendingPayments.
+  describe('cancelIntents', () => {
+    it('cancels the open intents of the expired reservations, then marks them FAILED', async () => {
+      prisma.payment.findMany.mockResolvedValue([
+        { id: 'pay-a', stripePaymentIntentId: 'pi_a' },
+      ]);
+      paymentIntents.cancel.mockResolvedValue({});
+      prisma.payment.updateMany.mockResolvedValue({ count: 1 });
+
+      await expect(service.cancelIntents(['res-a', 'res-b'])).resolves.toBe(1);
+
+      // only unpaid payments: a SUCCEEDED / REFUNDED one is never cancelled
+      expect(prisma.payment.findMany).toHaveBeenCalledWith({
+        where: {
+          reservationId: { in: ['res-a', 'res-b'] },
+          status: { in: [PaymentStatus.PENDING, PaymentStatus.FAILED] },
+        },
+        select: { id: true, stripePaymentIntentId: true },
+      });
+      expect(paymentIntents.cancel).toHaveBeenCalledWith('pi_a');
+      // conditional: a success that landed in between is never overwritten
+      expect(prisma.payment.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 'pay-a',
+          status: { in: [PaymentStatus.PENDING, PaymentStatus.FAILED] },
+        },
+        data: { status: PaymentStatus.FAILED },
+      });
+      expect(paymentIntents.cancel.mock.invocationCallOrder[0]).toBeLessThan(
+        prisma.payment.updateMany.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('a reservation without payment: no Stripe call', async () => {
+      prisma.payment.findMany.mockResolvedValue([]);
+
+      await expect(service.cancelIntents(['res-a'])).resolves.toBe(0);
+      expect(paymentIntents.cancel).not.toHaveBeenCalled();
+      expect(prisma.payment.updateMany).not.toHaveBeenCalled();
+    });
+
+    // Typical case: the intent succeeded just before the cancel. Stripe
+    // refuses, the payment is left as is, the webhook will refund.
+    it('a Stripe refusal is logged, leaves the payment untouched and does not stop the others', async () => {
+      prisma.payment.findMany.mockResolvedValue([
+        { id: 'pay-a', stripePaymentIntentId: 'pi_a' },
+        { id: 'pay-b', stripePaymentIntentId: 'pi_b' },
+      ]);
+      paymentIntents.cancel
+        .mockRejectedValueOnce(new Error('already succeeded'))
+        .mockResolvedValueOnce({});
+      prisma.payment.updateMany.mockResolvedValue({ count: 1 });
+
+      await expect(service.cancelIntents(['res-a', 'res-b'])).resolves.toBe(1);
+
+      expect(paymentIntents.cancel).toHaveBeenCalledTimes(2);
+      expect(prisma.payment.updateMany).toHaveBeenCalledTimes(1);
+      expect(prisma.payment.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ id: 'pay-b' }),
+        }),
+      );
+      expect(warnSpy).toHaveBeenCalledWith(
+        'Could not cancel pi_a',
+        expect.any(Error),
+      );
     });
   });
 
