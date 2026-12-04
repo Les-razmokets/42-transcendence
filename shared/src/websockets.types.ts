@@ -41,6 +41,7 @@ export const WS_EVENTS = {
   TABLE_REMOVED: 'table:removed',
   STAFF_JOIN: 'staff:join',
   STAFF_LEAVE: 'staff:leave',
+  STAFF_REVOKED: 'staff:revoked',
   CASINO_DAY_RESET: 'casino:day-reset',
   PING: 'ping',
   PONG: 'pong',
@@ -69,6 +70,10 @@ export interface StaffLeavePayload {
   casinoId: string;
 }
 
+export interface StaffRevokedPayload {
+  casinoId: string;
+}
+
 export interface WsClientToServerEvents {
   [WS_EVENTS.TABLE_JOIN]: (
     payload: TableJoinPayload,
@@ -88,4 +93,5 @@ export interface WsServerToClientEvents {
   [WS_EVENTS.TABLE_REMOVED]: (payload: TableRemovedPayload) => void;
   [WS_EVENTS.TABLE_STATE]: (payload: Table) => void;
   [WS_EVENTS.CASINO_DAY_RESET]: () => void;
+  [WS_EVENTS.STAFF_REVOKED]: (payload: StaffRevokedPayload) => void;
 }
