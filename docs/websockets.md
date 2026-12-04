@@ -2,7 +2,7 @@
 
 Ce document décrit le temps réel du projet : ce qui existe déjà, ce qui arrive dans les prochaines issues, ce que le backend métier (tables, réservations) doit fournir, et ce que le frontend peut et doit faire. Rédigé avec l'aide d'une IA (Claude), à relire et valider par l'équipe.
 
-État au 2026-12-03 : issues 1, 2, 3, 5, 6 et 7 terminées (connexion, authentification, rooms, événements métier, snapshot au join, révocation). `table:join` renvoie l'état complet de la table ; ensuite, chaque changement (places, statut, blindes, argent) arrive en temps réel dans la room de la table et dans la room staff du casino.
+État au 2026-12-04 : backend terminé. Issues 1, 2, 3, 5, 6 et 7 terminées (connexion, authentification, rooms, événements métier, snapshot au join, révocation) et limite de débit sur les joins ; les notifications (issue 8) sont abandonnées. Reste le code client (section 5). `table:join` renvoie l'état complet de la table ; ensuite, chaque changement (places, statut, blindes, argent) arrive en temps réel dans la room de la table et dans la room staff du casino.
 
 ## En bref
 
@@ -16,7 +16,7 @@ Ce document décrit le temps réel du projet : ce qui existe déjà, ce qui arri
 | Événements métier : état complet de la table, table supprimée, fin de journée (5 h) | ✅ prêt | 5 |
 | Photo de l'état de la table au moment du join (snapshot) | ✅ prêt | 6 |
 | Sortie de la room staff quand un membre perd l'accès ; fermeture des sockets de la session au logout | ✅ prêt | 7 |
-| Notifications personnelles (paiement confirmé, réservation expirée) | ⬜ reporté, seulement si on a le temps | 8 |
+| Notifications personnelles (paiement confirmé, réservation expirée) | ✖ abandonné (le front interroge en HTTP si besoin) | 8 |
 | Limite de débit (rate limiting) par utilisateur sur les joins | ✅ prêt (20 joins / 10 s) | — |
 
 ---
@@ -46,7 +46,7 @@ Une room est un groupe de sockets côté serveur : un message envoyé à une roo
 
 | Room | Qui y entre | Comment | Ce qui y sera envoyé |
 |---|---|---|---|
-| `user:<userId>` | toutes les sockets (onglets) de cet utilisateur | automatique à la connexion | notifications personnelles (issue 8, si le temps) |
+| `user:<userId>` | toutes les sockets (onglets) de cet utilisateur | automatique à la connexion | ciblage de toutes les sockets d'un utilisateur (révocation, logout) ; pas de notifications (issue 8 abandonnée) |
 | `table:<tableId>` | **tout utilisateur connecté**, si la table et son casino existent et ne sont pas supprimés | `table:join` | état complet de la table : statut, blindes, places, argent sur la table (lecture pour tous, modification réservée au staff en HTTP) |
 | `casino:<casinoId>:staff` | membres FLOOR/OWNER de **ce** casino, et les ADMIN globaux | `staff:join` | le même état, pour **toutes** les tables du casino : la page staff suit le casino en un seul join |
 
@@ -114,7 +114,8 @@ Résumé de l'en-tête de [`websockets.gateway.ts`](../backend/src/websockets/we
 | 3 | `table:join/leave`, `staff:join/leave`, DTO, `WebSocketsException`, filtre qui répond par l'ack, vérification d'accès aux tables | `websockets.gateway.ts`, `dto/`, `utils/` |
 | 5 | Émissions des événements de domaine (Fred) ; listener qui relit la table, valide avec `tableSchema` et envoie `table:state` / `table:removed` / `casino:day-reset` | `common/domain-events.ts`, `websockets.listener.ts`, `shared/src/websockets.types.ts` |
 | 6 | Snapshot dans l'ack de `table:join` (`tableJoinAckSchema`), accès + snapshot via `TablesService.findById`, sortie de la room sur tout échec | `websockets.gateway.ts`, `shared/src/websockets.types.ts` |
-| 7 | `membership.changed` (membres) → revérification de l'accès depuis la base → `staff:revoked` ; `jti` dans le JWT, `session.ended` (logout) → déconnexion des sockets de la session | `casinos-members.service.ts`, `auth.controller.ts`, `auth.service.ts`, `session.service.ts`, `websockets.listener.ts` |
+| 7 | `membership.changed` (membres) → revérification de l'accès depuis la base → `staff:revoked` ; `jti` dans le JWT, `session.ended` (logout) → déconnexion des sockets de la session | `casinos-members.service.ts`, `auth.controller.ts`, `auth.service.ts`, `session.service.ts`, `websockets.listener.ts`, `websockets.staff-access.service.ts` |
+| — | Limite de débit sur `table:join` / `staff:join` (20 / 10 s par utilisateur et par événement → `RATE_LIMITED`) | `utils/websockets.throttler-guard.ts`, `websockets.gateway.ts` |
 
 Tests : unitaires dans `backend/src/websockets/tests/`, e2e dans `backend/test/websockets.*.e2e-spec.ts`. Lancer les e2e comme le Makefile :
 
@@ -127,7 +128,9 @@ docker compose run --build --rm backend npm run test:e2e -- websockets
 
 ---
 
-## 3. Ce qui reste à faire
+## 3. Décisions par issue
+
+Toutes les issues backend sont terminées ; cette section garde les décisions et leurs raisons. Ce qui reste à faire est côté front (section 5).
 
 ### Issue 5 : événements métier (terminée)
 
@@ -171,9 +174,9 @@ Décisions :
 - **Effet du déploiement** : les tokens émis avant l'issue 7 n'ont pas de `jti` et sont refusés : chacun doit se reconnecter une fois.
 - **Hors périmètre** (aucune route aujourd'hui) : suppression d'un utilisateur, suppression d'un casino, rétrogradation d'un ADMIN. Qui ajoute une de ces routes émet `membership.changed` pour chaque casino concerné (ou un événement équivalent par utilisateur) : le listener fera la revérification.
 
-### Issue 8 : notifications (reportée)
+### Issue 8 : notifications (abandonnée)
 
-Paiement confirmé (webhook Stripe), réservation expirée : push vers `user:<id>`, ou polling côté front. Seulement si le temps le permet.
+Paiement confirmé (webhook Stripe), réservation expirée : pas de push WebSocket. Le front recharge ces informations en HTTP quand il en a besoin. La room `user:<id>` existe toujours (elle sert à la révocation et au logout) si le sujet revient un jour.
 
 ### Limite de débit sur les joins (terminée)
 
@@ -268,8 +271,6 @@ Les réservations (création, annulation, expiration, no-show) n'émettent **rie
 
 ### Ce qui changera avec les prochaines issues
 
-| Issue | Changement côté front |
-|---|---|
-| 8 | Éventuellement des notifications personnelles (paiement, réservation expirée) : sinon, polling. |
+Rien de prévu côté backend : tout ce qui est décrit ci-dessus est en place. Les notifications personnelles (issue 8) sont abandonnées : paiement confirmé, réservation expirée, etc. se lisent en HTTP.
 
-Tant que ces événements n'existent pas dans le type partagé, le compilateur refusera de les écouter : c'est voulu, ça évite d'écrire du code pour des événements qui n'existent pas encore.
+Le contrat partagé est la référence : un événement qui n'est pas dans `WsServerToClientEvents` n'existe pas, et le compilateur refusera de l'écouter.
