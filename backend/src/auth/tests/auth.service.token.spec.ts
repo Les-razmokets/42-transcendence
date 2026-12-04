@@ -67,9 +67,52 @@ describe('AuthService.issueToken', () => {
     expect(decoded.role).toBe(payload.role);
   });
 
-  it('contains only sub, role, iat and exp (nothing readable but the essentials)', async () => {
+  it('contains only sub, role, jti, iat and exp (nothing readable but the essentials)', async () => {
     const decoded = await jwt.verifyAsync(token);
-    expect(Object.keys(decoded).sort()).toEqual(['exp', 'iat', 'role', 'sub']);
+    expect(Object.keys(decoded).sort()).toEqual([
+      'exp',
+      'iat',
+      'jti',
+      'role',
+      'sub',
+    ]);
+  });
+
+  // Issue 7: the jti is the session id, it must tell two logins apart.
+  describe('jti (session id)', () => {
+    it('is a non-empty string', async () => {
+      const { jti } = await jwt.verifyAsync<{ jti: unknown }>(token);
+      expect(typeof jti).toBe('string');
+      expect((jti as string).length).toBeGreaterThan(0);
+    });
+
+    it('is different for two tokens of the same user issued in the same second', async () => {
+      const tokens = await Promise.all(
+        Array.from({ length: 20 }, () => service.issueToken(payload)),
+      );
+      const jtis = await Promise.all(
+        tokens.map(
+          async (t) => (await jwt.verifyAsync<{ jti: string }>(t)).jti,
+        ),
+      );
+      expect(new Set(jtis).size).toBe(20);
+      expect(new Set(tokens).size).toBe(20);
+    });
+
+    it('is not guessable from the user (not the user id, not derived from sub)', async () => {
+      const { jti } = await jwt.verifyAsync<{ jti: string }>(token);
+      expect(jti).not.toContain(payload.sub);
+      expect(jti.length).toBeGreaterThanOrEqual(16);
+    });
+
+    it('cannot be chosen by the caller', async () => {
+      const forced = await service.issueToken({
+        ...payload,
+        jti: 'attacker-chosen',
+      } as JwtPayload);
+      const { jti } = await jwt.verifyAsync<{ jti: string }>(forced);
+      expect(jti).not.toBe('attacker-chosen');
+    });
   });
 
   it('does not sign extra fields, even if the caller passes an object with more', async () => {
@@ -82,7 +125,13 @@ describe('AuthService.issueToken', () => {
     const dirtyToken = await service.issueToken(dirty);
     const decoded = await jwt.verifyAsync(dirtyToken);
 
-    expect(Object.keys(decoded).sort()).toEqual(['exp', 'iat', 'role', 'sub']);
+    expect(Object.keys(decoded).sort()).toEqual([
+      'exp',
+      'iat',
+      'jti',
+      'role',
+      'sub',
+    ]);
     expect(JSON.stringify(decoded)).not.toContain('ada@example.com');
     expect(JSON.stringify(decoded)).not.toContain('argon2');
   });
