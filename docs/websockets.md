@@ -2,7 +2,7 @@
 
 Ce document décrit le temps réel du projet : ce qui existe déjà, ce qui arrive dans les prochaines issues, ce que le backend métier (tables, réservations) doit fournir, et ce que le frontend peut et doit faire. Rédigé avec l'aide d'une IA (Claude), à relire et valider par l'équipe.
 
-État au 2026-12-03 : issues 1, 2, 3, 5, 6 et 7 terminées (connexion, authentification, rooms, événements métier, snapshot au join, révocation). `table:join` renvoie l'état complet de la table ; ensuite, chaque changement (places, statut, blindes, argent) arrive en temps réel dans la room de la table et dans la room staff du casino.
+État au 2026-12-04 : backend terminé. Issues 1, 2, 3, 5, 6 et 7 terminées (connexion, authentification, rooms, événements métier, snapshot au join, révocation) et limite de débit sur les joins ; les notifications (issue 8) sont abandonnées. Reste le code client (section 5). `table:join` renvoie l'état complet de la table ; ensuite, chaque changement (places, statut, blindes, argent) arrive en temps réel dans la room de la table et dans la room staff du casino.
 
 ## En bref
 
@@ -16,8 +16,8 @@ Ce document décrit le temps réel du projet : ce qui existe déjà, ce qui arri
 | Événements métier : état complet de la table, table supprimée, fin de journée (5 h) | ✅ prêt | 5 |
 | Photo de l'état de la table au moment du join (snapshot) | ✅ prêt | 6 |
 | Sortie de la room staff quand un membre perd l'accès ; fermeture des sockets de la session au logout | ✅ prêt | 7 |
-| Notifications personnelles (paiement confirmé, réservation expirée) | ⬜ reporté, seulement si on a le temps | 8 |
-| Limite de débit (rate limiting) par utilisateur sur les joins | ⬜ reporté (le code `RATE_LIMITED` existe mais n'est jamais envoyé) | — |
+| Notifications personnelles (paiement confirmé, réservation expirée) | ✖ abandonné (le front interroge en HTTP si besoin) | 8 |
+| Limite de débit (rate limiting) par utilisateur sur les joins | ✅ prêt (20 joins / 10 s) | — |
 
 ---
 
@@ -46,7 +46,7 @@ Une room est un groupe de sockets côté serveur : un message envoyé à une roo
 
 | Room | Qui y entre | Comment | Ce qui y sera envoyé |
 |---|---|---|---|
-| `user:<userId>` | toutes les sockets (onglets) de cet utilisateur | automatique à la connexion | notifications personnelles (issue 8, si le temps) |
+| `user:<userId>` | toutes les sockets (onglets) de cet utilisateur | automatique à la connexion | ciblage de toutes les sockets d'un utilisateur (révocation, logout) ; pas de notifications (issue 8 abandonnée) |
 | `table:<tableId>` | **tout utilisateur connecté**, si la table et son casino existent et ne sont pas supprimés | `table:join` | état complet de la table : statut, blindes, places, argent sur la table (lecture pour tous, modification réservée au staff en HTTP) |
 | `casino:<casinoId>:staff` | membres FLOOR/OWNER de **ce** casino, et les ADMIN globaux | `staff:join` | le même état, pour **toutes** les tables du casino : la page staff suit le casino en un seul join |
 
@@ -86,7 +86,7 @@ Rien n'est envoyé pour une transition refusée (400, 403, 404, 409), pour un GE
 | `NOT_FOUND` | refusé : n'existe pas, supprimé, mauvais casino, ou pas le droit. **Volontairement indistinct** : on ne révèle pas si un casino existe | afficher « introuvable », ne pas réessayer |
 | `INVALID` | payload mal formé (pas un UUID, champ manquant ou en trop) | bug du front : logguer, ne pas réessayer |
 | `INTERNAL` | erreur serveur (base de données indisponible…) | proposer de réessayer |
-| `RATE_LIMITED` | prévu, jamais envoyé pour l'instant | réessayer plus tard |
+| `RATE_LIMITED` | trop de `table:join` ou de `staff:join` : plus de 20 en 10 s pour cet utilisateur (tous ses onglets ensemble, un compteur par événement). Le join n'est **pas** fait ; la socket reste connectée et garde ses rooms | ne pas réessayer en boucle : attendre quelques secondes (bug du front le plus souvent, un utilisateur normal n'atteint jamais la limite) |
 | *(timeout)* | pas de réponse dans le délai | comme `INTERNAL` |
 
 Pas d'événement `exception` : **l'ack est le seul canal d'erreur**.
@@ -101,6 +101,7 @@ Résumé de l'en-tête de [`websockets.gateway.ts`](../backend/src/websockets/we
 - Ne jamais retourner un objet avec un champ `event` (Nest l'émettrait comme un événement au lieu de répondre à l'ack).
 - Les permissions se vérifient **dans le handler** : `@Roles()` sur un handler WS lève une erreur exprès.
 - Les erreurs HTTP de Nest (`NotFoundException`…) dans un handler WS deviennent `INTERNAL` : les traduire explicitement.
+- **Limite de débit** : un handler qui lit la base se protège avec `@UseGuards(WsThrottlerGuard)` + `@Throttle(...)` ([`utils/websockets.throttler-guard.ts`](../backend/src/websockets/utils/websockets.throttler-guard.ts)). Le guard global `AppThrottlerGuard` ignore les WebSockets exprès : sans ces décorateurs, un handler n'a **aucune** limite.
 
 ---
 
@@ -113,7 +114,8 @@ Résumé de l'en-tête de [`websockets.gateway.ts`](../backend/src/websockets/we
 | 3 | `table:join/leave`, `staff:join/leave`, DTO, `WebSocketsException`, filtre qui répond par l'ack, vérification d'accès aux tables | `websockets.gateway.ts`, `dto/`, `utils/` |
 | 5 | Émissions des événements de domaine (Fred) ; listener qui relit la table, valide avec `tableSchema` et envoie `table:state` / `table:removed` / `casino:day-reset` | `common/domain-events.ts`, `websockets.listener.ts`, `shared/src/websockets.types.ts` |
 | 6 | Snapshot dans l'ack de `table:join` (`tableJoinAckSchema`), accès + snapshot via `TablesService.findById`, sortie de la room sur tout échec | `websockets.gateway.ts`, `shared/src/websockets.types.ts` |
-| 7 | `membership.changed` (membres) → revérification de l'accès depuis la base → `staff:revoked` ; `jti` dans le JWT, `session.ended` (logout) → déconnexion des sockets de la session | `casinos-members.service.ts`, `auth.controller.ts`, `auth.service.ts`, `session.service.ts`, `websockets.listener.ts` |
+| 7 | `membership.changed` (membres) → revérification de l'accès depuis la base → `staff:revoked` ; `jti` dans le JWT, `session.ended` (logout) → déconnexion des sockets de la session | `casinos-members.service.ts`, `auth.controller.ts`, `auth.service.ts`, `session.service.ts`, `websockets.listener.ts`, `websockets.staff-access.service.ts` |
+| — | Limite de débit sur `table:join` / `staff:join` (20 / 10 s par utilisateur et par événement → `RATE_LIMITED`) | `utils/websockets.throttler-guard.ts`, `websockets.gateway.ts` |
 
 Tests : unitaires dans `backend/src/websockets/tests/`, e2e dans `backend/test/websockets.*.e2e-spec.ts`. Lancer les e2e comme le Makefile :
 
@@ -126,7 +128,9 @@ docker compose run --build --rm backend npm run test:e2e -- websockets
 
 ---
 
-## 3. Ce qui reste à faire
+## 3. Décisions par issue
+
+Toutes les issues backend sont terminées ; cette section garde les décisions et leurs raisons. Ce qui reste à faire est côté front (section 5).
 
 ### Issue 5 : événements métier (terminée)
 
@@ -170,9 +174,17 @@ Décisions :
 - **Effet du déploiement** : les tokens émis avant l'issue 7 n'ont pas de `jti` et sont refusés : chacun doit se reconnecter une fois.
 - **Hors périmètre** (aucune route aujourd'hui) : suppression d'un utilisateur, suppression d'un casino, rétrogradation d'un ADMIN. Qui ajoute une de ces routes émet `membership.changed` pour chaque casino concerné (ou un événement équivalent par utilisateur) : le listener fera la revérification.
 
-### Issue 8 : notifications (reportée)
+### Issue 8 : notifications (abandonnée)
 
-Paiement confirmé (webhook Stripe), réservation expirée : push vers `user:<id>`, ou polling côté front. Seulement si le temps le permet.
+Paiement confirmé (webhook Stripe), réservation expirée : pas de push WebSocket. Le front recharge ces informations en HTTP quand il en a besoin. La room `user:<id>` existe toujours (elle sert à la révocation et au logout) si le sujet revient un jour.
+
+### Limite de débit sur les joins (terminée)
+
+- **Quoi** : `table:join` et `staff:join` (chacun lit la base) sont limités à **20 en 10 s**, **par utilisateur** (`socket.data.user.id` : ouvrir des onglets ou se reconnecter ne remet pas le compteur à zéro) et **par événement** (atteindre la limite de `table:join` ne bloque pas `staff:join`). Les leaves et `ping` ne sont pas limités.
+- **Au-delà** : ack `{ ok: false, code: 'RATE_LIMITED' }`, le join n'est pas fait, pas de déconnexion. Les payloads invalides comptent aussi (les guards passent avant la validation).
+- **Comment** : `WsThrottlerGuard` étend `ThrottlerGuard` (pas `AppThrottlerGuard`, qui ignore les WebSockets) et l'adapte à une socket (pas d'en-têtes HTTP, compteur par utilisateur, `RATE_LIMITED` au lieu d'un 429). La limite est dans une seule constante, `WS_JOIN_THROTTLE`.
+- **`THROTTLE_DISABLED=true`** la coupe, comme pour HTTP (c'est le cas dans les tests e2e ; `websockets.throttling.e2e-spec.ts` la réactive pour lui-même).
+- **Limite connue** : le **handshake** n'est pas limité (c'est un middleware, le throttler ne le voit pas) ; chaque connexion coûte une lecture en base (`SessionService.verify`). Le stockage des compteurs est en mémoire, par instance du backend.
 
 ---
 
@@ -259,8 +271,6 @@ Les réservations (création, annulation, expiration, no-show) n'émettent **rie
 
 ### Ce qui changera avec les prochaines issues
 
-| Issue | Changement côté front |
-|---|---|
-| 8 | Éventuellement des notifications personnelles (paiement, réservation expirée) : sinon, polling. |
+Rien de prévu côté backend : tout ce qui est décrit ci-dessus est en place. Les notifications personnelles (issue 8) sont abandonnées : paiement confirmé, réservation expirée, etc. se lisent en HTTP.
 
-Tant que ces événements n'existent pas dans le type partagé, le compilateur refusera de les écouter : c'est voulu, ça évite d'écrire du code pour des événements qui n'existent pas encore.
+Le contrat partagé est la référence : un événement qui n'est pas dans `WsServerToClientEvents` n'existe pas, et le compilateur refusera de l'écouter.
