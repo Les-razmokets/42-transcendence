@@ -1,9 +1,11 @@
 import {
   BadRequestException,
   ConflictException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import type Stripe from 'stripe';
 import { PaymentStatus, ReservationStatus } from '@transcendence/shared';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -230,5 +232,128 @@ describe('PaymentsService.createOrUpdate', () => {
         });
       },
     );
+  });
+});
+
+// Webhook side: only the DB writes matter, Stripe is not called.
+// $transaction is mocked to return the two updateMany counts directly.
+describe('PaymentsService.handleWebhookEvent', () => {
+  const PI_ID = 'pi_webhook';
+
+  const prisma = {
+    $transaction: jest.fn(),
+    payment: { updateMany: jest.fn() },
+    reservation: { updateMany: jest.fn() },
+  };
+
+  let service: PaymentsService;
+  let logSpy: jest.SpyInstance;
+  let warnSpy: jest.SpyInstance;
+
+  const event = (type: string, id = PI_ID) =>
+    ({ type, data: { object: { id } } }) as unknown as Stripe.Event;
+
+  // payment count, reservation count, as returned by the $transaction.
+  const counts = (payment: number, reservation: number) =>
+    prisma.$transaction.mockResolvedValue([
+      { count: payment },
+      { count: reservation },
+    ]);
+
+  beforeEach(async () => {
+    jest.resetAllMocks();
+    logSpy = jest.spyOn(Logger.prototype, 'log').mockImplementation();
+    warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        PaymentsService,
+        { provide: PrismaService, useValue: prisma },
+        { provide: StripeService, useValue: {} },
+      ],
+    }).compile();
+    service = moduleRef.get(PaymentsService);
+  });
+
+  afterEach(() => jest.restoreAllMocks());
+
+  describe('payment_intent.succeeded', () => {
+    it('confirms the reservation and marks the payment SUCCEEDED in one transaction', async () => {
+      counts(1, 1);
+
+      await service.handleWebhookEvent(event('payment_intent.succeeded'));
+
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(prisma.payment.updateMany).toHaveBeenCalledWith({
+        where: { stripePaymentIntentId: PI_ID, status: PaymentStatus.PENDING },
+        data: { status: PaymentStatus.SUCCEEDED, paidAt: expect.any(Date) },
+      });
+      expect(prisma.reservation.updateMany).toHaveBeenCalledWith({
+        where: {
+          status: ReservationStatus.PENDING_PAYMENT,
+          payment: { stripePaymentIntentId: PI_ID },
+        },
+        data: { status: ReservationStatus.CONFIRMED },
+      });
+      expect(warnSpy).not.toHaveBeenCalled();
+    });
+
+    it('is a no-op on a replayed or unknown intent (both counts 0)', async () => {
+      counts(0, 0);
+
+      await expect(
+        service.handleWebhookEvent(event('payment_intent.succeeded')),
+      ).resolves.toBeUndefined();
+
+      expect(logSpy).toHaveBeenCalledWith(
+        expect.stringContaining('Already handled'),
+      );
+      expect(warnSpy).not.toHaveBeenCalled();
+    });
+
+    it('warns "refund needed" when the reservation is no longer pending (expired)', async () => {
+      counts(1, 0);
+
+      await service.handleWebhookEvent(event('payment_intent.succeeded'));
+
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining('refund needed'),
+      );
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining(PI_ID));
+    });
+
+    it('propagates a DB error so Stripe retries the event', async () => {
+      prisma.$transaction.mockRejectedValue(new Error('db down'));
+
+      await expect(
+        service.handleWebhookEvent(event('payment_intent.succeeded')),
+      ).rejects.toThrow('db down');
+    });
+  });
+
+  describe('other events', () => {
+    it.each(['payment_intent.payment_failed', 'charge.refunded'])(
+      '%s does not touch the DB',
+      async (type) => {
+        await service.handleWebhookEvent(event(type));
+
+        expect(prisma.$transaction).not.toHaveBeenCalled();
+        expect(prisma.payment.updateMany).not.toHaveBeenCalled();
+        expect(prisma.reservation.updateMany).not.toHaveBeenCalled();
+      },
+    );
+
+    it('logs payment_failed with the intent id', async () => {
+      await service.handleWebhookEvent(event('payment_intent.payment_failed'));
+
+      expect(logSpy).toHaveBeenCalledWith(`payment_failed ${PI_ID}`);
+    });
+
+    it('warns on an event type it does not handle', async () => {
+      await service.handleWebhookEvent(event('charge.refunded'));
+
+      expect(warnSpy).toHaveBeenCalledWith(
+        'Ignored Stripe event charge.refunded',
+      );
+    });
   });
 });
