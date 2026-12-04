@@ -305,7 +305,11 @@ describe('PaymentsService.handleWebhookEvent', () => {
 
       expect(prisma.$transaction).toHaveBeenCalledTimes(1);
       expect(prisma.payment.updateMany).toHaveBeenCalledWith({
-        where: { stripePaymentIntentId: PI_ID, status: PaymentStatus.PENDING },
+        where: {
+          stripePaymentIntentId: PI_ID,
+          // FAILED too: a retry on the same intent can succeed after a failure
+          status: { in: [PaymentStatus.PENDING, PaymentStatus.FAILED] },
+        },
         data: { status: PaymentStatus.SUCCEEDED, paidAt: expect.any(Date) },
       });
       expect(prisma.reservation.updateMany).toHaveBeenCalledWith({
@@ -337,7 +341,6 @@ describe('PaymentsService.handleWebhookEvent', () => {
       ReservationStatus.CONFIRMED,
       ReservationStatus.SEATED,
       ReservationStatus.COMPLETED,
-      ReservationStatus.NO_SHOW,
     ])(
       'never refunds a replayed event when the reservation is %s',
       async (status) => {
@@ -352,7 +355,11 @@ describe('PaymentsService.handleWebhookEvent', () => {
       },
     );
 
-    it.each([ReservationStatus.EXPIRED, ReservationStatus.CANCELLED])(
+    it.each([
+      ReservationStatus.EXPIRED,
+      ReservationStatus.CANCELLED,
+      ReservationStatus.NO_SHOW,
+    ])(
       'refunds when the reservation is %s and stores the refund id',
       async (status) => {
         counts(1, 0);
@@ -464,7 +471,7 @@ describe('PaymentsService.handleWebhookEvent', () => {
   });
 
   describe('refundOrphans (cron sweep)', () => {
-    it('looks for SUCCEEDED payments without refund on EXPIRED / CANCELLED reservations', async () => {
+    it('looks for SUCCEEDED payments without refund on EXPIRED / CANCELLED / NO_SHOW reservations', async () => {
       prisma.payment.findMany.mockResolvedValue([]);
 
       await expect(service.refundOrphans()).resolves.toBe(0);
@@ -475,7 +482,11 @@ describe('PaymentsService.handleWebhookEvent', () => {
           stripeRefundId: null,
           reservation: {
             status: {
-              in: [ReservationStatus.EXPIRED, ReservationStatus.CANCELLED],
+              in: [
+                ReservationStatus.EXPIRED,
+                ReservationStatus.CANCELLED,
+                ReservationStatus.NO_SHOW,
+              ],
             },
           },
         },
@@ -512,6 +523,63 @@ describe('PaymentsService.handleWebhookEvent', () => {
         expect.stringContaining('pay-a'),
         expect.any(Error),
       );
+    });
+  });
+
+  describe('payment_intent.payment_failed', () => {
+    const failed = () => event('payment_intent.payment_failed', { id: PI_ID });
+
+    it('marks a PENDING payment FAILED, reservation untouched, no refund', async () => {
+      prisma.payment.updateMany.mockResolvedValue({ count: 1 });
+
+      await service.handleWebhookEvent(failed());
+
+      expect(prisma.payment.updateMany).toHaveBeenCalledWith({
+        where: { stripePaymentIntentId: PI_ID, status: PaymentStatus.PENDING },
+        data: { status: PaymentStatus.FAILED },
+      });
+      // the player can retry until the reservation expires
+      expect(prisma.reservation.updateMany).not.toHaveBeenCalled();
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(refunds.create).not.toHaveBeenCalled();
+      expect(logSpy).toHaveBeenCalledWith(`payment_failed ${PI_ID}`);
+    });
+
+    // A late failure event must never overwrite a SUCCEEDED payment: the
+    // PENDING filter makes updateMany match nothing.
+    it('is a no-op after a success, a replay or for an unknown intent (count 0)', async () => {
+      prisma.payment.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        service.handleWebhookEvent(failed()),
+      ).resolves.toBeUndefined();
+
+      expect(logSpy).toHaveBeenCalledWith(
+        `Already handled or unknown intent ${PI_ID}`,
+      );
+    });
+
+    it('failure then successful retry on the same intent: reservation CONFIRMED', async () => {
+      prisma.payment.updateMany.mockResolvedValue({ count: 1 });
+      await service.handleWebhookEvent(failed());
+
+      counts(1, 1);
+      await service.handleWebhookEvent(succeeded());
+
+      // the success update accepts a FAILED payment
+      expect(prisma.payment.updateMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            status: { in: [PaymentStatus.PENDING, PaymentStatus.FAILED] },
+          }),
+        }),
+      );
+      expect(prisma.reservation.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { status: ReservationStatus.CONFIRMED },
+        }),
+      );
+      expect(refunds.create).not.toHaveBeenCalled();
     });
   });
 
@@ -572,17 +640,6 @@ describe('PaymentsService.handleWebhookEvent', () => {
   });
 
   describe('other events', () => {
-    it('payment_failed only logs, no DB, no refund', async () => {
-      await service.handleWebhookEvent(
-        event('payment_intent.payment_failed', { id: PI_ID }),
-      );
-
-      expect(logSpy).toHaveBeenCalledWith(`payment_failed ${PI_ID}`);
-      expect(prisma.$transaction).not.toHaveBeenCalled();
-      expect(prisma.payment.updateMany).not.toHaveBeenCalled();
-      expect(refunds.create).not.toHaveBeenCalled();
-    });
-
     it('warns on an event type it does not handle', async () => {
       await service.handleWebhookEvent(
         event('customer.created', { id: 'cus_1' }),

@@ -22,6 +22,7 @@ import Stripe from 'stripe';
 const ORPHAN_STATUSES: ReservationStatus[] = [
   ReservationStatus.EXPIRED,
   ReservationStatus.CANCELLED,
+  ReservationStatus.NO_SHOW,
 ];
 
 @Injectable()
@@ -106,13 +107,10 @@ export class PaymentsService {
     switch (event.type) {
       case 'payment_intent.succeeded':
         return this.onPaymentSucceeded(event.data.object);
-      case 'payment_intent.payment_failed':
-        // Stripe permet de réessayer sur le même PaymentIntent :
-        // on ne touche à rien, la réservation expirera seule si besoin.
-        this.logger.log(`payment_failed ${event.data.object.id}`);
-        return;
       case 'charge.refunded':
         return this.onChargeRefunded(event.data.object);
+      case 'payment_intent.payment_failed':
+        return this.onPaymentFailed(event.data.object);
       default:
         this.logger.warn(`Ignored Stripe event ${event.type}`);
     }
@@ -123,7 +121,7 @@ export class PaymentsService {
       this.prismaService.payment.updateMany({
         where: {
           stripePaymentIntentId: intent.id,
-          status: PaymentStatus.PENDING,
+          status: { in: [PaymentStatus.PENDING, PaymentStatus.FAILED] },
         },
         data: { status: PaymentStatus.SUCCEEDED, paidAt: new Date() },
       }),
@@ -205,5 +203,18 @@ export class PaymentsService {
       }
     }
     return orphans.length;
+  }
+
+  private async onPaymentFailed(intent: Stripe.PaymentIntent) {
+    const { count } = await this.prismaService.payment.updateMany({
+      where: {
+        stripePaymentIntentId: intent.id,
+        status: PaymentStatus.PENDING,
+      },
+      data: { status: PaymentStatus.FAILED },
+    });
+    if (count === 0)
+      this.logger.log(`Already handled or unknown intent ${intent.id}`);
+    else this.logger.log(`payment_failed ${intent.id}`);
   }
 }
