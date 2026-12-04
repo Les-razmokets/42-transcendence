@@ -6,7 +6,7 @@ import de from '../locales/de.json';
 import LanguageDetector from 'i18next-browser-languagedetector';
 
 i18n.on('languageChanged', (lng) => {
-    document.documentElement.lang = lng;
+    document.documentElement.lang = i18n.resolvedLanguage || lng;
 });
 
 i18n.use(initReactI18next).use(LanguageDetector).init({
