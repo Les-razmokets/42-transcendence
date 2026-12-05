@@ -40,13 +40,6 @@ export function CasinosPage() {
   return <h1 className="typo-titre-1">{t('admin.casinos')}</h1>;
 }
 
-// /admin/casinos/:casinoId/tables/:tableId
-export function CasinoTablePage() {
-  const { t } = useTranslation();
-  const { tableId } = useParams();
-  return <h1 className="typo-titre-1">{t('admin.table', { id: tableId })}</h1>;
-}
-
 export function CasinoReservationsPage() {
   const { t } = useTranslation();
   return <h1 className="typo-titre-1">{t('admin.reservations')}</h1>;
