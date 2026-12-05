@@ -148,7 +148,7 @@ describe('CasinoTablesPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Mettre en pause Table 1' }));
 
     expect(
-      await screen.findByText("Cette table n'existe plus. Les informations ont été mise à jour."),
+      await screen.findByText("Cette table n'existe plus. Les informations ont été mises à jour."),
     ).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText('Table 1')).not.toBeInTheDocument());
     expect(getTables).toHaveBeenCalledTimes(2);

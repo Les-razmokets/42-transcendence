@@ -110,8 +110,8 @@
 		"erreurChargement": "Impossible de charger les tables.",
 		"erreurDonnees": "Les informations de la table sont invalides.",
 		"erreurInterdit": "Tu n'as pas le droit de faire ça.",
-		"erreurIntrouvable": "Cette table n'existe plus. Les informations ont été mise à jour.",
-		"erreurConflit": "La table a changé entre-temps. Les informations ont été mise à jour.",
+		"erreurIntrouvable": "Cette table n'existe plus. Les informations ont été mises à jour.",
+		"erreurConflit": "La table a changé entre-temps. Les informations ont été mises à jour.",
 		"erreurTropDeTentatives": "Trop de tentatives, réessaie dans une minute.",
 		"erreurServeur": "Une erreur est survenue, réessaie plus tard."
 	  },
