@@ -162,6 +162,8 @@ export function CasinoSingleTablePage() {
 		catch (err) {
 			if (err instanceof ApiError && err.status === 404)
 				navigate(lienRetour, {replace: true});
+			else
+				await echec(err, 'suppression');
 		}
 		finally {
 			setOccupe(false);
@@ -222,10 +224,10 @@ export function CasinoSingleTablePage() {
 							erreur={erreurArgent ?? undefined}
 						/>
 						<Bouton type="submit" disabled={envoiArgent}>
-							{envoiArgent ? t('admin.pageTable.enregistrement') : t('admin.pageTable.argentEnregistre')}
+							{envoiArgent ? t('admin.pageTable.enregistrement') : t('admin.pageTable.enregistrer')}
 						</Bouton>
 					</form>
-					{argentEnregistre && <Notification>{t('admin.pageTable.enregistrer')}</Notification>}
+					{argentEnregistre && <Notification>{t('admin.pageTable.argentEnregistre')}</Notification>}
 
 					{canManageCasino(access) && (
 					<section className={styles.bloc}>
