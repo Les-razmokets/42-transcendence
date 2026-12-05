@@ -211,3 +211,31 @@
   .placeOccupee {
 	border-left-color: var(--chaise-occupee);
   }
+
+.retour {
+	align-self: flex-start;
+	color: var(--texte-principal);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+  }
+
+  .bloc {
+	display: flex;
+	flex-direction: column;
+	gap: var(--espace-12);
+  }
+
+  .bloc h2 {
+	margin: 0;
+  }
+
+  .formulaireArgent {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: var(--espace-12);
+  }
+
+  .formulaireArgent > :first-child {
+	flex: 1 1 220px;
+  }

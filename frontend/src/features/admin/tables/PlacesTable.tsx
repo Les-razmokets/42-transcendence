@@ -26,7 +26,7 @@ export function PlacesTable(props: PlacesTableProps) {
 				return (
 					<li
 						key={p.id}
-						className={`${styles.place} ${libre ? styles.placeLibre : styles.placeOccupe}`}
+						className={`${styles.place} ${libre ? styles.placeLibre : styles.placeOccupee}`}
 					>
 						<span className="typo-texte-fort">
 							{t('admin.pageTable.place', { numero: p.seatNumber })}
@@ -40,11 +40,11 @@ export function PlacesTable(props: PlacesTableProps) {
 							disabled={enCours === p.seatNumber || (libre && tableEnPause)}
 							onClick={() => onBasculer(p)}
 							aria-label={t(
-								libre ? 'admin.pageTable.occupeQui' : 'admin.pageTable.libererQui',
+								libre ? 'admin.pageTable.occuperQui' : 'admin.pageTable.libererQui',
 								{ numero: p.seatNumber },
 							)}
 						>
-							{libre ? t('admin.pageTable.occupeQui') : t('admin.pageTable.libererQui')}
+							{libre ? t('admin.pageTable.occuper') : t('admin.pageTable.liberer')}
 						</Bouton>
 					</li>
 				);
