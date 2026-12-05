@@ -18,6 +18,16 @@ export function casinoDay(date: Date): string {
     .toISOString()
     .slice(0, 10);
 }
+// Instant at which the casino day `day` (YYYY-MM-DD) starts: 05:00 in Paris.
+// offsetDays shifts the day first (1 = start of the next day = end of `day`).
+export function casinoDayStart(day: string, offsetDays = 0): Date {
+  const [year, month, date] = day.split('-').map(Number);
+  const utc = Date.UTC(year, month - 1, date + offsetDays, CASINO_CLOSING_HOUR);
+  // 05:00 UTC is 06:00 or 07:00 in Paris, same day, never across a DST switch
+  const parisOffsetHours = parisParts(new Date(utc)).hour - CASINO_CLOSING_HOUR;
+  return new Date(utc - parisOffsetHours * 60 * 60 * 1000);
+}
+
 export function isCasinoClosed(date: Date): boolean {
   const { hour } = parisParts(date);
   return CASINO_CLOSING_HOUR <= hour && hour < CASINO_OPENING_HOUR;
