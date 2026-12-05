@@ -353,6 +353,7 @@ describe('@RequireCasinoRole (e2e): the casino access matrix', () => {
       const lying = await jwt.signAsync({
         sub: userIds.plain,
         role: Role.ADMIN,
+        jti: 'e2e-session',
       });
 
       await request(server())
