@@ -67,6 +67,8 @@ describe('Stripe webhook and payment history (e2e)', () => {
       refundCounter += 1;
       return { id: `re_${prefix}_${refundCounter}` };
     }),
+    // refund made from the Stripe dashboard: only Stripe knows its id
+    list: jest.fn(async () => ({ data: [{ id: `re_${prefix}_dashboard` }] })),
   };
   const fakeStripe = {
     client: { paymentIntents, refunds, webhooks: stripeLib.webhooks },
@@ -143,6 +145,7 @@ describe('Stripe webhook and payment history (e2e)', () => {
     event('payment_intent.succeeded', {
       id: intentId,
       object: 'payment_intent',
+      amount_received: AMOUNT,
     });
   const failed = (intentId: string) =>
     event('payment_intent.payment_failed', {
@@ -398,6 +401,22 @@ describe('Stripe webhook and payment history (e2e)', () => {
     });
   });
 
+  // Review fix: refund made by the staff from the Stripe dashboard.
+  describe('charge.refunded without the app', () => {
+    it('CONFIRMED -> refunded in the dashboard -> reservation CANCELLED, refund id stored', async () => {
+      const { reservationId, intentId } = await playerWithIntent('dashboard');
+      await postWebhook(succeeded(intentId)).expect(200);
+
+      await postWebhook(chargeRefunded(intentId)).expect(200);
+
+      const state = await stateOf(reservationId);
+      expect(state.reservation).toBe(ReservationStatus.CANCELLED);
+      expect(state.payment?.status).toBe(PaymentStatus.REFUNDED);
+      expect(state.payment?.stripeRefundId).toBe(`re_${prefix}_dashboard`);
+      expect(refunds.create).not.toHaveBeenCalled();
+    });
+  });
+
   describe('history', () => {
     // Runs after the scenarios above: the casino has payments in every state.
     let staff: Awaited<ReturnType<typeof loggedInAgent>>;
@@ -447,15 +466,27 @@ describe('Stripe webhook and payment history (e2e)', () => {
         .get(`/api/casinos/${casinoId}/payments`)
         .expect(200);
 
-      const items: Array<{ amount: number; status: string }> = res.body.items;
+      const items: Array<{ id: string; amount: number; status: string }> =
+        res.body.items;
       expect(items.length).toBeGreaterThan(0);
-      const sum = (statuses: string[]) =>
-        items
-          .filter((p) => statuses.includes(p.status))
-          .reduce((total, p) => total + p.amount, 0);
+      // stripeRefundId is not exposed by the route: read it from the DB
+      const rows = await prisma.payment.findMany({
+        where: { id: { in: items.map((p) => p.id) } },
+      });
+      const sum = (keep: (p: (typeof rows)[number]) => boolean) =>
+        rows.filter(keep).reduce((total, p) => total + p.amount, 0);
       expect(res.body.totals).toEqual({
-        collected: sum([PaymentStatus.SUCCEEDED, PaymentStatus.REFUNDED]),
-        refunded: sum([PaymentStatus.REFUNDED]),
+        collected: sum(
+          (p) =>
+            p.status === PaymentStatus.SUCCEEDED ||
+            p.status === PaymentStatus.REFUNDED,
+        ),
+        // REFUNDED, plus refunds sent but not yet confirmed by charge.refunded
+        refunded: sum(
+          (p) =>
+            p.status === PaymentStatus.REFUNDED ||
+            (p.status === PaymentStatus.SUCCEEDED && p.stripeRefundId !== null),
+        ),
       });
       expect(res.body.totals.refunded).toBeGreaterThan(0);
     });

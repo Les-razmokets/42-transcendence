@@ -32,16 +32,17 @@ services:
       - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
     restart: unless-stopped
   stripe-cli:
-    image: stripe/stripe-cli:latest
+    image: stripe/stripe-cli:v1.55.17
     profiles: ["stripe"]
     depends_on:
       backend:
         condition: service_healthy
     env_file:
       - .env
+    environment:
+      - STRIPE_API_KEY=${STRIPE_SECRET_KEY}
     command: >
       listen
-      --api-key ${STRIPE_SECRET_KEY}
       --events payment_intent.succeeded,payment_intent.payment_failed,charge.refunded
       --forward-to backend:3000/api/payments/webhook
     restart: unless-stopped

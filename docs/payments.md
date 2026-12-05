@@ -55,9 +55,9 @@ sequenceDiagram
 
 | Événement | Effet |
 |---|---|
-| `payment_intent.succeeded` | Payment `PENDING` ou `FAILED` → `SUCCEEDED` (`paidAt`), et Reservation `PENDING_PAYMENT` → `CONFIRMED`, dans une transaction. Si la réservation n'est plus en attente (expirée entre-temps) : remboursement automatique |
+| `payment_intent.succeeded` | Payment `PENDING` ou `FAILED` → `SUCCEEDED` (`paidAt`, et `amount` recopié depuis `amount_received`, le montant réellement encaissé), et Reservation `PENDING_PAYMENT` → `CONFIRMED`, dans une transaction. Si la réservation n'est plus en attente (expirée entre-temps) : remboursement automatique |
 | `payment_intent.payment_failed` | Payment `PENDING` → `FAILED`. La réservation reste `PENDING_PAYMENT` : le joueur peut réessayer, y compris sur le même intent. Un échec arrivé après un succès ne l'écrase jamais |
-| `charge.refunded` | Payment `SUCCEEDED` → `REFUNDED` (`refundedAt`). Couvre aussi les remboursements faits à la main depuis le dashboard Stripe |
+| `charge.refunded` | Payment `SUCCEEDED` → `REFUNDED` (`refundedAt`, `stripeRefundId`). Couvre aussi les remboursements faits à la main depuis le dashboard Stripe : l'id du remboursement est alors demandé à Stripe, et une réservation encore `CONFIRMED` passe en `CANCELLED` (argent rendu = pas de jetons, le floor ne peut plus l'installer) |
 | Autre | Loggé puis ignoré, réponse 200 |
 
 Le webhook répond **400** si l'en-tête `Stripe-Signature` manque ou ne correspond pas au body brut. Sinon il répond **200**, même pour un intent inconnu, pour que Stripe ne renvoie pas l'événement en boucle. Une erreur interne (base indisponible) donne 500 : Stripe renvoie alors l'événement plus tard.
@@ -71,6 +71,7 @@ Règle : **le joueur est remboursé en totalité s'il n'a pas reçu ses jetons**
 | Annulation par le joueur (`CONFIRMED` → `CANCELLED`) | Oui | `DELETE /api/reservations/:id`, juste après l'annulation |
 | Paiement arrivé après l'expiration (`EXPIRED`) | Oui | Webhook `payment_intent.succeeded` |
 | No-show (`NO_SHOW`, cron ou floor) | Oui | Tâche de rattrapage (5 min max) |
+| Remboursement fait par le staff dans le dashboard Stripe | Déjà fait | Webhook `charge.refunded`, qui annule la réservation si elle est encore `CONFIRMED` |
 | Joueur installé ou parti (`SEATED`, `COMPLETED`) | **Non** | Les jetons ont été remis. L'échange contre de l'argent se fait en caisse, hors de l'appli |
 
 Toutes ces voies passent par la même méthode, `PaymentsService.refundIfOrphan()`. Elle ne rembourse que si le paiement est `SUCCEEDED`, n'a pas encore de `stripeRefundId`, et que la réservation est `EXPIRED`, `CANCELLED` ou `NO_SHOW`. La clé d'idempotence `refund-<paymentIntentId>` empêche Stripe de rembourser deux fois.

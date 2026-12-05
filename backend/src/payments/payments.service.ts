@@ -18,6 +18,7 @@ import {
 import { PAYMENT_DELAY_MS } from '../reservations/reservations.constants';
 import Stripe from 'stripe';
 import { CasinoPaymentsQueryDto } from './dto/casino-payments-query.dto';
+import { casinoDayStart } from '../reservations/casino-day';
 
 // Réservation morte alors que l'argent a été pris : il faut rembourser.
 const ORPHAN_STATUSES: ReservationStatus[] = [
@@ -150,7 +151,13 @@ export class PaymentsService {
           stripePaymentIntentId: intent.id,
           status: { in: [PaymentStatus.PENDING, PaymentStatus.FAILED] },
         },
-        data: { status: PaymentStatus.SUCCEEDED, paidAt: new Date() },
+        // amount_received: the DB follows what Stripe actually charged, even
+        // if createOrUpdate changed the amount without reaching the DB.
+        data: {
+          status: PaymentStatus.SUCCEEDED,
+          paidAt: new Date(),
+          amount: intent.amount_received,
+        },
       }),
       this.prismaService.reservation.updateMany({
         where: {
@@ -203,14 +210,52 @@ export class PaymentsService {
         ? charge.payment_intent
         : charge.payment_intent?.id;
     if (!intentId) return;
-    const { count } = await this.prismaService.payment.updateMany({
-      where: {
-        stripePaymentIntentId: intentId,
-        status: PaymentStatus.SUCCEEDED,
-      },
-      data: { status: PaymentStatus.REFUNDED, refundedAt: new Date() },
+    const payment = await this.prismaService.payment.findUnique({
+      where: { stripePaymentIntentId: intentId },
+      select: { id: true, stripeRefundId: true },
     });
-    if (count === 0) this.logger.log('Already handled or unknown');
+    if (!payment) {
+      this.logger.log(`Unknown intent ${intentId}`);
+      return;
+    }
+    // A refund made from the Stripe dashboard never went through
+    // refundIfOrphan: its id is only known to Stripe.
+    const stripeRefundId =
+      payment.stripeRefundId ?? (await this.lastRefundId(charge, intentId));
+    const now = new Date();
+    // Money given back = no chips: a reservation still CONFIRMED is
+    // cancelled, so the floor can no longer seat it.
+    const [updated, cancelled] = await this.prismaService.$transaction([
+      this.prismaService.payment.updateMany({
+        where: { id: payment.id, status: PaymentStatus.SUCCEEDED },
+        data: {
+          status: PaymentStatus.REFUNDED,
+          refundedAt: now,
+          stripeRefundId,
+        },
+      }),
+      this.prismaService.reservation.updateMany({
+        where: {
+          status: ReservationStatus.CONFIRMED,
+          payment: { id: payment.id },
+        },
+        data: { status: ReservationStatus.CANCELLED, cancelledAt: now },
+      }),
+    ]);
+    if (cancelled.count === 1)
+      this.logger.warn(`Refunded outside the app: cancelled ${intentId}`);
+    if (updated.count === 0) this.logger.log(`Already handled ${intentId}`);
+  }
+
+  // charge.refunds is not included in the event by default: ask Stripe.
+  private async lastRefundId(charge: Stripe.Charge, intentId: string) {
+    const fromEvent = charge.refunds?.data[0]?.id;
+    if (fromEvent) return fromEvent;
+    const { data } = await this.stripeService.client.refunds.list({
+      payment_intent: intentId,
+      limit: 1,
+    });
+    return data[0]?.id;
   }
 
   async refundOrphans(): Promise<number> {
@@ -328,11 +373,9 @@ export class PaymentsService {
   }
 
   async findForCasino(casinoId: string, query: CasinoPaymentsQueryDto) {
-    const DAY_MS = 24 * 60 * 60 * 1000;
-    const from = query.from ? new Date(`${query.from}T00:00:00Z`) : undefined;
-    const to = query.to
-      ? new Date(new Date(`${query.to}T00:00:00Z`).getTime() + DAY_MS)
-      : undefined;
+    // Casino days (05:00 Paris), like the floor list, not UTC days.
+    const from = query.from ? casinoDayStart(query.from) : undefined;
+    const to = query.to ? casinoDayStart(query.to, 1) : undefined;
     if (from && to && from >= to)
       throw new BadRequestException('`from` must be before or equal to `to`');
 
@@ -342,7 +385,7 @@ export class PaymentsService {
       createdAt: { gte: from, lt: to },
     };
 
-    const [items, sums] = await Promise.all([
+    const [items, sums, refundPending] = await Promise.all([
       this.prismaService.payment.findMany({
         where,
         include: {
@@ -368,6 +411,16 @@ export class PaymentsService {
         where,
         _sum: { amount: true },
       }),
+      // Refund sent to Stripe, charge.refunded not received yet.
+      this.prismaService.payment.aggregate({
+        where: {
+          AND: [
+            where,
+            { status: PaymentStatus.SUCCEEDED, stripeRefundId: { not: null } },
+          ],
+        },
+        _sum: { amount: true },
+      }),
     ]);
     const sumOf = (status: PaymentStatus) =>
       sums.find((s) => s.status === status)?._sum.amount ?? 0;
@@ -377,7 +430,9 @@ export class PaymentsService {
         // money actually charged: a refunded payment was collected first
         collected:
           sumOf(PaymentStatus.SUCCEEDED) + sumOf(PaymentStatus.REFUNDED),
-        refunded: sumOf(PaymentStatus.REFUNDED),
+        // includes refunds already sent but not yet confirmed by the webhook
+        refunded:
+          sumOf(PaymentStatus.REFUNDED) + (refundPending._sum.amount ?? 0),
       },
     };
   }

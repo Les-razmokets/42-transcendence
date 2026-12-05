@@ -477,8 +477,8 @@ Règles de `GET /api/payments/me` :
 
 Règles de `GET /api/casinos/:casinoId/payments` :
 - **Accès** : `FLOOR` ou `OWNER` du casino, ou admin. Le staff d'un autre casino et un simple joueur reçoivent **404** (le guard ne révèle pas l'existence du casino).
-- **Filtres** (facultatifs) : `status` (`PENDING`, `SUCCEEDED`, `FAILED`, `REFUNDED`), `from` et `to` au format `YYYY-MM-DD`, bornes incluses, sur la date de création du paiement (jours UTC). 400 si un filtre est invalide ou si `from` est après `to`.
-- **Totaux** sur la même sélection que la liste : `collected` = somme des paiements encaissés (`SUCCEEDED` et `REFUNDED`), `refunded` = somme des `REFUNDED`. Le net encaissé est `collected - refunded`.
+- **Filtres** (facultatifs) : `status` (`PENDING`, `SUCCEEDED`, `FAILED`, `REFUNDED`), `from` et `to` au format `YYYY-MM-DD`, bornes incluses, sur la date de création du paiement, en journées casino (de 5h à 5h, heure de Paris), comme la liste floor des réservations. 400 si un filtre est invalide ou si `from` est après `to`.
+- **Totaux** sur la même sélection que la liste : `collected` = somme des paiements encaissés (`SUCCEEDED` et `REFUNDED`), `refunded` = somme des `REFUNDED`, plus les `SUCCEEDED` dont le remboursement est déjà envoyé à Stripe (`stripeRefundId` rempli) mais pas encore confirmé par `charge.refunded`. Le net encaissé est `collected - refunded`.
 - Chaque paiement porte `reservation: { id, arrivalAt, status, user: { pseudo }, seat: { seatNumber, table: { id, name } } }` (`casinoPaymentSchema`). Ni email ni nom du joueur.
 
 | Code | Message (`message`) |

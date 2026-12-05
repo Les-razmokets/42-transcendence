@@ -333,7 +333,7 @@ describe('PaymentsService.handleWebhookEvent', () => {
     },
     reservation: { updateMany: jest.fn() },
   };
-  const refunds = { create: jest.fn() };
+  const refunds = { create: jest.fn(), list: jest.fn() };
   const paymentIntents = { cancel: jest.fn() };
   const stripe = { client: { refunds, paymentIntents } };
 
@@ -343,7 +343,8 @@ describe('PaymentsService.handleWebhookEvent', () => {
 
   const event = (type: string, object: Record<string, unknown>) =>
     ({ type, data: { object } }) as unknown as Stripe.Event;
-  const succeeded = () => event('payment_intent.succeeded', { id: PI_ID });
+  const succeeded = () =>
+    event('payment_intent.succeeded', { id: PI_ID, amount_received: 50000 });
 
   // payment count, reservation count, as returned by the $transaction.
   const counts = (payment: number, reservation: number) =>
@@ -395,7 +396,12 @@ describe('PaymentsService.handleWebhookEvent', () => {
           // FAILED too: a retry on the same intent can succeed after a failure
           status: { in: [PaymentStatus.PENDING, PaymentStatus.FAILED] },
         },
-        data: { status: PaymentStatus.SUCCEEDED, paidAt: expect.any(Date) },
+        // review fix: amount follows what Stripe charged, not what we sent
+        data: {
+          status: PaymentStatus.SUCCEEDED,
+          paidAt: expect.any(Date),
+          amount: 50000,
+        },
       });
       expect(prisma.reservation.updateMany).toHaveBeenCalledWith({
         where: {
@@ -781,42 +787,124 @@ describe('PaymentsService.handleWebhookEvent', () => {
         payment_intent: PI_ID,
         ...overrides,
       });
+    // The Payment row as onChargeRefunded reads it.
+    const stored = (stripeRefundId: string | null) =>
+      prisma.payment.findUnique.mockResolvedValue({
+        id: 'pay-1',
+        stripeRefundId,
+      });
 
-    it('marks the SUCCEEDED payment REFUNDED with refundedAt', async () => {
-      prisma.payment.updateMany.mockResolvedValue({ count: 1 });
+    it('refund made by the app: REFUNDED, refund id kept, no Stripe call', async () => {
+      stored('re_app');
+      counts(1, 0);
 
       await service.handleWebhookEvent(refunded());
 
+      expect(prisma.payment.findUnique).toHaveBeenCalledWith({
+        where: { stripePaymentIntentId: PI_ID },
+        select: { id: true, stripeRefundId: true },
+      });
+      expect(refunds.list).not.toHaveBeenCalled();
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
       expect(prisma.payment.updateMany).toHaveBeenCalledWith({
-        where: {
-          stripePaymentIntentId: PI_ID,
-          status: PaymentStatus.SUCCEEDED,
+        where: { id: 'pay-1', status: PaymentStatus.SUCCEEDED },
+        data: {
+          status: PaymentStatus.REFUNDED,
+          refundedAt: expect.any(Date),
+          stripeRefundId: 're_app',
         },
-        data: { status: PaymentStatus.REFUNDED, refundedAt: expect.any(Date) },
       });
     });
 
+    // Review fix: refund from the Stripe dashboard on a CONFIRMED reservation.
+    it('refund from the dashboard: stores the refund id and cancels the CONFIRMED reservation', async () => {
+      stored(null);
+      refunds.list.mockResolvedValue({ data: [{ id: 're_dash' }] });
+      counts(1, 1);
+
+      await service.handleWebhookEvent(refunded());
+
+      expect(refunds.list).toHaveBeenCalledWith({
+        payment_intent: PI_ID,
+        limit: 1,
+      });
+      expect(prisma.payment.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ stripeRefundId: 're_dash' }),
+        }),
+      );
+      // only a CONFIRMED one: SEATED / COMPLETED got their chips, untouched
+      expect(prisma.reservation.updateMany).toHaveBeenCalledWith({
+        where: {
+          status: ReservationStatus.CONFIRMED,
+          payment: { id: 'pay-1' },
+        },
+        data: {
+          status: ReservationStatus.CANCELLED,
+          cancelledAt: expect.any(Date),
+        },
+      });
+      expect(warnSpy).toHaveBeenCalledWith(
+        `Refunded outside the app: cancelled ${PI_ID}`,
+      );
+    });
+
+    it('takes the refund id from the event when Stripe includes it', async () => {
+      stored(null);
+      counts(1, 0);
+
+      await service.handleWebhookEvent(
+        refunded({ refunds: { data: [{ id: 're_event' }] } }),
+      );
+
+      expect(refunds.list).not.toHaveBeenCalled();
+      expect(prisma.payment.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ stripeRefundId: 're_event' }),
+        }),
+      );
+    });
+
+    it('propagates a Stripe error so Stripe retries the event', async () => {
+      stored(null);
+      refunds.list.mockRejectedValue(new Error('stripe down'));
+
+      await expect(service.handleWebhookEvent(refunded())).rejects.toThrow(
+        'stripe down',
+      );
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
     it('accepts an expanded payment_intent object', async () => {
-      prisma.payment.updateMany.mockResolvedValue({ count: 1 });
+      stored('re_app');
+      counts(1, 0);
 
       await service.handleWebhookEvent(
         refunded({ payment_intent: { id: PI_ID } }),
       );
 
-      expect(prisma.payment.updateMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({ stripePaymentIntentId: PI_ID }),
-        }),
+      expect(prisma.payment.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { stripePaymentIntentId: PI_ID } }),
       );
     });
 
-    it('is a no-op on replay (count 0)', async () => {
-      prisma.payment.updateMany.mockResolvedValue({ count: 0 });
+    it('is a no-op on replay (counts 0)', async () => {
+      stored('re_app');
+      counts(0, 0);
 
       await expect(
         service.handleWebhookEvent(refunded()),
       ).resolves.toBeUndefined();
-      expect(logSpy).toHaveBeenCalled();
+      expect(logSpy).toHaveBeenCalledWith(`Already handled ${PI_ID}`);
+    });
+
+    it('does nothing for an unknown intent', async () => {
+      prisma.payment.findUnique.mockResolvedValue(null);
+
+      await service.handleWebhookEvent(refunded());
+
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(logSpy).toHaveBeenCalledWith(`Unknown intent ${PI_ID}`);
     });
 
     it.each([
@@ -825,7 +913,8 @@ describe('PaymentsService.handleWebhookEvent', () => {
     ])('ignores %s', async (_label, overrides) => {
       await service.handleWebhookEvent(refunded(overrides));
 
-      expect(prisma.payment.updateMany).not.toHaveBeenCalled();
+      expect(prisma.payment.findUnique).not.toHaveBeenCalled();
+      expect(prisma.$transaction).not.toHaveBeenCalled();
     });
   });
 
@@ -848,7 +937,7 @@ describe('PaymentsService.handleWebhookEvent', () => {
 describe('PaymentsService history', () => {
   const CASINO_ID = 'casino-1';
   const prisma = {
-    payment: { findMany: jest.fn(), groupBy: jest.fn() },
+    payment: { findMany: jest.fn(), groupBy: jest.fn(), aggregate: jest.fn() },
   };
   let service: PaymentsService;
 
@@ -888,9 +977,13 @@ describe('PaymentsService history', () => {
         rows.map(([status, amount]) => ({ status, _sum: { amount } })),
       );
 
+    const pendingRefunds = (amount: number | null) =>
+      prisma.payment.aggregate.mockResolvedValue({ _sum: { amount } });
+
     beforeEach(() => {
       prisma.payment.findMany.mockResolvedValue([]);
       groups([]);
+      pendingRefunds(null);
     });
 
     const whereOf = () => prisma.payment.findMany.mock.calls[0][0].where;
@@ -919,15 +1012,16 @@ describe('PaymentsService history', () => {
       expect(whereOf().status).toBe(PaymentStatus.REFUNDED);
     });
 
-    it('`to` is inclusive: the bound is midnight UTC of the next day (exclusive)', async () => {
+    // Review fix: casino days (05:00 Paris = 04:00Z in winter), like the floor.
+    it('`to` is inclusive: the bound is the start of the next casino day (exclusive)', async () => {
       await service.findForCasino(CASINO_ID, {
         from: '2026-12-01',
         to: '2026-12-04',
       });
 
       expect(whereOf().createdAt).toEqual({
-        gte: new Date('2026-12-01T00:00:00Z'),
-        lt: new Date('2026-12-05T00:00:00Z'),
+        gte: new Date('2026-12-01T04:00:00Z'),
+        lt: new Date('2026-12-05T04:00:00Z'),
       });
     });
 
@@ -938,8 +1032,8 @@ describe('PaymentsService history', () => {
       });
 
       expect(whereOf().createdAt).toEqual({
-        gte: new Date('2026-12-04T00:00:00Z'),
-        lt: new Date('2026-12-05T00:00:00Z'),
+        gte: new Date('2026-12-04T04:00:00Z'),
+        lt: new Date('2026-12-05T04:00:00Z'),
       });
     });
 
@@ -952,6 +1046,7 @@ describe('PaymentsService history', () => {
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(prisma.payment.findMany).not.toHaveBeenCalled();
       expect(prisma.payment.groupBy).not.toHaveBeenCalled();
+      expect(prisma.payment.aggregate).not.toHaveBeenCalled();
     });
 
     it('collected = SUCCEEDED + REFUNDED, refunded = REFUNDED; PENDING / FAILED ignored', async () => {
@@ -973,6 +1068,31 @@ describe('PaymentsService history', () => {
       const result = await service.findForCasino(CASINO_ID, {});
 
       expect(result.totals).toEqual({ collected: 0, refunded: 0 });
+    });
+
+    // Review fix: a refund sent to Stripe counts as refunded right away.
+    it('refunded also counts SUCCEEDED payments whose refund is on its way', async () => {
+      groups([
+        [PaymentStatus.SUCCEEDED, 150000],
+        [PaymentStatus.REFUNDED, 50000],
+      ]);
+      pendingRefunds(30000);
+
+      const result = await service.findForCasino(CASINO_ID, {
+        from: '2026-12-01',
+      });
+
+      expect(prisma.payment.aggregate).toHaveBeenCalledWith({
+        where: {
+          AND: [
+            whereOf(),
+            { status: PaymentStatus.SUCCEEDED, stripeRefundId: { not: null } },
+          ],
+        },
+        _sum: { amount: true },
+      });
+      // collected unchanged: the money was charged
+      expect(result.totals).toEqual({ collected: 200000, refunded: 80000 });
     });
 
     it('returns the items as listed by Prisma', async () => {
