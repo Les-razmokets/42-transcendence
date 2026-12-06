@@ -61,7 +61,9 @@ describe('SessionService', () => {
     session = new SessionService(jwt, users as unknown as UsersService);
   });
 
-  const validToken = () => jwt.signAsync({ sub: 'u1', role: Role.USER });
+  // A session token as issueToken makes it: sub + role + jti (session id).
+  const validToken = () =>
+    jwt.signAsync({ sub: 'u1', role: Role.USER, jti: 'sess-1' });
 
   describe('bad tokens -> 401, and the database is never queried', () => {
     const badTokens: [string, () => Promise<string>][] = [
@@ -72,16 +74,23 @@ describe('SessionService', () => {
         () =>
           new JwtService({
             secret: 'another-secret-entirely-0123456789abcdef',
-          }).signAsync({ sub: 'u1', role: Role.USER }),
+          }).signAsync({ sub: 'u1', role: Role.USER, jti: 'sess-1' }),
       ],
       [
         'expired',
-        () => jwt.signAsync({ sub: 'u1', role: Role.USER }, { expiresIn: -10 }),
+        () =>
+          jwt.signAsync(
+            { sub: 'u1', role: Role.USER, jti: 'sess-1' },
+            { expiresIn: -10 },
+          ),
       ],
       [
         'signed with another algorithm (HS384): the algorithm is pinned',
         () =>
-          jwt.signAsync({ sub: 'u1', role: Role.USER }, { algorithm: 'HS384' }),
+          jwt.signAsync(
+            { sub: 'u1', role: Role.USER, jti: 'sess-1' },
+            { algorithm: 'HS384' },
+          ),
       ],
       [
         'payload edited but not re-signed (role escalation)',
@@ -104,7 +113,29 @@ describe('SessionService', () => {
           new JwtService({ secret: SECRET }).signAsync({
             sub: 'u1',
             role: Role.USER,
+            jti: 'sess-1',
           }),
+      ],
+      // Issue 7: a session must have an id (jti), a non-empty string.
+      [
+        'without jti (issued before session ids existed)',
+        () => jwt.signAsync({ sub: 'u1', role: Role.USER }),
+      ],
+      [
+        'jti is an empty string',
+        () => jwt.signAsync({ sub: 'u1', role: Role.USER, jti: '' }),
+      ],
+      [
+        'jti is a number',
+        () => jwt.signAsync({ sub: 'u1', role: Role.USER, jti: 42 }),
+      ],
+      [
+        'jti is an object',
+        () => jwt.signAsync({ sub: 'u1', role: Role.USER, jti: { id: 'x' } }),
+      ],
+      [
+        'jti is null',
+        () => jwt.signAsync({ sub: 'u1', role: Role.USER, jti: null }),
       ],
     ];
 
@@ -154,10 +185,15 @@ describe('SessionService', () => {
       expect(users.findById).toHaveBeenCalledWith('u1');
     });
 
-    it('returns exactly { id, role, exp }, nothing else from the user', async () => {
+    it('returns exactly { id, role, exp, sessionId }, nothing else from the user', async () => {
       const result = await session.verify(await validToken());
 
-      expect(Object.keys(result).sort()).toEqual(['exp', 'id', 'role']);
+      expect(Object.keys(result).sort()).toEqual([
+        'exp',
+        'id',
+        'role',
+        'sessionId',
+      ]);
       expect(result).toMatchObject({ id: 'u1', role: Role.USER });
       expect(JSON.stringify(result)).not.toContain('argon2');
       expect(JSON.stringify(result)).not.toContain('ada@example.com');
@@ -178,8 +214,30 @@ describe('SessionService', () => {
       expect(exp).toBeLessThanOrEqual(nowSeconds + 60);
     });
 
+    it('returns the jti claim of the token as sessionId', async () => {
+      const { sessionId } = await session.verify(await validToken());
+
+      expect(sessionId).toBe('sess-1');
+    });
+
+    it('two tokens with different jti are two different sessions', async () => {
+      const a = await session.verify(
+        await jwt.signAsync({ sub: 'u1', role: Role.USER, jti: 'laptop' }),
+      );
+      const b = await session.verify(
+        await jwt.signAsync({ sub: 'u1', role: Role.USER, jti: 'phone' }),
+      );
+
+      expect(a.id).toBe(b.id);
+      expect(a.sessionId).not.toBe(b.sessionId);
+    });
+
     it('takes the role from the DATABASE, not from the token (demoted/promoted since login)', async () => {
-      const token = await jwt.signAsync({ sub: 'u1', role: Role.USER }); // token says USER
+      const token = await jwt.signAsync({
+        sub: 'u1',
+        role: Role.USER,
+        jti: 'sess-1',
+      }); // token says USER
       users.findById.mockResolvedValue(dbUser({ role: Role.ADMIN })); // DB says ADMIN
 
       const { role } = await session.verify(token);
@@ -188,7 +246,11 @@ describe('SessionService', () => {
     });
 
     it('a token claiming ADMIN does not give ADMIN if the DB says USER', async () => {
-      const token = await jwt.signAsync({ sub: 'u1', role: Role.ADMIN }); // token says ADMIN
+      const token = await jwt.signAsync({
+        sub: 'u1',
+        role: Role.ADMIN,
+        jti: 'sess-1',
+      }); // token says ADMIN
       users.findById.mockResolvedValue(dbUser({ role: Role.USER })); // DB says USER
 
       const { role } = await session.verify(token);

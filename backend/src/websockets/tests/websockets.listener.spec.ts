@@ -15,23 +15,29 @@ import { WebsocketsGateway } from '../websockets.gateway';
 import { TablesService } from '../../tables/tables.service';
 import { DOMAIN_EVENTS } from '../../common/domain-events';
 import { casinoStaffRoom, tableRoom } from '../utils/rooms';
+import { UsersService } from '../../users/users.service';
+import { CasinosAccessService } from '../../casinos/casinos-access.service';
+import { WsStaffAccessService } from '../websockets.staff-access.service';
+import { FakeIo, FakeClient, allReceived } from './fake-io';
 
 /*
- * Issue 5, unit level: the listener that turns domain events into socket messages.
- * Written from the plan's rules, not from the listener's code:
+ * Issue 5, unit level: domain events -> what each socket RECEIVES.
+ * Behaviour only: an in-memory Socket.IO with real room semantics (fake-io.ts)
+ * and an in-memory table store with findById's rules. No assertion on which
+ * methods the listener calls or in which order.
  *
- *  - table.changed  -> re-read the table, parse it with tableSchema, ONE emit of
- *    `table:state` to the table room AND the casino staff room (one emit, so a
- *    socket in both rooms gets it once);
- *  - table gone (missing, deleted, wrong casino, casino deleted: findById throws
- *    NotFoundException) -> `table:removed { tableId }` to both rooms, THEN the
- *    table room is emptied (emit first, or nobody hears it);
- *  - parse fails -> logged at error level with the table id, nothing sent;
- *  - any other failure (DB down, socket layer) -> logged, never thrown (E8), and
- *    NEVER reported to clients as "removed";
- *  - casino.day-reset -> `casino:day-reset`, no payload, to EVERY socket.
- *
- * The Socket.IO server is a fake that records every call in order.
+ * Rules (from the plan):
+ *  - table.changed -> every socket of the table room and of the casino staff
+ *    room gets ONE `table:state` (once, even if in both rooms) with the table as
+ *    READ FROM THE DB, parsed by tableSchema; nobody else gets anything;
+ *  - table gone (missing, deleted, casino deleted) -> the same audience gets
+ *    `table:removed { tableId }`, then nobody is left in the table room; staff
+ *    stay in the staff room; nobody is disconnected;
+ *  - row that breaks the contract -> nothing sent, error logged with the table id;
+ *  - any other failure (DB down, adapter down) -> nothing thrown (E8), error
+ *    logged, and NEVER reported to clients as "removed";
+ *  - casino.day-reset -> every connected socket gets ONE `casino:day-reset`,
+ *    no payload, whatever rooms it is in, even with the DB down.
  */
 
 const CASINO = '11111111-1111-4111-8111-111111111111';
@@ -39,28 +45,10 @@ const TABLE = '22222222-2222-4222-8222-222222222222';
 const OTHER_CASINO = '33333333-3333-4333-8333-333333333333';
 const OTHER_TABLE = '44444444-4444-4444-8444-444444444444';
 
-type Call =
-  | { kind: 'emit'; rooms: string[]; event: string; args: unknown[] }
-  | { kind: 'leave'; from: string[]; room: string };
-
-// Fake server: `to()` / `in()` chains accumulate rooms; `emit` with no room = everyone.
-const makeServer = (calls: Call[]) => {
-  const chain = (rooms: string[]) => ({
-    to: (room: string) => chain([...rooms, room]),
-    in: (room: string) => chain([...rooms, room]),
-    emit: (event: string, ...args: unknown[]) => {
-      calls.push({ kind: 'emit', rooms, event, args });
-      return true;
-    },
-    socketsLeave: (room: string) => {
-      calls.push({ kind: 'leave', from: rooms, room });
-    },
-  });
-  return chain([]);
-};
+type Row = Record<string, unknown> & { id: string; casinoId: string };
 
 // A table as the DB returns it: more fields than the contract.
-const dbTable = (over: Record<string, unknown> = {}) => ({
+const dbTable = (over: Record<string, unknown> = {}): Row => ({
   id: TABLE,
   casinoId: CASINO,
   name: 'Table 1',
@@ -93,25 +81,60 @@ const dbTable = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-const emits = (calls: Call[]) =>
-  calls.filter((c): c is Extract<Call, { kind: 'emit' }> => c.kind === 'emit');
-const leaves = (calls: Call[]) =>
-  calls.filter(
-    (c): c is Extract<Call, { kind: 'leave' }> => c.kind === 'leave',
-  );
-const sorted = (rooms: string[]) => [...rooms].sort();
+// In-memory stand-in with findById's contract: the live table of THAT casino in
+// a live casino, or NotFoundException; `down` simulates a DB failure.
+class FakeTables {
+  rows = new Map<string, Row>();
+  deletedCasinos = new Set<string>();
+  down: Error | null = null;
+  put(row: Row) {
+    this.rows.set(row.id, row);
+  }
+  remove(id: string) {
+    this.rows.delete(id);
+  }
+  findById(casinoId: string, id: string): Promise<unknown> {
+    if (this.down) return Promise.reject(this.down);
+    const row = this.rows.get(id);
+    if (
+      !row ||
+      row.casinoId !== casinoId ||
+      row.deletedAt ||
+      this.deletedCasinos.has(casinoId)
+    )
+      return Promise.reject(new NotFoundException(`Table ${id} not found`));
+    return Promise.resolve(structuredClone(row));
+  }
+}
 
-describe('WebsocketsListener (unit)', () => {
+const logText = (spy: jest.SpiedFunction<Logger['error']>) =>
+  JSON.stringify(spy.mock.calls, (_k, v: unknown) =>
+    v instanceof Error ? v.message : v,
+  );
+
+describe('WebsocketsListener (behaviour)', () => {
   let listener: WebsocketsListener;
-  let calls: Call[];
-  let server: ReturnType<typeof makeServer>;
-  let findById: jest.Mock<(casinoId: string, id: string) => Promise<unknown>>;
+  let io: FakeIo;
+  let db: FakeTables;
   let logError: jest.SpiedFunction<Logger['error']>;
+  let watcher: FakeClient; // table room only
+  let staff: FakeClient; // staff room only
+  let both: FakeClient; // table room AND staff room
+  let otherWatcher: FakeClient; // another table's room
+  let otherStaff: FakeClient; // another casino's staff room
+  let idle: FakeClient; // in no room
 
   beforeEach(async () => {
-    calls = [];
-    server = makeServer(calls);
-    findById = jest.fn<(casinoId: string, id: string) => Promise<unknown>>();
+    io = new FakeIo();
+    watcher = io.connect('watcher', tableRoom(TABLE));
+    staff = io.connect('staff', casinoStaffRoom(CASINO));
+    both = io.connect('both', tableRoom(TABLE), casinoStaffRoom(CASINO));
+    otherWatcher = io.connect('otherWatcher', tableRoom(OTHER_TABLE));
+    otherStaff = io.connect('otherStaff', casinoStaffRoom(OTHER_CASINO));
+    idle = io.connect('idle');
+    db = new FakeTables();
+    db.put(dbTable());
+    db.put(dbTable({ id: OTHER_TABLE, casinoId: OTHER_CASINO, name: 'Other' }));
     logError = jest
       .spyOn(Logger.prototype, 'error')
       .mockImplementation(() => undefined);
@@ -119,8 +142,11 @@ describe('WebsocketsListener (unit)', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         WebsocketsListener,
-        { provide: WebsocketsGateway, useValue: { server } },
-        { provide: TablesService, useValue: { findById } },
+        WsStaffAccessService,
+        { provide: UsersService, useValue: {} },
+        { provide: CasinosAccessService, useValue: {} },
+        { provide: WebsocketsGateway, useValue: { server: io } },
+        { provide: TablesService, useValue: db },
       ],
     }).compile();
     listener = moduleRef.get(WebsocketsListener);
@@ -132,247 +158,268 @@ describe('WebsocketsListener (unit)', () => {
 
   const changed = (casinoId = CASINO, tableId = TABLE) =>
     listener.onTableChanged({ casinoId, tableId });
+  const audience = () => [watcher, staff, both];
+  const bystanders = () => [otherWatcher, otherStaff, idle];
+  const roomsOf = () =>
+    io.clients.map((c) => `${c.id}:${[...c.rooms].sort().join(',')}`);
 
   // ============================================================ table.changed
   describe('table.changed, table found', () => {
-    it('re-reads THE table of the event (casino and table ids)', async () => {
-      findById.mockResolvedValue(dbTable());
+    it('the table room and the staff room each get exactly ONE table:state', async () => {
       await changed();
-      expect(findById).toHaveBeenCalledTimes(1);
-      expect(findById).toHaveBeenCalledWith(CASINO, TABLE);
-    });
-
-    it('sends ONE table:state, to exactly the table room and the staff room', async () => {
-      findById.mockResolvedValue(dbTable());
-      await changed();
-      const sent = emits(calls);
-      expect(sent).toHaveLength(1);
-      expect(sent[0].event).toBe('table:state');
-      expect(sorted(sent[0].rooms)).toEqual(
-        sorted([tableRoom(TABLE), casinoStaffRoom(CASINO)]),
-      );
-    });
-
-    it('never broadcasts a table state to everyone (no room = every socket)', async () => {
-      findById.mockResolvedValue(dbTable());
-      await changed();
-      for (const e of emits(calls)) expect(e.rooms.length).toBeGreaterThan(0);
-    });
-
-    it('the payload is exactly the contract: DB-only fields are stripped', async () => {
-      findById.mockResolvedValue(dbTable());
-      await changed();
-      const [payload, ...rest] = emits(calls)[0].args;
-      expect(rest).toHaveLength(0);
-      expect(payload).toStrictEqual(tableSchema.parse(dbTable()));
-      const p = payload as Record<string, unknown>;
-      for (const k of ['createdAt', 'updatedAt', 'deletedAt'])
-        expect(p).not.toHaveProperty(k);
-      const seats = p.seats as Record<string, unknown>[];
-      for (const s of seats) {
-        expect(s).not.toHaveProperty('tableId');
-        expect(s).not.toHaveProperty('deletedAt');
+      for (const c of audience()) {
+        expect(c.inbox.map((m) => m.event)).toEqual(['table:state']);
       }
     });
 
-    it('money is part of the public state (everyone may read it)', async () => {
-      findById.mockResolvedValue(dbTable({ moneyOnTable: 4242 }));
+    it('a socket in BOTH rooms gets it once, not twice', async () => {
       await changed();
-      expect(emits(calls)[0].args[0]).toMatchObject({ moneyOnTable: 4242 });
+      expect(both.got('table:state')).toHaveLength(1);
     });
 
-    it('sends the state READ FROM THE DB, not anything carried by the event', async () => {
-      findById.mockResolvedValue(dbTable({ status: 'PAUSED' }));
+    it('bystanders get nothing: other table, other casino staff, no room', async () => {
+      await changed();
+      for (const c of bystanders()) expect(c.inbox).toEqual([]);
+    });
+
+    it('the payload is exactly the contract: DB-only fields stripped', async () => {
+      await changed();
+      const [args] = watcher.got('table:state');
+      expect(args).toHaveLength(1);
+      expect(args[0]).toStrictEqual(tableSchema.parse(dbTable()));
+    });
+
+    it('money and blinds are part of it (everyone may read them)', async () => {
+      db.put(dbTable({ moneyOnTable: 4242, bigBlind: 50 }));
+      await changed();
+      expect(watcher.got('table:state')[0][0]).toMatchObject({
+        moneyOnTable: 4242,
+        bigBlind: 50,
+      });
+    });
+
+    it('sends what the DB says NOW, not anything carried by the event', async () => {
+      db.put(dbTable({ status: 'PAUSED' }));
       await listener.onTableChanged({
         casinoId: CASINO,
         tableId: TABLE,
         status: 'OPEN',
         moneyOnTable: 1,
       } as never);
-      expect(emits(calls)[0].args[0]).toMatchObject({
+      expect(watcher.got('table:state')[0][0]).toMatchObject({
         status: 'PAUSED',
         moneyOnTable: 1500,
       });
     });
 
-    it('does not take anyone out of any room', async () => {
-      findById.mockResolvedValue(dbTable());
+    it('every socket keeps its rooms and stays connected', async () => {
+      const before = roomsOf();
       await changed();
-      expect(leaves(calls)).toHaveLength(0);
+      expect(roomsOf()).toEqual(before);
+      expect(io.clients.every((c) => c.connected)).toBe(true);
     });
 
-    it('two tables of two casinos: each message goes to its own rooms only', async () => {
-      findById.mockImplementation(async (casinoId, id) =>
-        dbTable({ id, casinoId }),
-      );
+    it('two tables of two casinos: each audience gets only its own table', async () => {
       await changed(CASINO, TABLE);
       await changed(OTHER_CASINO, OTHER_TABLE);
-      const [a, b] = emits(calls);
-      expect(sorted(a.rooms)).toEqual(
-        sorted([tableRoom(TABLE), casinoStaffRoom(CASINO)]),
-      );
-      expect(sorted(b.rooms)).toEqual(
-        sorted([tableRoom(OTHER_TABLE), casinoStaffRoom(OTHER_CASINO)]),
-      );
-      expect(a.args[0]).toMatchObject({ id: TABLE });
-      expect(b.args[0]).toMatchObject({ id: OTHER_TABLE });
+      expect(watcher.got('table:state').map((a) => a[0])).toMatchObject([
+        { id: TABLE },
+      ]);
+      expect(otherWatcher.got('table:state').map((a) => a[0])).toMatchObject([
+        { id: OTHER_TABLE },
+      ]);
+      expect(otherStaff.got('table:state').map((a) => a[0])).toMatchObject([
+        { id: OTHER_TABLE },
+      ]);
+      expect(idle.inbox).toEqual([]);
     });
   });
 
-  describe('table.changed, table gone (NotFoundException)', () => {
-    beforeEach(() => {
-      findById.mockRejectedValue(new NotFoundException('gone'));
+  describe('table.changed, table gone', () => {
+    const gone: [string, () => void][] = [
+      ['deleted', () => db.put(dbTable({ deletedAt: new Date() }))],
+      ['missing', () => db.remove(TABLE)],
+      ['casino deleted', () => db.deletedCasinos.add(CASINO)],
+    ];
+
+    it.each(gone)(
+      '%s -> the audience gets exactly table:removed { tableId }',
+      async (_l, setup) => {
+        setup();
+        await changed();
+        for (const c of audience()) {
+          expect(c.inbox).toEqual([
+            { event: 'table:removed', args: [{ tableId: TABLE }] },
+          ]);
+        }
+      },
+    );
+
+    it.each(gone)('%s -> bystanders get nothing', async (_l, setup) => {
+      setup();
+      await changed();
+      for (const c of bystanders()) expect(c.inbox).toEqual([]);
     });
 
-    it('sends table:removed { tableId } (nothing else) to the table room and the staff room', async () => {
+    it.each(gone)(
+      '%s -> afterwards nobody is in the table room',
+      async (_l, setup) => {
+        setup();
+        await changed();
+        await expect(io.in(tableRoom(TABLE)).fetchSockets()).resolves.toEqual(
+          [],
+        );
+      },
+    );
+
+    it('staff stay in the staff room (they keep following the casino)', async () => {
+      db.remove(TABLE);
       await changed();
-      const sent = emits(calls);
-      expect(sent).toHaveLength(1);
-      expect(sent[0].event).toBe('table:removed');
-      expect(sent[0].args).toStrictEqual([{ tableId: TABLE }]);
-      expect(sorted(sent[0].rooms)).toEqual(
-        sorted([tableRoom(TABLE), casinoStaffRoom(CASINO)]),
-      );
+      expect(staff.rooms.has(casinoStaffRoom(CASINO))).toBe(true);
+      expect(both.rooms.has(casinoStaffRoom(CASINO))).toBe(true);
+      expect(both.rooms.has(tableRoom(TABLE))).toBe(false);
     });
 
-    it('never sends a table:state for a table that is gone', async () => {
+    it('other rooms are untouched and nobody is disconnected', async () => {
+      db.remove(TABLE);
       await changed();
-      expect(emits(calls).map((e) => e.event)).not.toContain('table:state');
+      expect(otherWatcher.rooms.has(tableRoom(OTHER_TABLE))).toBe(true);
+      expect(otherStaff.rooms.has(casinoStaffRoom(OTHER_CASINO))).toBe(true);
+      expect(io.clients.every((c) => c.connected)).toBe(true);
     });
 
-    it('empties the table room, and only the table room', async () => {
+    it('the watchers are told BEFORE being taken out (they did receive it)', async () => {
+      db.remove(TABLE);
       await changed();
-      const l = leaves(calls);
-      expect(l).toHaveLength(1);
-      expect(l[0].room).toBe(tableRoom(TABLE));
-      expect(l[0].from).toEqual([tableRoom(TABLE)]);
+      expect(watcher.got('table:removed')).toHaveLength(1);
+      expect(watcher.rooms.has(tableRoom(TABLE))).toBe(false);
     });
 
-    it('the staff room is NOT emptied (staff keep following the casino)', async () => {
+    it('never a table:state for a table that is gone', async () => {
+      db.remove(TABLE);
       await changed();
-      for (const l of leaves(calls)) {
-        expect(l.room).not.toBe(casinoStaffRoom(CASINO));
-        expect(l.from).not.toContain(casinoStaffRoom(CASINO));
-      }
-    });
-
-    it('tells the sockets BEFORE taking them out of the room', async () => {
-      await changed();
-      const iEmit = calls.findIndex((c) => c.kind === 'emit');
-      const iLeave = calls.findIndex((c) => c.kind === 'leave');
-      expect(iEmit).toBeGreaterThanOrEqual(0);
-      expect(iLeave).toBeGreaterThan(iEmit);
+      expect(allReceived(io).map((m) => m.event)).not.toContain('table:state');
     });
 
     it('a removed table is not an error: nothing logged at error level', async () => {
+      db.remove(TABLE);
       await changed();
       expect(logError).not.toHaveBeenCalled();
     });
   });
 
   describe('table.changed, failures (E8: logged, never thrown)', () => {
-    it('DB down: resolves, logs an error, and sends NOTHING (above all not "removed")', async () => {
-      findById.mockRejectedValue(new Error('connection refused'));
+    it('DB down: resolves, NOBODY gets anything (above all not "removed"), rooms intact', async () => {
+      db.down = new Error('connection refused');
+      const before = roomsOf();
       await expect(changed()).resolves.toBeUndefined();
-      expect(calls).toHaveLength(0);
-      expect(logError).toHaveBeenCalled();
+      expect(allReceived(io)).toEqual([]);
+      expect(roomsOf()).toEqual(before);
     });
 
-    it('the error log names the table, so we can find which one failed', async () => {
-      findById.mockRejectedValue(new Error('connection refused'));
+    it('DB down: an error is logged naming the table', async () => {
+      db.down = new Error('connection refused');
       await changed();
-      const logged = JSON.stringify(logError.mock.calls, (_k, v: unknown) =>
-        v instanceof Error ? v.message : v,
-      );
-      expect(logged).toContain(TABLE);
-    });
-
-    it('DB row that breaks the contract: nothing sent, error logged with the table id', async () => {
-      findById.mockResolvedValue(dbTable({ moneyOnTable: 'a lot' }));
-      await expect(changed()).resolves.toBeUndefined();
-      expect(emits(calls)).toHaveLength(0);
       expect(logError).toHaveBeenCalled();
-      expect(JSON.stringify(logError.mock.calls)).toContain(TABLE);
+      expect(logText(logError)).toContain(TABLE);
     });
 
-    it('a seat that breaks the contract also blocks the whole message', async () => {
-      findById.mockResolvedValue(
-        dbTable({
-          seats: [{ id: 's1', seatNumber: 1, status: 'RESERVED' }],
-        }),
-      );
+    it.each([
+      ['money is a string', { moneyOnTable: 'a lot' }],
+      ['unknown table status', { status: 'BROKEN' }],
+      [
+        'seat with an unknown status',
+        { seats: [{ id: 's1', seatNumber: 1, status: 'RESERVED' }] },
+      ],
+    ])(
+      'row breaks the contract (%s): nobody gets anything, error logged with the table id',
+      async (_l, over) => {
+        db.put(dbTable(over));
+        await expect(changed()).resolves.toBeUndefined();
+        expect(allReceived(io)).toEqual([]);
+        expect(logError).toHaveBeenCalled();
+        expect(logText(logError)).toContain(TABLE);
+      },
+    );
+
+    it('adapter down while sending a state: resolves, error logged', async () => {
+      io.breakWith(new Error('adapter down'));
+      await expect(changed()).resolves.toBeUndefined();
+      expect(logError).toHaveBeenCalled();
+    });
+
+    it('adapter down while removing: resolves, error logged', async () => {
+      db.remove(TABLE);
+      io.breakWith(new Error('adapter down'));
+      await expect(changed()).resolves.toBeUndefined();
+      expect(logError).toHaveBeenCalled();
+    });
+
+    it('after a failure, the next change is delivered normally', async () => {
+      db.down = new Error('connection refused');
       await changed();
-      expect(emits(calls)).toHaveLength(0);
-      expect(logError).toHaveBeenCalled();
-    });
-
-    it('the socket layer throws on emit: resolves, error logged', async () => {
-      findById.mockResolvedValue(dbTable());
-      (server as unknown as Record<string, unknown>).to = () => {
-        throw new Error('adapter down');
-      };
-      await expect(changed()).resolves.toBeUndefined();
-      expect(logError).toHaveBeenCalled();
-    });
-
-    it('the socket layer throws while removing: resolves, error logged', async () => {
-      findById.mockRejectedValue(new NotFoundException());
-      (server as unknown as Record<string, unknown>).to = () => {
-        throw new Error('adapter down');
-      };
-      await expect(changed()).resolves.toBeUndefined();
-      expect(logError).toHaveBeenCalled();
+      db.down = null;
+      await changed();
+      expect(watcher.got('table:state')).toHaveLength(1);
     });
   });
 
   // ========================================================= casino.day-reset
   describe('casino.day-reset', () => {
-    it('one casino:day-reset, with NO payload, to every socket (no room)', async () => {
-      listener.onDayReset();
-      const sent = emits(calls);
-      expect(sent).toHaveLength(1);
-      expect(sent[0].event).toBe('casino:day-reset');
-      expect(sent[0].args).toHaveLength(0);
-      expect(sent[0].rooms).toEqual([]);
+    // onDayReset may be sync or async: await whatever it returns.
+    const reset = () => Promise.resolve(listener.onDayReset() as unknown);
+
+    it('every connected socket gets ONE casino:day-reset with no payload, whatever its rooms', async () => {
+      await reset();
+      for (const c of io.clients) {
+        expect(c.inbox).toEqual([{ event: 'casino:day-reset', args: [] }]);
+      }
     });
 
-    it('does not read the DB nor empty any room', async () => {
-      listener.onDayReset();
-      expect(findById).not.toHaveBeenCalled();
-      expect(leaves(calls)).toHaveLength(0);
+    it('works even with the DB down (it has nothing to read)', async () => {
+      db.down = new Error('connection refused');
+      await reset();
+      expect(idle.got('casino:day-reset')).toHaveLength(1);
     });
 
-    it('the socket layer throws: does not throw, error logged', async () => {
-      (server as unknown as Record<string, unknown>).emit = () => {
-        throw new Error('adapter down');
-      };
-      expect(() => listener.onDayReset()).not.toThrow();
+    it('nobody changes rooms', async () => {
+      const before = roomsOf();
+      await reset();
+      expect(roomsOf()).toEqual(before);
+    });
+
+    it('adapter down: does not throw, error logged', async () => {
+      io.breakWith(new Error('adapter down'));
+      await expect(reset()).resolves.not.toThrow();
       expect(logError).toHaveBeenCalled();
     });
   });
 });
 
 // ============================================================ wiring
-// The listener is only useful if Nest binds it to the RIGHT event names. Here the
-// real EventEmitter2 is used: if the decorator names drift from DOMAIN_EVENTS,
-// these fail.
+// The listener is only useful if Nest binds it to the RIGHT event names: the real
+// EventEmitter2 is used, and only what sockets receive is checked.
 describe('WebsocketsListener wiring (@OnEvent)', () => {
   let emitter: EventEmitter2;
-  let calls: Call[];
-  let findById: jest.Mock<(casinoId: string, id: string) => Promise<unknown>>;
+  let io: FakeIo;
+  let db: FakeTables;
   let close: () => Promise<void>;
 
   beforeEach(async () => {
-    calls = [];
-    findById = jest.fn<(casinoId: string, id: string) => Promise<unknown>>();
-    findById.mockResolvedValue(dbTable());
+    io = new FakeIo();
+    db = new FakeTables();
+    db.put(dbTable());
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     const moduleRef = await Test.createTestingModule({
       imports: [EventEmitterModule.forRoot()],
       providers: [
         WebsocketsListener,
-        { provide: WebsocketsGateway, useValue: { server: makeServer(calls) } },
-        { provide: TablesService, useValue: { findById } },
+        WsStaffAccessService,
+        // issue 7 dependencies, unused by the table events tested here
+        { provide: UsersService, useValue: {} },
+        { provide: CasinosAccessService, useValue: {} },
+        { provide: WebsocketsGateway, useValue: { server: io } },
+        { provide: TablesService, useValue: db },
       ],
     }).compile();
     const app = moduleRef.createNestApplication();
@@ -386,22 +433,23 @@ describe('WebsocketsListener wiring (@OnEvent)', () => {
     jest.restoreAllMocks();
   });
 
-  it('table.changed reaches the listener', async () => {
+  it('table.changed reaches the sockets', async () => {
+    const w = io.connect('w', tableRoom(TABLE));
     await emitter.emitAsync(DOMAIN_EVENTS.TABLE_CHANGED, {
       casinoId: CASINO,
       tableId: TABLE,
     });
-    expect(findById).toHaveBeenCalledWith(CASINO, TABLE);
-    expect(emits(calls).map((e) => e.event)).toEqual(['table:state']);
+    expect(w.inbox.map((m) => m.event)).toEqual(['table:state']);
   });
 
-  it('casino.day-reset reaches the listener', async () => {
+  it('casino.day-reset reaches the sockets', async () => {
+    const idle = io.connect('idle');
     await emitter.emitAsync(DOMAIN_EVENTS.CASINO_DAY_RESET);
-    expect(emits(calls).map((e) => e.event)).toEqual(['casino:day-reset']);
+    expect(idle.inbox.map((m) => m.event)).toEqual(['casino:day-reset']);
   });
 
-  it("a failing listener does not make emit() throw for the emitter (Fred's service)", async () => {
-    findById.mockRejectedValue(new Error('db down'));
+  it("a failing listener never makes the emitter (Fred's service) throw", async () => {
+    db.down = new Error('db down');
     await expect(
       emitter.emitAsync(DOMAIN_EVENTS.TABLE_CHANGED, {
         casinoId: CASINO,
@@ -416,12 +464,12 @@ describe('WebsocketsListener wiring (@OnEvent)', () => {
     ).not.toThrow();
   });
 
-  it('an unrelated event does nothing', async () => {
+  it('an unrelated event reaches nobody', async () => {
+    const w = io.connect('w', tableRoom(TABLE));
     await emitter.emitAsync('table.created', {
       casinoId: CASINO,
       tableId: TABLE,
     });
-    expect(calls).toHaveLength(0);
-    expect(findById).not.toHaveBeenCalled();
+    expect(w.inbox).toEqual([]);
   });
 });

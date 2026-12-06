@@ -19,7 +19,7 @@ import { ConfigService } from '@nestjs/config';
 import { MESSAGE_METADATA } from '@nestjs/websockets/constants';
 import { WS_EVENTS } from '@transcendence/shared';
 import { WebsocketsGateway } from '../websockets.gateway';
-import { WsTableJoinService } from '../websockets.join-table.service';
+import { TablesService } from '../../tables/tables.service';
 import { WebSocketsException } from '../utils/websockets.exception';
 import {
   StaffJoinDto,
@@ -29,6 +29,8 @@ import {
 } from '../dto/websockets.dto';
 import { SessionService } from '../../auth/session.service';
 import { CasinosAccessService } from '../../casinos/casinos-access.service';
+import { UsersService } from '../../users/users.service';
+import { WsStaffAccessService } from '../websockets.staff-access.service';
 import { CasinoRole, Role } from '../../generated/prisma/client';
 import type { AppSocket } from '../utils/websockets.types';
 
@@ -38,18 +40,35 @@ import type { AppSocket } from '../utils/websockets.types';
  *   - leave exactly the room built by rooms.ts, nothing else; no DB check;
  *   - fire-and-forget: return nothing (no ack), emit nothing;
  *   - payload still validated (UUID): garbage is INVALID (warn), not a TypeError.
- *  staff:join
- *   - access = CasinosAccessService.assertAccess(user, casinoId, FLOOR): any staff
+ *  staff:join (issue 3, reworked after the issue 7 PR review)
+ *   - JOIN FIRST, then check: a member removed between the two must not be missed;
+ *   - access = the shared rule (WsStaffAccessService): user re-read FROM THE DB
+ *     (role, deletedAt), then assertAccess(user, casinoId, FLOOR): any staff
  *     level, global admins included (D4);
- *   - ONLY NotFound/Forbidden become NOT_FOUND (identical for the client, D6), with
- *     the casino id in the log reason; anything else propagates unchanged;
- *   - join `casino:<id>:staff` only after the check, then return exactly { ok: true }.
+ *   - refusals (NotFound/Forbidden, deleted or missing user) become the same
+ *     NOT_FOUND (D6), with the casino id in the log reason; anything else
+ *     propagates unchanged;
+ *   - ANY failure after the join leaves the room: ok:false = not in the room;
+ *   - success: exactly { ok: true }.
  *  Both joins declare a response schema (global serializer); leaves return nothing.
  */
 
 const CASINO = '11111111-1111-4111-8111-111111111111';
 const TABLE = '33333333-3333-4333-8333-333333333333';
-const USER = { id: 'u1', role: Role.USER, exp: 9_999_999_999 };
+const USER = {
+  id: 'u1',
+  role: Role.USER,
+  exp: 9_999_999_999,
+  sessionId: 'sess-1',
+};
+// The same user as the DB returns it (the source of truth for staff:join).
+const dbUser = (over: Record<string, unknown> = {}) =>
+  ({
+    id: USER.id,
+    role: Role.USER,
+    deletedAt: null,
+    ...over,
+  }) as unknown as Awaited<ReturnType<UsersService['findById']>>;
 
 type FakeSocket = {
   id: string;
@@ -76,7 +95,8 @@ const handlerNameFor = (event: string) => {
 describe('issue 3 handlers: leaves and staff room (challenge)', () => {
   let gateway: WebsocketsGateway;
   let assertAccess: jest.Mock<CasinosAccessService['assertAccess']>;
-  let assertCanJoin: jest.Mock<WsTableJoinService['assertCanJoin']>;
+  let findById: jest.Mock<TablesService['findById']>;
+  let users: { findById: jest.Mock<UsersService['findById']> };
   let socket: FakeSocket;
 
   beforeEach(() => {
@@ -85,14 +105,20 @@ describe('issue 3 handlers: leaves and staff room (challenge)', () => {
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
     assertAccess = jest.fn<CasinosAccessService['assertAccess']>();
     assertAccess.mockResolvedValue(undefined);
-    assertCanJoin = jest.fn<WsTableJoinService['assertCanJoin']>();
+    findById = jest.fn<TablesService['findById']>();
+    users = { findById: jest.fn<UsersService['findById']>() };
+    users.findById.mockResolvedValue(dbUser());
     gateway = new WebsocketsGateway(
       {
         getOrThrow: () => 'https://app.example.test',
       } as unknown as ConfigService,
       { verify: jest.fn() } as unknown as SessionService,
-      { assertCanJoin } as unknown as WsTableJoinService,
-      { assertAccess } as unknown as CasinosAccessService,
+      { findById } as unknown as TablesService,
+      // the REAL shared rule, on top of a fake DB
+      new WsStaffAccessService(
+        users as unknown as UsersService,
+        { assertAccess } as unknown as CasinosAccessService,
+      ),
     );
     socket = {
       id: 'sock-1',
@@ -176,7 +202,7 @@ describe('issue 3 handlers: leaves and staff room (challenge)', () => {
 
     it('never touches the DB or the access checks', async () => {
       await call(WS_EVENTS.TABLE_LEAVE, { tableId: TABLE });
-      expect(assertCanJoin).not.toHaveBeenCalled();
+      expect(findById).not.toHaveBeenCalled();
       expect(assertAccess).not.toHaveBeenCalled();
     });
 
@@ -235,131 +261,174 @@ describe('issue 3 handlers: leaves and staff room (challenge)', () => {
   });
 
   // ================================================================ staff:join
+  // PR review rules: JOIN FIRST, then check with the shared rule (user re-read
+  // from the DB); any failure after the join leaves the room (ok:false = not in it).
   describe('staff:join', () => {
+    let rooms: Set<string>;
+    let order: string[];
+    const STAFF = `casino:${CASINO}:staff`;
     const join = () => call(WS_EVENTS.STAFF_JOIN, { casinoId: CASINO });
 
-    it('allowed -> joins exactly casino:<id>:staff and returns exactly { ok: true }', async () => {
-      await expect(join()).resolves.toStrictEqual({ ok: true });
-      expect(socket.join).toHaveBeenCalledTimes(1);
-      expect(socket.join).toHaveBeenCalledWith(`casino:${CASINO}:staff`);
+    beforeEach(() => {
+      rooms = new Set(['sock-1']);
+      order = [];
+      socket.join.mockImplementation((room) => {
+        order.push('join');
+        rooms.add(room);
+      });
+      socket.leave.mockImplementation((room) => {
+        order.push('leave');
+        rooms.delete(room);
+      });
+      assertAccess.mockImplementation(() => {
+        order.push('check');
+        return Promise.resolve();
+      });
     });
 
-    it('asks assertAccess for the SOCKET user, that casino, at FLOOR level', async () => {
+    const failure = () =>
+      join().then(
+        () => {
+          throw new Error('expected a failure, got success');
+        },
+        (e: unknown) => e,
+      );
+
+    it('allowed -> ends up in exactly casino:<id>:staff and returns exactly { ok: true }', async () => {
+      await expect(join()).resolves.toStrictEqual({ ok: true });
+      expect([...rooms].filter((r) => r !== 'sock-1')).toEqual([STAFF]);
+    });
+
+    it('JOINS FIRST, then checks (no removal can slip between the two)', async () => {
       await join();
-      expect(assertAccess).toHaveBeenCalledTimes(1);
+      expect(order).toEqual(['join', 'check']);
+    });
+
+    it('checks the user AS IN THE DB, not the socket copy (role read from the DB)', async () => {
+      users.findById.mockResolvedValue(dbUser({ role: Role.ADMIN }));
+      await join();
       const [user, casinoId, minRole] = assertAccess.mock.calls[0];
-      expect(user).toBe(socket.data.user);
+      expect((user as { role: string }).role).toBe(Role.ADMIN); // socket says USER
       expect(casinoId).toBe(CASINO);
       // FLOOR, not OWNER: every staff level may watch the staff room
       expect(minRole).toBe(CasinoRole.FLOOR);
     });
 
-    it('never uses a user id from the payload', async () => {
+    it('re-reads the SOCKET user, never a user id from the payload', async () => {
       await call(WS_EVENTS.STAFF_JOIN, {
         casinoId: CASINO,
         userId: 'someone-else',
       });
-      expect((assertAccess.mock.calls[0][0] as { id: string }).id).toBe(
-        USER.id,
-      );
-    });
-
-    it('checks BEFORE joining', async () => {
-      const order: string[] = [];
-      assertAccess.mockImplementation(() => {
-        order.push('check');
-        return Promise.resolve();
-      });
-      socket.join.mockImplementation(() => {
-        order.push('join');
-      });
-      await join();
-      expect(order).toEqual(['check', 'join']);
+      expect(users.findById).toHaveBeenCalledWith(USER.id);
     });
 
     describe('refusals (D6)', () => {
-      const refused = async (thrown: unknown) => {
-        assertAccess.mockRejectedValue(thrown);
-        const err = await join().then(
-          () => {
-            throw new Error('expected a refusal, got success');
-          },
-          (e: unknown) => e,
-        );
-        expect(socket.join).not.toHaveBeenCalled();
-        return err;
-      };
-
-      it.each([
+      it.each<[string, () => void]>([
         [
           'NotFoundException (casino missing / not a member)',
-          new NotFoundException(),
+          () => assertAccess.mockRejectedValue(new NotFoundException()),
         ],
-        ['ForbiddenException (role too low)', new ForbiddenException()],
         [
-          'NotFoundException with a message',
-          new NotFoundException('casino gone'),
+          'ForbiddenException (role too low)',
+          () => assertAccess.mockRejectedValue(new ForbiddenException()),
         ],
-      ])(
-        '%s -> WebSocketsException NOT_FOUND, never joins',
-        async (_l, thrown) => {
-          const err = await refused(thrown);
-          expect(err).toBeInstanceOf(WebSocketsException);
-          expect((err as WebSocketsException).code).toBe('NOT_FOUND');
-        },
-      );
+        [
+          'user deleted since the handshake',
+          () =>
+            users.findById.mockResolvedValue(dbUser({ deletedAt: new Date() })),
+        ],
+        [
+          'user gone from the DB',
+          () => users.findById.mockRejectedValue(new NotFoundException()),
+        ],
+      ])('%s -> NOT_FOUND, and OUT of the room', async (_l, setup) => {
+        setup();
+        const err = await failure();
+        expect(err).toBeInstanceOf(WebSocketsException);
+        expect((err as WebSocketsException).code).toBe('NOT_FOUND');
+        expect(rooms.has(STAFF)).toBe(false);
+      });
 
-      it('NotFound and Forbidden look identical to the client', async () => {
-        const a = (await refused(
+      it('every refusal looks identical to the client', async () => {
+        const seen = new Set<string>();
+        for (const thrown of [
           new NotFoundException(),
-        )) as WebSocketsException;
-        socket.join.mockClear();
-        const b = (await refused(
           new ForbiddenException(),
-        )) as WebSocketsException;
-        expect(JSON.stringify(a.getError())).toBe(JSON.stringify(b.getError()));
-        expect(a.code).toBe(b.code);
+        ]) {
+          assertAccess.mockRejectedValue(thrown);
+          seen.add(
+            JSON.stringify(
+              ((await failure()) as WebSocketsException).getError(),
+            ),
+          );
+        }
+        users.findById.mockResolvedValue(dbUser({ deletedAt: new Date() }));
+        seen.add(
+          JSON.stringify(((await failure()) as WebSocketsException).getError()),
+        );
+        expect(seen.size).toBe(1);
       });
 
       it('the log reason names the casino (the filter never logs the payload)', async () => {
-        const err = (await refused(
-          new NotFoundException(),
-        )) as WebSocketsException;
+        assertAccess.mockRejectedValue(new NotFoundException());
+        const err = (await failure()) as WebSocketsException;
         expect(err.reason).toContain(CASINO);
       });
 
       it('the reason never reaches what a client could see', async () => {
-        const err = (await refused(
-          new NotFoundException(),
-        )) as WebSocketsException;
+        assertAccess.mockRejectedValue(new NotFoundException());
+        const err = (await failure()) as WebSocketsException;
         expect(JSON.stringify(err.getError())).not.toContain(CASINO);
       });
 
+      it('already in the room from an earlier join, then refused -> OUT', async () => {
+        await join();
+        expect(rooms.has(STAFF)).toBe(true);
+        assertAccess.mockRejectedValue(new NotFoundException());
+        await failure();
+        expect(rooms.has(STAFF)).toBe(false);
+      });
+    });
+
+    describe('failures that are NOT refusals (-> INTERNAL through the filter)', () => {
       it.each([
         ['a plain Error (DB down)', new Error('connection refused')],
         ['an UnauthorizedException', new UnauthorizedException()],
         ['a BadRequestException', new BadRequestException('x')],
-        [
-          'a WebSocketsException already',
-          new WebSocketsException('RATE_LIMITED'),
-        ],
         ['a thrown string', 'boom'],
       ])(
-        '%s propagates UNCHANGED (not disguised as NOT_FOUND)',
+        '%s from the check propagates UNCHANGED, and the socket is OUT',
         async (_l, thrown) => {
-          const err = await refused(thrown);
+          assertAccess.mockRejectedValue(thrown);
+          const err = await failure();
           expect(err).toBe(thrown);
+          expect(rooms.has(STAFF)).toBe(false);
         },
       );
+
+      it('DB down while re-reading the user: unchanged, and OUT', async () => {
+        const boom = new Error('db down');
+        users.findById.mockRejectedValue(boom);
+        await expect(failure()).resolves.toBe(boom);
+        expect(rooms.has(STAFF)).toBe(false);
+      });
+
+      it('the join itself fails: unchanged, not translated, nothing checked', async () => {
+        const weird = new NotFoundException('adapter lost the room');
+        socket.join.mockImplementation(() => Promise.reject(weird));
+        const err = await failure();
+        expect(err).toBe(weird);
+        expect(err).not.toBeInstanceOf(WebSocketsException);
+      });
     });
 
-    it('a join failure is NOT translated, even if it looks like a 404', async () => {
-      // Proves the try/catch only wraps the access check.
-      const weird = new NotFoundException('adapter lost the room');
-      socket.join.mockImplementation(() => Promise.reject(weird));
-      const err = await join().catch((e: unknown) => e);
-      expect(err).toBe(weird);
-      expect(err).not.toBeInstanceOf(WebSocketsException);
+    it('a refusal does not cost the socket its other rooms', async () => {
+      rooms.add(`table:${TABLE}`);
+      rooms.add('casino:other:staff');
+      assertAccess.mockRejectedValue(new NotFoundException());
+      await failure();
+      expect(rooms.has(`table:${TABLE}`)).toBe(true);
+      expect(rooms.has('casino:other:staff')).toBe(true);
     });
 
     it('emits nothing itself (the reply is the ack)', async () => {
@@ -369,8 +438,8 @@ describe('issue 3 handlers: leaves and staff room (challenge)', () => {
 
     it('staff:join never touches table rooms', async () => {
       await join();
-      expect(String(socket.join.mock.calls[0][0])).not.toContain('table:');
-      expect(assertCanJoin).not.toHaveBeenCalled();
+      expect([...rooms].some((r) => r.startsWith('table:'))).toBe(false);
+      expect(findById).not.toHaveBeenCalled();
     });
   });
 });

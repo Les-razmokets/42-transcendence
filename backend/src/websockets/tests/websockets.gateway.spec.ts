@@ -22,8 +22,8 @@ import { ROLES_KEY } from '../../auth/utils/roles.decorator';
 import type { VerifiedSession } from '../../auth/utils/verified.session';
 import type { AppServer, AppSocket } from '../utils/websockets.types';
 import { userRoom } from '../utils/rooms';
-import type { WsTableJoinService } from '../websockets.join-table.service';
-import type { CasinosAccessService } from '../../casinos/casinos-access.service';
+import type { TablesService } from '../../tables/tables.service';
+import type { WsStaffAccessService } from '../websockets.staff-access.service';
 import { Role } from '../../generated/prisma/client'; // value import: we use Role.USER
 
 /*
@@ -90,14 +90,14 @@ describe('WebsocketsGateway', () => {
   let gateway: WebsocketsGateway;
   let config: { getOrThrow: jest.Mock<(key: string) => string> };
   let session: { verify: jest.Mock<SessionService['verify']> };
-  // issue 3: table:join access check (tested in websockets.table-join.spec.ts)
+  // issue 6: table:join access check + snapshot (tested in websockets.table-join.spec.ts)
   const tableJoin = {
-    assertCanJoin: jest.fn<WsTableJoinService['assertCanJoin']>(),
-  } as unknown as WsTableJoinService;
-  // issue 3: staff:join access check (tested in the staff room specs)
-  const casinoAccess = {
-    assertAccess: jest.fn<CasinosAccessService['assertAccess']>(),
-  } as unknown as CasinosAccessService;
+    findById: jest.fn<TablesService['findById']>(),
+  } as unknown as TablesService;
+  // staff:join access rule, shared with the listener (tested in the staff room specs)
+  const staffAccess = {
+    hasStaffAccess: jest.fn<WsStaffAccessService['hasStaffAccess']>(),
+  } as unknown as WsStaffAccessService;
   let logSpy: jest.SpiedFunction<Logger['log']>;
   let warnSpy: jest.SpiedFunction<Logger['warn']>;
   let errorSpy: jest.SpiedFunction<Logger['error']>;
@@ -107,6 +107,7 @@ describe('WebsocketsGateway', () => {
     id: 'u1',
     role: Role.USER,
     exp: nowSeconds() + expInSeconds,
+    sessionId: 'sess-1',
   });
 
   // every argument of every log call, flattened to text
@@ -136,7 +137,7 @@ describe('WebsocketsGateway', () => {
       config as unknown as ConfigService,
       session as unknown as SessionService,
       tableJoin,
-      casinoAccess,
+      staffAccess,
     );
   });
 
@@ -159,7 +160,7 @@ describe('WebsocketsGateway', () => {
             broken as unknown as ConfigService,
             session as unknown as SessionService,
             tableJoin,
-            casinoAccess,
+            staffAccess,
           ),
       ).toThrow();
     });

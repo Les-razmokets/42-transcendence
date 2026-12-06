@@ -183,13 +183,13 @@ describe('GET /api/users/me (e2e): the whole auth chain', () => {
     it('token signed with another secret', async () => {
       const forged = await new JwtService({
         secret: 'another-secret-entirely-0123456789abcdef',
-      }).signAsync({ sub: meId, role: Role.ADMIN });
+      }).signAsync({ sub: meId, role: Role.ADMIN, jti: 'e2e-session' });
       await meWithToken(forged).expect(401);
     });
 
     it('expired token', async () => {
       const expired = await jwt.signAsync(
-        { sub: meId, role: Role.USER },
+        { sub: meId, role: Role.USER, jti: 'e2e-session' },
         { expiresIn: -10 },
       );
       await meWithToken(expired).expect(401);
@@ -197,7 +197,7 @@ describe('GET /api/users/me (e2e): the whole auth chain', () => {
 
     it('token with another algorithm (the algorithm is pinned)', async () => {
       const hs384 = await jwt.signAsync(
-        { sub: meId, role: Role.USER },
+        { sub: meId, role: Role.USER, jti: 'e2e-session' },
         { algorithm: 'HS384' },
       );
       await meWithToken(hs384).expect(401);
@@ -224,7 +224,7 @@ describe('GET /api/users/me (e2e): the whole auth chain', () => {
 
     it('all failures return the same body (no hint about the cause)', async () => {
       const expired = await jwt.signAsync(
-        { sub: meId, role: Role.USER },
+        { sub: meId, role: Role.USER, jti: 'e2e-session' },
         { expiresIn: -10 },
       );
       const responses = await Promise.all([
@@ -273,7 +273,11 @@ describe('GET /api/users/me (e2e): the whole auth chain', () => {
     });
 
     it('a token that CLAIMS ADMIN does not make the user ADMIN (the DB decides)', async () => {
-      const lying = await jwt.signAsync({ sub: meId, role: Role.ADMIN }); // properly signed, wrong claim
+      const lying = await jwt.signAsync({
+        sub: meId,
+        role: Role.ADMIN,
+        jti: 'e2e-session',
+      }); // properly signed, wrong claim
       const res = await meWithToken(lying).expect(200);
 
       expect(res.body.role).toBe(Role.USER);

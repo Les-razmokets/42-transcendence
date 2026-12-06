@@ -19,6 +19,7 @@ import type { ConfigType } from '@nestjs/config';
 import { FortyTwoCompleteDto } from './oauth/forty-two/dto/forty-two-complete.dto';
 import { Prisma, User } from '../generated/prisma/client';
 import { pendingSignupSchema } from './oauth/forty-two/utils/forty-two-response.schema';
+import { randomUUID } from 'node:crypto';
 
 @Injectable()
 export class AuthService {
@@ -59,9 +60,16 @@ export class AuthService {
     return user;
   }
 
-  // signs the session JWT (sub + role only, nothing else readable)
+  // Signs the session JWT: sub + role + a random jti (session id), nothing else readable.
+  // The jti tells two sessions of the same user apart, even when both logged in within
+  // the same second (iat/exp are in seconds, so the tokens would otherwise be identical):
+  // logout ends the WebSocket sockets of THIS session only.
   async issueToken(payload: JwtPayload): Promise<string> {
-    return this.jwt.signAsync({ sub: payload.sub, role: payload.role });
+    return this.jwt.signAsync({
+      sub: payload.sub,
+      role: payload.role,
+      jti: randomUUID(),
+    });
   }
 
   // 42 OAuth callback logic: turns a 42 code into either a session token ('login')

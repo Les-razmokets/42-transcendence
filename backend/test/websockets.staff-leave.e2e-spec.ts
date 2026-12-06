@@ -331,7 +331,10 @@ describe('WebSocket rooms: staff room and leaves (e2e)', () => {
       await staffJoin(s, casinoA);
       expect(await exceptions).toEqual([]);
       expect(s.connected).toBe(true);
-      await expect(tableJoin(s, casinoA, tableA)).resolves.toStrictEqual(OK);
+      await expect(tableJoin(s, casinoA, tableA)).resolves.toStrictEqual({
+        ok: true,
+        snapshot: expect.any(Object),
+      });
     });
 
     it('a refusal is a warn, never an error log', async () => {

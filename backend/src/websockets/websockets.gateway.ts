@@ -34,13 +34,12 @@
  * with { ok: false, code } by WsLoggingExceptionFilter. No 'exception' event.
  */
 import {
-  ForbiddenException,
-  Injectable,
   Logger,
   NotFoundException,
   SerializeOptions,
   UnauthorizedException,
   UseFilters,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ConnectedSocket,
@@ -59,17 +58,29 @@ import { COOKIE_NAME } from '../auth/utils/cookie';
 import type { AppServer, AppSocket } from './utils/websockets.types';
 import { casinoStaffRoom, tableRoom, userRoom } from './utils/rooms';
 import { WsLoggingExceptionFilter } from './websockets.logging-exception-filter';
-import { WS_EVENTS, WsAck, wsAckSchema } from '@transcendence/shared';
+import {
+  Table,
+  TableJoinAck,
+  tableJoinAckSchema,
+  tableSchema,
+  WS_EVENTS,
+  WsAck,
+  wsAckSchema,
+} from '@transcendence/shared';
 import {
   StaffJoinDto,
   StaffLeaveDto,
   TableJoinDto,
   TableLeaveDto,
 } from './dto/websockets.dto';
-import { WsTableJoinService } from './websockets.join-table.service';
-import { CasinosAccessService } from '../casinos/casinos-access.service';
+import { WsStaffAccessService } from './websockets.staff-access.service';
 import { WebSocketsException } from './utils/websockets.exception';
-import { CasinoRole } from '../generated/prisma/enums';
+import { TablesService } from '../tables/tables.service';
+import {
+  WS_JOIN_THROTTLE,
+  WsThrottlerGuard,
+} from './utils/websockets.throttler-guard';
+import { Throttle } from '@nestjs/throttler';
 
 // No options: default namespace "/" and default path "/socket.io/", which is what
 // nginx routes here and what socket.io-client uses by default.
@@ -88,8 +99,8 @@ export class WebsocketsGateway
   constructor(
     private readonly config: ConfigService,
     private readonly session: SessionService,
-    private readonly tableAccess: WsTableJoinService,
-    private readonly casinoAccess: CasinosAccessService,
+    private readonly tables: TablesService,
+    private readonly staffAccess: WsStaffAccessService,
   ) {
     // Read once at startup: a missing FRONTEND_URL crashes the app at boot,
     // not at the first connection. Do not add computed values as constructor
@@ -179,7 +190,9 @@ export class WebsocketsGateway
       }
       // 3. Same verification as HTTP (SessionService): signature, expiry, user
       //    still exists and is not deleted. The result stays on the socket for
-      //    its whole life: socket.data.user = { id, role, exp }.
+      //    its whole life: socket.data.user = { id, role, exp, sessionId }.
+      //    role is a snapshot from the handshake: access re-checks read the DB.
+      //    sessionId (JWT jti) lets logout end this session's sockets only.
       try {
         socket.data.user = await this.session.verify(token);
         return next();
@@ -247,19 +260,41 @@ export class WebsocketsGateway
     clearTimeout(client.data.expiryTimer);
   }
 
-  // Watch a table. Open to any authenticated user. Refused (same NOT_FOUND for every
-  // case, D6) if the table or its casino is missing or deleted, or if the table is
-  // not in the casino named. The check lives in WsTableJoinService until issue 6
-  // (then TablesService.findById, which also loads the seats for the snapshot).
-  @SerializeOptions({ schema: wsAckSchema })
+  // Watch a table and get its current state. Open to any authenticated user.
+  // Refused (same NOT_FOUND for every case, D6) if the table or its casino is
+  // missing or deleted, or if the table is not in the casino named: one
+  // TablesService.findById does the access check AND loads the snapshot.
+  // - JOIN FIRST, THEN READ: a change committed in between is then either in the
+  //   snapshot or sent as table:state. Read-then-join could lose it. The remaining
+  //   race (a newer table:state arriving before the ack) is accepted, see docs.
+  // - The snapshot is parsed with tableSchema (same contract as table:state); a row
+  //   that breaks it is an INTERNAL, never a half-valid snapshot.
+  // - ANY failure after the join takes the socket OUT of the room, even if an
+  //   earlier join had succeeded: ok:false always means "not in the room".
+  @UseGuards(WsThrottlerGuard)
+  @Throttle(WS_JOIN_THROTTLE)
+  @SerializeOptions({ schema: tableJoinAckSchema })
   @SubscribeMessage(WS_EVENTS.TABLE_JOIN)
   async joinTable(
     @MessageBody() payload: TableJoinDto,
     @ConnectedSocket() socket: AppSocket,
-  ): Promise<WsAck> {
-    await this.tableAccess.assertCanJoin(payload.casinoId, payload.tableId);
+  ): Promise<TableJoinAck> {
     await socket.join(tableRoom(payload.tableId));
-    return { ok: true };
+    let table: Table;
+    let parsed: Table;
+    try {
+      table = await this.tables.findById(payload.casinoId, payload.tableId);
+      parsed = tableSchema.parse(table);
+    } catch (error) {
+      await socket.leave(tableRoom(payload.tableId));
+      if (error instanceof NotFoundException)
+        throw new WebSocketsException(
+          'NOT_FOUND',
+          `Table ${payload.tableId} in casino ${payload.casinoId} could not be found.`,
+        );
+      throw error;
+    }
+    return { ok: true, snapshot: parsed };
   }
 
   // Stop watching a table. No DB check and no ack: leaving is always allowed, and
@@ -273,43 +308,50 @@ export class WebsocketsGateway
     await socket.leave(tableRoom(payload.tableId));
   }
 
-  // Join a casino's PRIVATE staff room (every table of the casino). Access is the same rule
-  // as the HTTP staff routes: CasinosAccessService.assertAccess at FLOOR level, which
-  // also lets global ADMINs in (D4). Do not copy that rule here.
+  // Join a casino's PRIVATE staff room (every table of the casino).
+  // - Access: WsStaffAccessService.hasStaffAccess, THE rule shared with the listener
+  //   (revocation): user re-read from the DB (role, deletedAt), then assertAccess at
+  //   FLOOR level, global ADMINs included (D4). Never socket.data.user (a snapshot
+  //   from the handshake). Do not copy that rule here.
+  // - JOIN FIRST, THEN CHECK (PR review): with check-then-join, a member removed
+  //   between the two was missed by the listener (socket not in the room yet) and
+  //   stayed in the staff room for good. Now a removal is either seen by the check,
+  //   or finds the socket already in the room and the listener revokes it.
+  // - ANY failure after the join (refused, DB down) takes the socket OUT of the
+  //   room, even if an earlier join had succeeded: ok:false always means "not in
+  //   the room" (same rule as table:join).
+  // - Every refusal is the same NOT_FOUND (D6: the client must not learn whether
+  //   the casino exists, or why). The reason, for the log only, is generic on
+  //   purpose: assertAccess throws the same 404 for "no casino" and "not a member".
+  //   Do not add messages to assertAccess: the HTTP filter would send them out.
+  @UseGuards(WsThrottlerGuard)
+  @Throttle(WS_JOIN_THROTTLE)
   @SerializeOptions({ schema: wsAckSchema })
   @SubscribeMessage(WS_EVENTS.STAFF_JOIN)
   async staffJoin(
     @MessageBody() payload: StaffJoinDto,
     @ConnectedSocket() socket: AppSocket,
   ): Promise<WsAck> {
+    const room = casinoStaffRoom(payload.casinoId);
+    await socket.join(room);
+    let allowed: boolean;
     try {
-      await this.casinoAccess.assertAccess(
-        socket.data.user,
+      allowed = await this.staffAccess.hasStaffAccess(
+        socket.data.user.id,
         payload.casinoId,
-        CasinoRole.FLOOR,
       );
     } catch (error) {
-      // Translate ONLY the two refusals, both into the same NOT_FOUND (D6: the client
-      // must not learn whether the casino exists). Anything else (DB down...) is
-      // rethrown untouched, so the filter reports it as INTERNAL, not as a refusal.
-      // The reason is generic on purpose: assertAccess throws the same 404 for "no
-      // casino" and "not a member" (that is how HTTP hides it), so we cannot know
-      // which. Do not "fix" it by adding messages to assertAccess: the HTTP filter
-      // would send them to the client.
-      if (
-        error instanceof NotFoundException ||
-        error instanceof ForbiddenException
-      ) {
-        throw new WebSocketsException(
-          'NOT_FOUND',
-          `No staff access to casino:${payload.casinoId} (casino missing, deleted or not a member)`,
-        );
-      } else {
-        throw error;
-      }
+      // DB down...: out of the room, then rethrown untouched (filter -> INTERNAL).
+      await socket.leave(room);
+      throw error;
     }
-    // Outside the try: a join failure must not be translated into a refusal.
-    await socket.join(casinoStaffRoom(payload.casinoId));
+    if (!allowed) {
+      await socket.leave(room);
+      throw new WebSocketsException(
+        'NOT_FOUND',
+        `No staff access for user:${socket.data.user.id} to casino:${payload.casinoId} (casino missing or deleted, not a member, or user deleted)`,
+      );
+    }
     return { ok: true };
   }
 
