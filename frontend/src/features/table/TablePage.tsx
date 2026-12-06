@@ -117,7 +117,7 @@ export function TablePage() {
 				{etape == 'assis' && (
 					<BuyIn
 						details={details}
-						{...buyInLimits(table.bigBlind)}
+						{...buyInLimits(table.bigBlind * 100)}
                         onContinue={continuer}
 					/>
 				)}

@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Bouton, Slider } from "@/design-system";
-import { formaterBlinde, formaterHeure, formaterPrix } from "@/lib/format";
+import { formaterFrancs, formaterHeure, formaterPrix } from "@/lib/format";
 import styles from "./BuyIn.module.css";
 import { MenuDeroulant } from "@/design-system/composites/MenuDeroulant";
 import { creneauxArrivee } from "./format";
@@ -68,7 +68,7 @@ export function BuyIn(props: BuyInProps) {
                             className={styles.raccourci}
                             onClick={() => setMontant(value)}
                         >
-                            {t(`table.buyIn.${cle}`, { montant: formaterBlinde(value) })}
+                            {t(`table.buyIn.${cle}`, { montant: formaterFrancs(value) })}
                         </Bouton>
                     ))}
                 </div>

@@ -12,7 +12,7 @@ const prixCHF = new Intl.NumberFormat('fr-CH', {
     maximumFractionDigits: 0,
 });
 
-export function formaterBlinde(centimes: number): string {
+export function formaterFrancs(centimes: number): string {
     return String(centimes / 100);
 }
 
@@ -25,7 +25,7 @@ export function formaterVariante(table: Table): string {
 }
 
 export function formaterBlindes(table: Table): string {
-    return `${formaterBlinde(table.smallBlind)}/${formaterBlinde(table.bigBlind)}`;
+    return `${table.smallBlind}/${table.bigBlind}`;
 }
 
 export function formaterJeu(table: Table): string {
