@@ -6,7 +6,8 @@ import { EnTeteTable } from '@/design-system/composites/EnTete';
 import { useSession } from '@/lib/session/contexte';
 import { SceneTable } from '@/three';
 import { formaterJeu } from '@/lib/format';
-import { placesTable, limitesBuyIn } from './format';
+import { buyInLimits } from '@transcendence/shared';
+import { placesTable } from './format';
 import { LegendePlaces } from './LegendePlaces';
 import { BuyIn } from './BuyIn';
 import { PayementModal, type PayementMethod } from './PayementModal';
@@ -24,6 +25,7 @@ export function TablePage() {
     const [etape, setEtape] = useState<Etape>('choix');
     const [assise, setAssise] = useState(false);
 	const [buyIn, setBuyIn] = useState<number | null>(null);
+    const [arrivee, setArrivee] = useState<Date | null>(null);
 
     if (!user)
         return null;
@@ -47,6 +49,11 @@ export function TablePage() {
         }
     }
 
+    function continuer(montant: number, arrival: Date) {
+        setBuyIn(montant);
+        setArrivee(arrival);
+    }
+
 	function pay(method: PayementMethod) {
 		if (buyIn == null || choisie == null)
 				return;
@@ -58,6 +65,7 @@ export function TablePage() {
 				place: t('table.paiement.valeurPlace', {table: table.name, place: choisie + 1}),
 				game: formaterJeu(table),
 				amount: buyIn,
+                arrivalAt: arrivee?.toISOString(),
 			},
 		});
 	}
@@ -109,8 +117,8 @@ export function TablePage() {
 				{etape == 'assis' && (
 					<BuyIn
 						details={details}
-						{...limitesBuyIn(table)}
-						onContinue={setBuyIn}
+						{...buyInLimits(table.bigBlind)}
+                        onContinue={continuer}
 					/>
 				)}
 				{buyIn !== null && choisie !== null && (

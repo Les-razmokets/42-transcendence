@@ -31,3 +31,9 @@ export function formaterBlindes(table: Table): string {
 export function formaterJeu(table: Table): string {
     return `${formaterVariante(table)} ${formaterBlindes(table)}`;
 }
+
+const heure = new Intl.DateTimeFormat('fr-CH', { hour: '2-digit', minute: '2-digit'});
+
+export function formaterHeure(date: Date): string {
+    return heure.format(date);
+}

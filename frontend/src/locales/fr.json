@@ -180,7 +180,8 @@
       "min": "Min · {{montant}}",
       "mid": "Moitié · {{montant}}",
       "max": "Max · {{montant}}",
-      "continuer": "Continuer vers le paiement"
+      "continuer": "Continuer vers le paiement",
+      "arrivee": "Heure d'arrivée"
     },
     "paiement": {
       "titre": "Confirmer et payer",

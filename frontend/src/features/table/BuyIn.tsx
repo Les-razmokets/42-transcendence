@@ -1,8 +1,10 @@
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Bouton, Slider } from "@/design-system";
-import { formaterBlinde, formaterPrix } from "@/lib/format";
+import { formaterBlinde, formaterHeure, formaterPrix } from "@/lib/format";
 import styles from "./BuyIn.module.css";
+import { MenuDeroulant } from "@/design-system/composites/MenuDeroulant";
+import { creneauxArrivee } from "./format";
 
 
 type BuyInProps = {
@@ -10,15 +12,21 @@ type BuyInProps = {
     min: number;
     max: number;
     step: number;
-    onContinue: (montant: number) => void;
+    onContinue: (montant: number, arrival: Date) => void;
 };
 
-export function BuyIn({ details, min, max, step, onContinue}: BuyInProps) {
+export function BuyIn(props: BuyInProps) {
+    const { details, min, max, step, onContinue} = props;
     const { t } = useTranslation();
     const idTitle = useId();
 
     const mid = min + Math.round((max - min) / 2 / step) * step;
     const [montant, setMontant] = useState(mid);
+    const [arrivals] = useState(() => creneauxArrivee(new Date()));
+    const heures = arrivals.map(formaterHeure);
+    const [heure, setHeure] = useState<string | null>(null);
+    const index = heure === null ? -1 : heures.indexOf(heure);
+    const arrival = index === -1 ? null : arrivals[index];
 
     const shortcut = [
         { cle: 'min', value: min},
@@ -35,6 +43,12 @@ export function BuyIn({ details, min, max, step, onContinue}: BuyInProps) {
             </div>
 
             <div className={styles.choix}>
+                <MenuDeroulant
+                    libelle={t('table.buyIn.arrivee')}
+                    options={heures}
+                    valeur={heure}
+                    onChange={setHeure}
+                />
                 <Slider
                     valeur={montant}
                     min={min}
@@ -58,7 +72,10 @@ export function BuyIn({ details, min, max, step, onContinue}: BuyInProps) {
                         </Bouton>
                     ))}
                 </div>
-                <Bouton className={styles.continuer} onClick={() => onContinue(montant)}>
+                <Bouton 
+                    className={styles.continuer}
+                    disabled={arrival === null}
+                    onClick={() => arrival && onContinue(montant, arrival)}>
                     {t('table.buyIn.continuer')}
                 </Bouton>
 

@@ -18,10 +18,20 @@ export function placesTable(table: Table, choisie: number | null): EtatChaise[] 
     return places;
 }
 
-export function limitesBuyIn(table: Table) {
-    return {
-        min: 50 * table.bigBlind,
-        max: 150 * table.bigBlind,
-        step: 5 * table.bigBlind,
-    };
+const DEMI_HEURE = 30 * 60 * 1000;
+
+export function creneauxArrivee(maintenant: Date): Date[] {
+    const fin = new Date(maintenant);
+    fin.setHours(5, 0, 0, 0);
+    if (maintenant >= fin)
+        fin.setDate(fin.getDate() + 1);
+    const ouverture = new Date(fin);
+    ouverture.setDate(ouverture.getDate() - 1);
+    ouverture.setHours(8, 0, 0, 0);
+
+    const depart = Math.max(maintenant.getTime() + 1, ouverture.getTime());
+    const creneaux: Date[] = [];
+    for (let t = Math.ceil(depart / DEMI_HEURE) * DEMI_HEURE; t < fin.getTime(); t += DEMI_HEURE)
+        creneaux.push(new Date(t));
+    return creneaux;
 }
