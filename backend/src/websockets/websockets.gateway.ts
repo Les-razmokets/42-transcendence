@@ -82,6 +82,8 @@ import {
 } from './utils/websockets.throttler-guard';
 import { Throttle } from '@nestjs/throttler';
 
+import { CasinoRole } from '../generated/prisma/enums';
+import { websocketConnections } from '../metrics/metrics';
 // No options: default namespace "/" and default path "/socket.io/", which is what
 // nginx routes here and what socket.io-client uses by default.
 @UseFilters(WsLoggingExceptionFilter)
@@ -215,7 +217,8 @@ export class WebsocketsGateway
 
   // Lifecycle hook, called by Nest for every socket the middleware accepted.
   // Nest does NOT await it: it must never throw or reject.
-  async handleConnection(client: AppSocket) {
+	async handleConnection(client: AppSocket) {
+    websocketConnections.inc();
     this.logger.log(`Client connected: ${client.id}`);
     // Personal room: every tab of the same user joins user:<id>, so
     // this.server.to(userRoom(id)).emit(...) reaches all of them (notifications).
@@ -252,7 +255,8 @@ export class WebsocketsGateway
   // Lifecycle hook, called by Nest whenever a socket goes away, whatever the
   // reason ('transport close', 'client namespace disconnect', 'ping timeout',
   // 'server namespace disconnect' after our own disconnect(true)...).
-  handleDisconnect(client: AppSocket, reason?: string) {
+	handleDisconnect(client: AppSocket, reason?: string) {
+    websocketConnections.dec();
     this.logger.log(`Client disconnected: ${client.id}. Reason: ${reason}`);
     // Without this, every closed socket would leave a pending timer behind
     // (memory leak) that later disconnects a dead socket. clearTimeout(undefined)
