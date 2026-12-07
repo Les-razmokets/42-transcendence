@@ -4,12 +4,12 @@ import { useTranslation } from 'react-i18next';
 import type { Table } from '@transcendence/shared';
 import { Badge, Bouton, ChampSaisie, Notification } from '@/design-system';
 import { ApiError } from '@/lib/api';
-import { formaterBlinde, formaterJeu } from '@/lib/format';
+import { formaterJeu } from '@/lib/format';
 import { useCurrentUser } from '../useCurrentUser';
 import { canManageCasino, getCasinoAccess } from '../access';
 import { deleteTable, getTable, updateSeat, updateTable, updateTableState } from './api';
 import { cleErreurTable, type ActionTable } from './errors';
-import { enCentimes, versChamps } from './formulaire';
+import { centimesEnTexte, enCentimes, versChamps } from './formulaire';
 import { FormulaireTable } from './FormulaireTable';
 import { PlacesTable, type Place } from './PlacesTable';
 import styles from './Tables.module.css';
@@ -44,7 +44,7 @@ export function CasinoSingleTablePage() {
 				const donnees = await getTable(casinoId, tableId);
 				if (!annule){
 					setTable(donnees);
-					setArgent(formaterBlinde(donnees.moneyOnTable));
+					setArgent(centimesEnTexte(donnees.moneyOnTable));
 				}
 			}
 			catch {
@@ -67,7 +67,7 @@ export function CasinoSingleTablePage() {
 		try {
 			const donnees = await getTable(casinoId, tableId);
 			setTable(donnees);
-			setArgent(formaterBlinde(donnees.moneyOnTable));
+			setArgent(centimesEnTexte(donnees.moneyOnTable));
 		}
 		catch (err) {
 			if (err instanceof ApiError && err.status === 404) {
@@ -136,7 +136,7 @@ export function CasinoSingleTablePage() {
 		try {
 			const donnees = await updateTableState(casinoId, tableId, {moneyOnTable: centimes});
 			setTable(donnees);
-			setArgent(formaterBlinde(donnees.moneyOnTable));
+			setArgent(centimesEnTexte(donnees.moneyOnTable));
 			setArgentEnregistre(true);
 		}
 		catch(err) {

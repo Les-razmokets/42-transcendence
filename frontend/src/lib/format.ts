@@ -12,8 +12,8 @@ const prixCHF = new Intl.NumberFormat('fr-CH', {
     maximumFractionDigits: 0,
 });
 
-export function formaterBlinde(centimes: number): string {
-    return String(centimes / 100);
+export function formaterBlinde(francs: number): string {
+    return String(francs);
 }
 
 export function formaterPrix(centimes: number): string {

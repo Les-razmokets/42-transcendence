@@ -14,8 +14,8 @@ export const tables: Table[] = [
     casinoId: 'casino-1',
     name: 'Table 1',
     variant: 'TEXAS_HOLDEM',
-    smallBlind: 100, // 1 CHF
-    bigBlind: 200, // 2 CHF
+    smallBlind: 1, // 1 CHF
+    bigBlind: 2, // 2 CHF
     maxSeats: 9,
     status: 'OPEN',
     moneyOnTable: 450000, // 4500 CHF
@@ -37,8 +37,8 @@ export const tables: Table[] = [
     casinoId: 'casino-1',
     name: 'Table 2',
     variant: 'TEXAS_HOLDEM',
-    smallBlind: 200, // 2 CHF
-    bigBlind: 500, // 5 CHF
+    smallBlind: 2, // 2 CHF
+    bigBlind: 5, // 5 CHF
     maxSeats: 9,
     status: 'OPEN',
     moneyOnTable: 1200000, // 12 000 CHF
@@ -60,8 +60,8 @@ export const tables: Table[] = [
     casinoId: 'casino-1',
     name: 'Table 3',
     variant: 'TEXAS_HOLDEM',
-    smallBlind: 100,
-    bigBlind: 200,
+    smallBlind: 1,
+    bigBlind: 2,
     maxSeats: 9,
     status: 'PAUSED',
     moneyOnTable: 0,
@@ -83,8 +83,8 @@ export const tables: Table[] = [
     casinoId: 'casino-1',
     name: 'Table 4',
     variant: 'OMAHA',
-    smallBlind: 100,
-    bigBlind: 200,
+    smallBlind: 1,
+    bigBlind: 2,
     maxSeats: 6,
     status: 'OPEN',
     moneyOnTable: 300000, // 3000 CHF

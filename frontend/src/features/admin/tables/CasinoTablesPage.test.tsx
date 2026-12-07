@@ -41,8 +41,8 @@ function table(partiel: Partial<Table>): Table {
     casinoId: 'casino-1',
     name: 'Table 1',
     variant: 'TEXAS_HOLDEM',
-    smallBlind: 100,
-    bigBlind: 200,
+    smallBlind: 1,
+    bigBlind: 2,
     maxSeats: 3,
     status: 'OPEN',
     moneyOnTable: 450000,
@@ -162,7 +162,7 @@ describe('CasinoTablesPage', () => {
     expect(screen.getByRole('button', { name: 'Mettre en pause Table 1' })).toBeInTheDocument();
   });
 
-  it('un OWNER cree une table, blinds converties en centimes', async () => {
+  it('un OWNER cree une table, blinds converties en francs', async () => {
     vi.mocked(createTable).mockResolvedValue(table({ id: 't3', name: 'Bistro', maxSeats: 6 }));
     renderPage();
     await screen.findByText('Table 1');
@@ -179,8 +179,8 @@ describe('CasinoTablesPage', () => {
     expect(createTable).toHaveBeenCalledWith('casino-1', {
       name: 'Bistro',
       variant: 'TEXAS_HOLDEM',
-      smallBlind: 100,
-      bigBlind: 200,
+      smallBlind: 1,
+      bigBlind: 2,
       maxSeats: 6,
     });
     expect(await screen.findByText('Bistro')).toBeInTheDocument();
@@ -195,7 +195,7 @@ describe('CasinoTablesPage', () => {
     await user.click(screen.getByRole('button', { name: 'Créer la table' }));
 
     expect(screen.getByText('Indique un nom.')).toBeInTheDocument();
-    expect(screen.getAllByText('Montant invalide (au moins 0.01 CHF, deux décimales au plus).'))
+    expect(screen.getAllByText('Montant invalide (un nombre entier de francs, au moins 1).'))
       .toHaveLength(2);
     expect(createTable).not.toHaveBeenCalled();
   });

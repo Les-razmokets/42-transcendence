@@ -6,20 +6,15 @@ import { formaterBlinde, formaterJeu, formaterPrix } from './format';
 // Intl (fr-CH) met une espace insécable entre le montant et « CHF »
 const NBSP = ' ';
 
-// Part d'une table du mock (NLH, blindes 100/200 centimes) et remplace seulement ce qui intéresse le test
+// Part d'une table du mock (NLH, blindes 1/2 francs) et remplace seulement ce qui intéresse le test
 function table(modifs: Partial<Table> = {}): Table {
   return { ...tables[0], ...modifs };
 }
 
 describe('formaterBlinde', () => {
-  it('convertit les centimes en francs, sans unité', () => {
-    expect(formaterBlinde(200)).toBe('2');
-    expect(formaterBlinde(1000)).toBe('10');
-  });
-
-  it('garde les décimales quand la blinde n’est pas un franc entier', () => {
-    expect(formaterBlinde(50)).toBe('0.5');
-    expect(formaterBlinde(25)).toBe('0.25');
+  it('affiche les francs tels quels, sans unité', () => {
+    expect(formaterBlinde(2)).toBe('2');
+    expect(formaterBlinde(10)).toBe('10');
   });
 });
 
@@ -50,7 +45,7 @@ describe('formaterJeu', () => {
     expect(formaterJeu(table({ variant: 'OMAHA' }))).toBe('PLO 1/2');
   });
 
-  it('convertit les blindes avec décimales', () => {
-    expect(formaterJeu(table({ smallBlind: 50, bigBlind: 100 }))).toBe('NLH 0.5/1');
+  it('affiche des blindes plus grosses sans conversion', () => {
+    expect(formaterJeu(table({ smallBlind: 5, bigBlind: 10 }))).toBe('NLH 5/10');
   });
 });

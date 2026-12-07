@@ -1,5 +1,14 @@
 import { describe, it, expect } from 'vitest';
-import { enCentimes, placesMax, validerTable, versConfigTable, versChamps, type ChampsTable } from './formulaire';
+import {
+  centimesEnTexte,
+  enCentimes,
+  enFrancs,
+  placesMax,
+  validerTable,
+  versConfigTable,
+  versChamps,
+  type ChampsTable,
+} from './formulaire';
 import type { Table } from '@transcendence/shared';
 
 
@@ -10,6 +19,21 @@ const valide: ChampsTable = {
   grosseBlinde: '2',
   places: '9',
 };
+
+describe('enFrancs', () => {
+  it('accepte un nombre entier de francs, espaces autour compris', () => {
+    expect(enFrancs('5')).toBe(5);
+    expect(enFrancs(' 10 ')).toBe(10);
+  });
+
+  it('refuse les decimales et ce qui n est pas un nombre entier', () => {
+    expect(enFrancs('')).toBeNull();
+    expect(enFrancs('abc')).toBeNull();
+    expect(enFrancs('-1')).toBeNull();
+    expect(enFrancs('0.5')).toBeNull();
+    expect(enFrancs('1,5')).toBeNull();
+  });
+});
 
 describe('enCentimes', () => {
   it('convertit des francs en centimes', () => {
@@ -27,6 +51,13 @@ describe('enCentimes', () => {
     expect(enCentimes('abc')).toBeNull();
     expect(enCentimes('-1')).toBeNull();
     expect(enCentimes('1.555')).toBeNull();
+  });
+});
+
+describe('centimesEnTexte', () => {
+  it('convertit des centimes en francs, sans unite', () => {
+    expect(centimesEnTexte(450000)).toBe('4500');
+    expect(centimesEnTexte(150)).toBe('1.5');
   });
 });
 
@@ -52,6 +83,12 @@ describe('validerTable', () => {
     expect(e.grosseBlinde).toBe('admin.ecranTables.erreurBlinde');
   });
 
+  it('refuse des blinds avec decimales', () => {
+    const e = validerTable({ ...valide, petiteBlinde: '0.5', grosseBlinde: '1,5' });
+    expect(e.petiteBlinde).toBe('admin.ecranTables.erreurBlinde');
+    expect(e.grosseBlinde).toBe('admin.ecranTables.erreurBlinde');
+  });
+
   it('refuse une grosse blinde plus petite que la petite', () => {
     const e = validerTable({ ...valide, petiteBlinde: '5', grosseBlinde: '2' });
     expect(e.grosseBlinde).toBe('admin.ecranTables.erreurGrosseBlinde');
@@ -68,12 +105,12 @@ describe('validerTable', () => {
 });
 
 describe('versConfigTable', () => {
-  it('prepare le corps de la requete, blinds en centimes', () => {
-    expect(versConfigTable({ ...valide, nom: ' Table 1 ', petiteBlinde: '0,50' })).toEqual({
+  it('prepare le corps de la requete, blinds en francs', () => {
+    expect(versConfigTable({ ...valide, nom: ' Table 1 ', petiteBlinde: ' 1 ' })).toEqual({
       name: 'Table 1',
       variant: 'TEXAS_HOLDEM',
-      smallBlind: 50,
-      bigBlind: 200,
+      smallBlind: 1,
+      bigBlind: 2,
       maxSeats: 9,
     });
   });
@@ -85,8 +122,8 @@ describe('versChamps', () => {
 	  casinoId: 'c1',
 	  name: 'Omaha High',
 	  variant: 'OMAHA',
-	  smallBlind: 150,
-	  bigBlind: 300,
+	  smallBlind: 5,
+	  bigBlind: 10,
 	  maxSeats: 8,
 	  status: 'OPEN',
 	  moneyOnTable: 0,
@@ -97,8 +134,8 @@ describe('versChamps', () => {
 	  expect(versChamps(table)).toEqual({
 		nom: 'Omaha High',
 		variante: 'OMAHA',
-		petiteBlinde: '1.5',
-		grosseBlinde: '3',
+		petiteBlinde: '5',
+		grosseBlinde: '10',
 		places: '8',
 	  });
 	});
@@ -109,8 +146,8 @@ describe('versChamps', () => {
 	  expect(versConfigTable(champs)).toEqual({
 		name: 'Omaha High',
 		variant: 'OMAHA',
-		smallBlind: 150,
-		bigBlind: 300,
+		smallBlind: 5,
+		bigBlind: 10,
 		maxSeats: 8,
 	  });
 	});

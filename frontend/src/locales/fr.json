@@ -104,7 +104,7 @@
 		"creation": "Création…",
 		"annuler": "Annuler",
 		"erreurNom": "Indique un nom.",
-		"erreurBlinde": "Montant invalide (au moins 0.01 CHF, deux décimales au plus).",
+		"erreurBlinde": "Montant invalide (un nombre entier de francs, au moins 1).",
 		"erreurGrosseBlinde": "La grosse blinde doit être au moins égale à la petite.",
 		"erreurPlaces": "Entre 2 et {{max}} places.",
 		"erreurChargement": "Impossible de charger les tables.",

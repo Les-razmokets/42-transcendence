@@ -41,8 +41,8 @@ function table(partiel: Partial<Table> = {}): Table {
     casinoId: 'casino-1',
     name: 'Table 1',
     variant: 'TEXAS_HOLDEM',
-    smallBlind: 100,
-    bigBlind: 200,
+    smallBlind: 1,
+    bigBlind: 2,
     maxSeats: 3,
     status: 'OPEN',
     moneyOnTable: 450000,
@@ -179,8 +179,8 @@ describe('CasinoSingleTablePage', () => {
     expect(updateTable).toHaveBeenCalledWith('casino-1', 't1', {
       name: 'Bistro',
       variant: 'TEXAS_HOLDEM',
-      smallBlind: 100,
-      bigBlind: 200,
+      smallBlind: 1,
+      bigBlind: 2,
       maxSeats: 3,
     });
     expect(await screen.findByRole('heading', { name: 'Bistro' })).toBeInTheDocument();

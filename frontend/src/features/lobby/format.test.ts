@@ -31,7 +31,7 @@ describe('toPlaces', () => {
 
 describe('details', () => {
   it('affiche variante, blinds en CHF, places libres et argent en jeu', () => {
-    // table-1 : NLH 100/200 centimes, 3 libres, 450 000 centimes en jeu
+    // table-1 : NLH 1/2 francs, 3 libres, 450 000 centimes en jeu
     expect(details(table(), t)).toBe(`NLH 1/2 · 3 libres · 4'500${NBSP}CHF en jeu`);
   });
 
@@ -39,8 +39,8 @@ describe('details', () => {
     expect(details(table({ variant: 'OMAHA' }), t)).toMatch(/^PLO /);
   });
 
-  it('convertit les blinds de centimes en francs (y compris les décimales)', () => {
-    expect(details(table({ smallBlind: 50, bigBlind: 100 }), t)).toMatch(/^NLH 0\.5\/1 · /);
+  it('affiche les blinds en francs, sans conversion', () => {
+    expect(details(table({ smallBlind: 5, bigBlind: 10 }), t)).toMatch(/^NLH 5\/10 · /);
   });
 
   it('met « libre » au singulier quand il reste une seule place', () => {

@@ -15,7 +15,7 @@ Vue d'ensemble du frontend : [`docs/frontend.md`](../../../docs/frontend.md).
 | `api.ts` | Client HTTP : un wrapper autour de `fetch` qui connaît l'URL du backend, ajoute le token d'authentification et convertit les erreurs HTTP en erreurs JS | Toutes les features |
 | `socket.ts` | Client WebSocket : connexion, reconnexion, messages typés (mises à jour des places et des réservations en temps réel) | `lobby`, `table`, `account` |
 | `i18n.ts` | Initialisation d'i18next et choix de la langue | `main.tsx`, toutes les features |
-| `format.ts` | Formateurs purs, montants de l'API en centimes : `formaterPrix(centimes)` → « 200 CHF », `formaterBlinde(centimes)` → « 0.5 », `formaterJeu(table)` → « NLH 1/2 » | `lobby`, `table` |
+| `format.ts` | Formateurs purs. Blinds de l'API en francs entiers, argent en centimes : `formaterPrix(centimes)` → « 200 CHF », `formaterBlinde(francs)` → « 5 », `formaterJeu(table)` → « NLH 1/2 » | `lobby`, `table`, `admin` |
 | `validation.ts` | Vérifications de formulaires : e-mail, mot de passe… | `auth`, `account` |
 
 Les noms sont indicatifs : ils seront fixés au moment d'écrire le code.

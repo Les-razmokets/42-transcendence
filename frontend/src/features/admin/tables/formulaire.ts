@@ -18,17 +18,31 @@ export function placesMax(variante: PokerVariant): number {
 	return variante === 'OMAHA' ? 8 : 10;
 }
 
+export function enFrancs(texte: string): number | null {
+	const propre = texte.trim();
+	if (propre === '')
+		return null;
+	const francs = Number(propre);
+	if (!Number.isInteger(francs) || francs < 0)
+		return null;
+	return francs;
+}
+
 export function enCentimes(texte: string): number | null {
 	const propre = texte.trim().replace(',', '.');
 	if (propre === '')
 		return null;
 	const francs = Number(propre);
 	if (!Number.isFinite(francs) || francs < 0)
-			return (null);
+		return null;
 	const centimes = Math.round(francs * 100);
 	if (Math.abs(francs * 100 - centimes) > 0.000001)
 		return null;
 	return centimes;
+}
+
+export function centimesEnTexte(centimes: number): string {
+	return String(centimes / 100);
 }
 
 export function validerTable(champs: ChampsTable): ErreursTable {
@@ -37,8 +51,8 @@ export function validerTable(champs: ChampsTable): ErreursTable {
 	if (!champs.nom.trim())
 		e.nom = 'admin.ecranTables.erreurNom';
 
-	const petite = enCentimes(champs.petiteBlinde);
-	const grosse = enCentimes(champs.grosseBlinde);
+	const petite = enFrancs(champs.petiteBlinde);
+	const grosse = enFrancs(champs.grosseBlinde);
 	if (petite === null || petite < 1)
 		e.petiteBlinde = 'admin.ecranTables.erreurBlinde';
 	if (grosse === null || grosse < 1)
@@ -57,8 +71,8 @@ export function versConfigTable(champs: ChampsTable): ConfigTable {
 	return {
 		name: champs.nom.trim(),
 		variant: champs.variante,
-		smallBlind: enCentimes(champs.petiteBlinde) ?? 0,
-		bigBlind: enCentimes(champs.grosseBlinde) ?? 0,
+		smallBlind: enFrancs(champs.petiteBlinde) ?? 0,
+		bigBlind: enFrancs(champs.grosseBlinde) ?? 0,
 		maxSeats: Number(champs.places),
 	};
 }
