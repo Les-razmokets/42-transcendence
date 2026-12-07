@@ -20,7 +20,7 @@ Toutes les routes sont préfixées par `/api`. La colonne Conditions dit qui peu
 | GET | `/api` | Privé | Route de démo hello |
 | GET | `/api/health` | Public, sans limite | État de la base |
 | POST | `/api/health` | Public, sans limite | Route de test santé |
-| GET | `/api/metrics` | Public, sans limite | Métriques pour Prometheus |
+| GET | `/api/metrics` | Réseau Docker uniquement (nginx renvoie 403) | Métriques pour Prometheus, voir [`monitoring.md`](monitoring.md) |
 | POST | `/api/auth/register` | Public, 3/min | Crée un compte joueur |
 | POST | `/api/auth/login` | Public, 5/min | Connexion, pose le cookie |
 | POST | `/api/auth/logout` | Public | Déconnexion, efface le cookie |
