@@ -8,13 +8,22 @@ import { SceneTable } from '@/three';
 import { formaterJeu } from '@/lib/format';
 import { buyInLimits } from '@transcendence/shared';
 import { placesTable } from './format';
+import { createPayment, createReservation } from './api';
 import { LegendePlaces } from './LegendePlaces';
 import { BuyIn } from './BuyIn';
-import { PayementModal, type PayementMethod } from './PayementModal';
+import { PayementModal } from './PayementModal';
 import type { loadTable } from './loader';
 import styles from './TablePage.module.css';
+import { ApiError } from '@/lib/api';
 
 type Etape = 'choix' | 'descente' | 'assis';
+
+type Paiement = {
+    reservationId: string;
+    clientSecret:  string;
+    seatId: string;
+    arrivee: number;
+};
 
 export function TablePage() {
     const donnees = useLoaderData<typeof loadTable>();
@@ -26,6 +35,10 @@ export function TablePage() {
     const [assise, setAssise] = useState(false);
 	const [buyIn, setBuyIn] = useState<number | null>(null);
     const [arrivee, setArrivee] = useState<Date | null>(null);
+    const [paiement, setPaiement] = useState<Paiement | null>(null)
+    const [ouverte, setOuverte] = useState(false);
+    const [envoi, setEnvoi] = useState(false);
+    const [erreur, setErreur] = useState<string | null>(null);
 
     if (!user)
         return null;
@@ -49,26 +62,50 @@ export function TablePage() {
         }
     }
 
-    function continuer(montant: number, arrival: Date) {
-        setBuyIn(montant);
-        setArrivee(arrival);
+    function messageErreur(e: unknown): string {
+        if (e instanceof ApiError && e.status === 409)
+            return t('table.paiement.erreurConflit');
+        if (e instanceof ApiError && e.status === 400)
+            return t('table.paiement.erreurDemande');
+        return t('table.paiement.erreur');
     }
 
-	function pay(method: PayementMethod) {
-		if (buyIn == null || choisie == null)
-				return;
-		//a definir avec stripe
-		void method;
-		navigate('/reservations/demo', {
-			state: {
-				casino: casino.name,
-				place: t('table.paiement.valeurPlace', {table: table.name, place: choisie + 1}),
-				game: formaterJeu(table),
-				amount: buyIn,
+    async function continuer(montant: number, arrival: Date) {
+        if (choisie === null || envoi)
+            return;
+        const seat = table.seats.find((s) => s.seatNumber === choisie + 1);
+        if (!seat)
+            return;
+        setErreur(null);
+        setEnvoi(true);
+        try {
+            const meme = paiement !== null && paiement.seatId === seat.id && paiement.arrivee === arrival.getTime();
+            const reservationId = meme ? paiement.reservationId : (await createReservation(seat.id, arrival)).id;
+            const { clientSecret } = await createPayment(reservationId, montant);
+            setBuyIn(montant);
+            setArrivee(arrival);
+            setPaiement({ reservationId, clientSecret, seatId: seat.id, arrivee: arrival.getTime() });
+            setOuverte(true);
+        } catch (e) {
+            setErreur(messageErreur(e));
+        } finally {
+            setEnvoi(false);
+        }
+    }
+
+	function paye() {
+        if (paiement === null || buyIn === null || choisie === null)
+            return;
+        navigate(`/reservations/${paiement.reservationId}`, {
+            state: {
+                casino: casino.name,
+                place: t('table.paiement.valeurPlace', { table: table.name, place: choisie + 1}),
+                game: formaterJeu(table),
+                amout: buyIn,
                 arrivalAt: arrivee?.toISOString(),
-			},
-		});
-	}
+            },
+        })
+    }
 
     const titre = etape === 'assis' && choisie !== null
         ? t('table.titrePlace', { place: choisie + 1, table: table.name })
@@ -115,20 +152,26 @@ export function TablePage() {
                 )}
 
 				{etape == 'assis' && (
-					<BuyIn
+                    <>
+                    {erreur && <Notification variante='erreur'>{erreur}</Notification>}
+                    <BuyIn
 						details={details}
 						{...buyInLimits(table.bigBlind * 100)}
-                        onContinue={continuer}
+                        onContinue={(montant, arrival) => void continuer(montant, arrival)}
 					/>
+                    </>
 				)}
-				{buyIn !== null && choisie !== null && (
+				{ouverte && paiement !== null && buyIn !== null && choisie !== null && (
                     <PayementModal
+                        key={paiement.clientSecret}
+                        clientSecret={paiement.clientSecret}
+                        returnUrl={`${window.location.origin}/reservations/${paiement.reservationId}`}
                         casino={casino.name}
-                        place={t('table.paiement.valeurPlace', { table: table.name, place: choisie + 1 })}
+                        place={t('table.paiement.valeurPlace', {table: table.name, place: choisie + 1})}
                         game={formaterJeu(table)}
                         amount={buyIn}
-                        onCancel={() => setBuyIn(null)}
-                        onPay={pay}
+                        onCancel={() => setOuverte(false)}
+                        onPaid={paye}
                     />
                 )}
             </main>

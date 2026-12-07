@@ -190,14 +190,12 @@
       "valeurPlace": "{{table}} · Place {{place}}",
       "blinds": "Blinds",
       "buyIn": "Buy-in",
-      "moyen": "Moyen de paiement",
-      "moyens": {
-        "card": "Carte bancaire",
-        "twint": "TWINT"
-      },
       "annulation": "Annulation gratuite jusqu'à 2 h avant la partie. Tes jetons t'attendent à l'accueil poker.",
       "annuler": "Annuler",
-      "payer": "Payer {{montant}}"
+      "payer": "Payer {{montant}}",
+      "erreur": "Le paiement n'a pas abouti, réessaie.",
+      "erreurConflit": "Impossible de réserver : la place vient d'être prise, ou tu as déjà une réservation ce jour-là.",
+      "erreurDemande": "Réservation refusée : choisis une autre heure d'arrivée."
     }
   },
   "statut": {

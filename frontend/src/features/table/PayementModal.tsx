@@ -1,32 +1,65 @@
-import { useId, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Bandes, Bouton, Filtre } from "@/design-system";
+import { Elements, PaymentElement, useElements, useStripe} from '@stripe/react-stripe-js';
+import { Bandes, Bouton, Notification } from "@/design-system";
 import { Modale } from "@/design-system/composites/Modale";
 import { LigneInfo } from "@/design-system/composites/LigneInfo";
 import { formaterPrix } from "@/lib/format";
+import { apparenceStripe, stripePromise } from "@/lib/stripe";
 import styles from './PayementModal.module.css';
 
 
-export type PayementMethod = 'card' | 'twint';
-const METHODS: PayementMethod[] = ['card' , 'twint'];
-
 type PayementModalProps = {
+    clientSecret: string;
+    returnUrl: string;
     casino: string;
     place: string;
     game: string;
     amount: number;
     onCancel: () => void;
-    onPay: (method: PayementMethod) => void;
+    onPaid: () => void;
 };
 
 export function PayementModal(props: PayementModalProps) {
-    const {casino, place, game, amount, onCancel, onPay} = props;
+    const { clientSecret, ...reste} = props;
+
+    return (
+        <Elements stripe={stripePromise} options={{ clientSecret, appearance: apparenceStripe, locale: 'fr'}}>
+            <Contenu {...reste}/>
+        </Elements>
+    )
+}
+
+function Contenu(props: Omit<PayementModalProps, 'clientSecret'>) {
+    const { returnUrl, casino, place, game, amount, onCancel, onPaid } = props;
     const { t } = useTranslation();
-    const idMethods = useId();
-    const [method, setMethod] = useState<PayementMethod>('card');
+    const stripe = useStripe();
+    const elements = useElements();
+    const [pret, setPret] = useState(false);
+    const [envoi, setEnvoi] = useState(false);
+    const [erreur, setErreur] = useState<string | null>(null);
     const price = formaterPrix(amount);
 
-        return (
+    async function payer() {
+        if (!stripe || !elements)
+            return;
+        setEnvoi(true);
+        setErreur(null);
+        const { error } = await stripe.confirmPayment({
+            elements,
+            redirect: 'if_required',
+            confirmParams: { return_url: returnUrl },
+        });
+        if (error) {
+            const lisible = error.type === 'card_error' || error.type === 'validation_error';
+            setErreur(lisible && error.message ? error.message : t('table.paiement.erreur'));
+            setEnvoi(false);
+            return;
+        }
+        onPaid();
+    }
+
+    return (
         <Modale
             open
             onClose={onCancel}
@@ -34,10 +67,10 @@ export function PayementModal(props: PayementModalProps) {
             beforeTitle={<Bandes variante="fine" />}
             actions={
                 <>
-                    <Bouton variante="secondaire" onClick={onCancel}>
+                    <Bouton variante="secondaire" onClick={onCancel} disabled={envoi}>
                         {t('table.paiement.annuler')}
                     </Bouton>
-                    <Bouton variante="accent" onClick={() => onPay(method)}>
+                    <Bouton variante="accent" onClick={() => void payer()} disabled={!pret || envoi}>
                         {t('table.paiement.payer', { montant: price })}
                     </Bouton>
                 </>
@@ -50,16 +83,9 @@ export function PayementModal(props: PayementModalProps) {
                 <LigneInfo libelle={t('table.paiement.buyIn')} valeur={price} />
             </dl>
 
-            <p id={idMethods} className={`${styles.secondaire} typo-surtitre`}>
-                {t('table.paiement.moyen')}
-            </p>
-            <div className={styles.methods} role="group" aria-labelledby={idMethods}>
-                {METHODS.map((m) => (
-                    <Filtre key={m} chevron={false} actif={method === m} onClick={() => setMethod(m)}>
-                        {t(`table.paiement.moyens.${m}`)}
-                    </Filtre>
-                ))}
-            </div>
+            <PaymentElement onReady={() => setPret(true)} />
+
+            {erreur && <Notification variante="erreur">{erreur}</Notification>}
 
             <p className={`${styles.secondaire} typo-legende`}>{t('table.paiement.annulation')}</p>
         </Modale>
