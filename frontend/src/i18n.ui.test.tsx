@@ -9,7 +9,6 @@ import { SessionContext, type Session } from '@/lib/session/contexte';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { NotFoundPage } from '@/features/NotFoundPage';
 import { AccountPage } from '@/features/account/AccountPage';
-import { Layout } from '@/Layout';
 import {
   LANGUES,
   NOMS_LANGUES,
@@ -53,20 +52,6 @@ function afficher(chemin: string, element: React.ReactNode) {
       <MemoryRouter initialEntries={[chemin]}>
         <Routes>
           <Route path={chemin} element={element} />
-        </Routes>
-      </MemoryRouter>
-    </SessionContext.Provider>,
-  );
-}
-
-function afficherAvecLayout() {
-  return render(
-    <SessionContext.Provider value={session()}>
-      <MemoryRouter initialEntries={['/']}>
-        <Routes>
-          <Route element={<Layout />}>
-            <Route index element={<p>contenu</p>} />
-          </Route>
         </Routes>
       </MemoryRouter>
     </SessionContext.Provider>,
@@ -169,10 +154,11 @@ describe('13. sélecteur de langue', () => {
     expect(i18n.resolvedLanguage).toBe('de');
   });
 
-  it('présent une fois connecté (en-tête)', async () => {
+  // Décision d'équipe : le sélecteur n'est que sur la page de connexion et sur la page compte.
+  it('présent une fois connecté (page compte)', async () => {
     utilisateur = joueur;
     const user = userEvent.setup();
-    afficherAvecLayout();
+    afficher('/account', <AccountPage />);
     expect(trouverSelecteur()).toBeInTheDocument();
     await choisirLangue(user, 'en');
     expect(i18n.resolvedLanguage).toBe('en');

@@ -178,5 +178,9 @@
   },
   "commun": {
     "langue": "Langue"
+  },
+  "introuvable": {
+    "titre": "Page introuvable.",
+    "lien": "Retour à l'accueil."
   }
 }

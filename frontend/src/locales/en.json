@@ -178,5 +178,9 @@
   },
   "commun": {
     "langue": "Language"
+  },
+  "introuvable": {
+    "titre": "Page not found.",
+    "lien": "Back to home."
   }
 }
