@@ -47,11 +47,6 @@ export function CasinoTablePage() {
   return <h1 className="typo-titre-1">{t('admin.table', { id: tableId })}</h1>;
 }
 
-export function CasinoReservationsPage() {
-  const { t } = useTranslation();
-  return <h1 className="typo-titre-1">{t('admin.reservations')}</h1>;
-}
-
 // reserve a OWNER et ADMIN: lien cache, adresse reste tapable
 export function CasinoSettingsPage() {
   const { t } = useTranslation();

@@ -12,7 +12,7 @@ import { chargerTable } from './features/table/loader';
 import { CasinoTablesPage } from './features/admin/tables/CasinoTablesPage';
 import { CasinoMembersPage } from './features/admin/members/CasinoMembersPage';
 import { StatusPage } from './features/status/StatusPage';
-
+import { CasinoReservationsPage } from './features/admin/reservations/CasinoReservationsPage';
 import { AdminLayout } from './features/admin/AdminLayout';
 import { CasinoLayout } from './features/admin/CasinoLayout';
 import { SignupFortyTwoPage } from './features/auth/SignupFortyTwoPage';
@@ -20,7 +20,6 @@ import {
   AdminHomePage,
   CasinosPage,
   CasinoTablePage,
-  CasinoReservationsPage,
   CasinoSettingsPage,
 } from './features/admin/AdminPages';
 
