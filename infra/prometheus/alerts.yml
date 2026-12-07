@@ -7,12 +7,25 @@ groups:
     labels:
       severity: warning
     annotations:
-      summary:  "Latence p95 supérieure à 0,5 s depuis 5 minutes"
+      summary:  "P95 latency greater than 0.5 s for the past 5 minutes"
+  - alert: HighErrorRate
+    expr: sum(rate(http_request_duration_seconds_count{route!~"/api/(health|metrics)", status_code=~"5..\"}[1m])) / sum(rate(http_request_duration_seconds_count{route!~"api/(health|metrics)"}[1m])) > 0.5
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: "High error from backend"
   - alert: BackendDown
-    expr: sum(rate(http_request_duration_seconds_count{route!~\"/api/(health|metrics)\", status_code=~\"5..\"}[1m])) / sum(rate(http_request_duration_seconds_count{route!~\"/api/(health|metrics)\"}[1m]))
+    expr: up{job="backend"} == 0
     for: 5m
     labels:
       severity: critical
     annotations:
-      summary: "Backend ne répond plus depuis 5minutes"
-    
+      summary: "Backend down for over 5min"
+  - alert: DatabaseDown
+    expr: pg_up == 0
+    for: 5m
+    labels:
+      severity: critical
+    annotations:
+      summary: "Database is down for over 5min"
