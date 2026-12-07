@@ -1,0 +1,18 @@
+groups:
+- name: alerts
+  rules:
+  - alert: HighRequestLatency
+    expr: histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{route!~"/api/(health|metrics)"}[5m]))) > 0.5
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary:  "Latence p95 supérieure à 0,5 s depuis 5 minutes"
+  - alert: BackendDown
+    expr: sum(rate(http_request_duration_seconds_count{route!~\"/api/(health|metrics)\", status_code=~\"5..\"}[1m])) / sum(rate(http_request_duration_seconds_count{route!~\"/api/(health|metrics)\"}[1m]))
+    for: 5m
+    labels:
+      severity: critical
+    annotations:
+      summary: "Backend ne répond plus depuis 5minutes"
+    
