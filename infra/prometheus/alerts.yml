@@ -9,7 +9,7 @@ groups:
     annotations:
       summary:  "P95 latency greater than 0.5 s for the past 5 minutes"
   - alert: HighErrorRate
-    expr: sum(rate(http_request_duration_seconds_count{route!~"/api/(health|metrics)", status_code=~"5..\"}[1m])) / sum(rate(http_request_duration_seconds_count{route!~"api/(health|metrics)"}[1m])) > 0.5
+    expr: sum(rate(http_request_duration_seconds_count{route!~"/api/(health|metrics)", status_code=~"5.."}[1m])) / sum(rate(http_request_duration_seconds_count{route!~"/api/(health|metrics)"}[1m])) > 0.05
     for: 5m
     labels:
       severity: warning

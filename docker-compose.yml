@@ -99,6 +99,7 @@ services:
     restart: unless-stopped
     volumes:
       - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./infra/prometheus/alerts.yml:/etc/prometheus/alerts.yml
       - prometheus-data:/prometheus
   grafana:
     image: grafana/grafana:13.2.5-distroless
