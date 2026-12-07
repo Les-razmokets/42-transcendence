@@ -191,11 +191,13 @@
       "blinds": "Blinds",
       "buyIn": "Buy-in",
       "annulation": "Annulation gratuite jusqu'à 2 h avant la partie. Tes jetons t'attendent à l'accueil poker.",
-      "annuler": "Annuler",
+      "retour": "retour",
+      "gardee": "Ta place est gardée jusqu'à {{heure}}. Passé ce délai, la réservation expire sans frais.",
       "payer": "Payer {{montant}}",
       "erreur": "Le paiement n'a pas abouti, réessaie.",
       "erreurConflit": "Impossible de réserver : la place vient d'être prise, ou tu as déjà une réservation ce jour-là.",
-      "erreurDemande": "Réservation refusée : choisis une autre heure d'arrivée."
+      "erreurDemande": "Réservation refusée : choisis une autre heure d'arrivée.",
+      "erreurEnAttente": "Tu as une réservation en attente de paiement (place {{place}} · {{heure}}). Reprends-la avec la même place et la même heure, ou attends {{fin}} pour en faire une autre."
     }
   },
   "statut": {

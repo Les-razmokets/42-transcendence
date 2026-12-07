@@ -5,7 +5,7 @@ import { Bouton, Notification } from '@/design-system';
 import { EnTeteTable } from '@/design-system/composites/EnTete';
 import { useSession } from '@/lib/session/contexte';
 import { SceneTable } from '@/three';
-import { formaterJeu } from '@/lib/format';
+import { formaterJeu, formaterHeure } from '@/lib/format';
 import { buyInLimits } from '@transcendence/shared';
 import { placesTable } from './format';
 import { createPayment, createReservation } from './api';
@@ -22,7 +22,9 @@ type Paiement = {
     reservationId: string;
     clientSecret:  string;
     seatId: string;
+    place: number;
     arrivee: number;
+    expiresAt: number;
 };
 
 export function TablePage() {
@@ -76,17 +78,37 @@ export function TablePage() {
         const seat = table.seats.find((s) => s.seatNumber === choisie + 1);
         if (!seat)
             return;
+        const enCours = paiement !== null && Date.now() < paiement.expiresAt ? paiement : null;
+        const same = enCours !== null && enCours.seatId === seat.id && enCours.arrivee === arrival.getTime();
+
+        if (enCours !== null && !same) {
+            setErreur(t('table.paiement.erreurEnAttente', {
+                place: enCours.place,
+                heure: formaterHeure(new Date(enCours.arrivee)),
+                fin: formaterHeure(new Date(enCours.expiresAt)),
+            }));
+            return;
+        }
+
         setErreur(null);
         setEnvoi(true);
         try {
-            const meme = paiement !== null && paiement.seatId === seat.id && paiement.arrivee === arrival.getTime();
-            const reservationId = meme ? paiement.reservationId : (await createReservation(seat.id, arrival)).id;
-            const { clientSecret } = await createPayment(reservationId, montant);
+            const reservationId = same ? enCours.reservationId : (await createReservation(seat.id, arrival)).id;
+            const { clientSecret, expiresAt } = await createPayment(reservationId, montant);
             setBuyIn(montant);
             setArrivee(arrival);
-            setPaiement({ reservationId, clientSecret, seatId: seat.id, arrivee: arrival.getTime() });
+            setPaiement({
+                reservationId,
+                clientSecret,
+                seatId: seat.id,
+                place: seat.seatNumber,
+                arrivee: arrival.getTime(),
+                expiresAt: new Date(expiresAt).getTime(),
+            });
             setOuverte(true);
         } catch (e) {
+            if (same && e instanceof ApiError && e.status === 409)
+                setPaiement(null);
             setErreur(messageErreur(e));
         } finally {
             setEnvoi(false);
@@ -170,6 +192,7 @@ export function TablePage() {
                         place={t('table.paiement.valeurPlace', {table: table.name, place: choisie + 1})}
                         game={formaterJeu(table)}
                         amount={buyIn}
+                        expireAt={paiement.expiresAt}
                         onCancel={() => setOuverte(false)}
                         onPaid={paye}
                     />

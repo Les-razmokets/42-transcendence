@@ -4,7 +4,7 @@ import { Elements, PaymentElement, useElements, useStripe} from '@stripe/react-s
 import { Bandes, Bouton, Notification } from "@/design-system";
 import { Modale } from "@/design-system/composites/Modale";
 import { LigneInfo } from "@/design-system/composites/LigneInfo";
-import { formaterPrix } from "@/lib/format";
+import { formaterPrix, formaterHeure } from "@/lib/format";
 import { apparenceStripe, stripePromise } from "@/lib/stripe";
 import styles from './PayementModal.module.css';
 
@@ -16,6 +16,7 @@ type PayementModalProps = {
     place: string;
     game: string;
     amount: number;
+    expireAt: number;
     onCancel: () => void;
     onPaid: () => void;
 };
@@ -31,7 +32,7 @@ export function PayementModal(props: PayementModalProps) {
 }
 
 function Contenu(props: Omit<PayementModalProps, 'clientSecret'>) {
-    const { returnUrl, casino, place, game, amount, onCancel, onPaid } = props;
+    const { returnUrl, casino, place, game, amount, expireAt, onCancel, onPaid } = props;
     const { t } = useTranslation();
     const stripe = useStripe();
     const elements = useElements();
@@ -68,7 +69,7 @@ function Contenu(props: Omit<PayementModalProps, 'clientSecret'>) {
             actions={
                 <>
                     <Bouton variante="secondaire" onClick={onCancel} disabled={envoi}>
-                        {t('table.paiement.annuler')}
+                        {t('table.paiement.retour')}
                     </Bouton>
                     <Bouton variante="accent" onClick={() => void payer()} disabled={!pret || envoi}>
                         {t('table.paiement.payer', { montant: price })}
@@ -88,6 +89,9 @@ function Contenu(props: Omit<PayementModalProps, 'clientSecret'>) {
             {erreur && <Notification variante="erreur">{erreur}</Notification>}
 
             <p className={`${styles.secondaire} typo-legende`}>{t('table.paiement.annulation')}</p>
+            <p className={`${styles.secondaire} typo-legende`}>
+                {t('table.paiement.gardee', { heure: formaterHeure(new Date(expireAt)) })}
+            </p>
         </Modale>
     );
 }
