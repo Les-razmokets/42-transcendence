@@ -1,6 +1,6 @@
 # Monitoring : Prometheus et Grafana
 
-Ce document explique comment l'application est surveillée, quelles alertes existent et comment vérifier que tout fonctionne. Rédigé avec l'aide d'une IA (Claude), à relire et valider par l'équipe.
+Ce document explique comment l'application est surveillée, quelles alertes existent et comment vérifier que tout fonctionne.
 
 Toutes les commandes se lancent à la racine du projet.
 
@@ -63,10 +63,20 @@ Les panneaux HTTP **excluent `/api/health` et `/api/metrics`**. Ces deux routes 
 |---|---|---|
 | `BackendDown` | Prometheus n'arrive plus à lire `/api/metrics` (`up{job="backend"} == 0`) | critical |
 | `DatabaseDown` | postgres-exporter n'arrive plus à joindre la base (`pg_up == 0`) | critical |
+| `PostgresExporterDown` | Prometheus n'arrive plus à lire postgres-exporter (`up{job="postgres"} == 0`) | critical |
 | `HighErrorRate` | Plus de 5 % des réponses sont des 5xx | warning |
 | `HighRequestLatency` | La latence p95 dépasse 0,5 s | warning |
 
 Toutes ont `for: 5m` : la condition doit rester vraie 5 minutes avant que l'alerte se déclenche. Ça évite d'alerter sur un redémarrage ou un pic de quelques secondes.
+
+Pourquoi deux alertes pour la base : `pg_up` est produite **par postgres-exporter**. Si c'est l'exporter qui tombe, `pg_up` disparaît au lieu de passer à 0, et `DatabaseDown` ne voit plus rien. `up{job="postgres"}` est produite **par Prometheus** lui-même : elle passe à 0 dans ce cas. Les deux alertes se complètent :
+
+| Panne | `DatabaseDown` | `PostgresExporterDown` |
+|---|---|---|
+| La base est arrêtée, l'exporter tourne | se déclenche | rien (l'exporter répond) |
+| L'exporter est arrêté | rien (`pg_up` absente) | se déclenche |
+
+C'est la même raison pour laquelle `BackendDown` utilise `up` et pas une métrique du backend : un service arrêté ne peut plus dire qu'il est arrêté.
 
 Pourquoi ces seuils :
 - **5 % d'erreurs 5xx** : une 5xx est une erreur du serveur, pas de l'utilisateur. Au-delà de 5 % pendant 5 minutes, ce n'est plus un incident isolé. Les 4xx (mauvais mot de passe, route inconnue...) ne comptent pas : elles sont normales.
@@ -88,7 +98,7 @@ Une alerte passe par trois états, visibles sur http://localhost:9090/alerts :
 docker compose exec prometheus promtool check config /etc/prometheus/prometheus.yml
 ```
 
-**Vérification :** `SUCCESS` pour `prometheus.yml` et pour `alerts.yml`. Sur http://localhost:9090/alerts, les 4 alertes apparaissent en `inactive`.
+**Vérification :** `SUCCESS` pour `prometheus.yml` et pour `alerts.yml`. Sur http://localhost:9090/alerts, les 5 alertes apparaissent en `inactive`.
 
 > [!NOTE]
 > `inactive` ne prouve pas qu'une alerte marche : une expression qui ne trouve aucune donnée (mauvais nom de label par exemple) est aussi `inactive`. Les tests suivants le vérifient.
@@ -138,6 +148,41 @@ Remettre en route :
 ```bash
 docker compose start db
 ```
+
+### 5. `PostgresExporterDown` se déclenche
+
+```bash
+docker compose stop postgres-exporter
+```
+
+**Vérification :** `PostgresExporterDown` passe en `pending`, puis en `firing` après 5 minutes. `DatabaseDown` reste `inactive` : sans exporter, `pg_up` n'existe plus, c'est justement le cas que cette alerte couvre.
+
+Remettre en route :
+
+```bash
+docker compose start postgres-exporter
+```
+
+## Modifier le dashboard
+
+Le dashboard est **provisionné** : la référence, c'est le fichier `infra/grafana/provisioning/dashboards/backend-overview.json`, pas Grafana. Grafana refuse donc d'enregistrer une modification faite dans l'interface (« Cannot save provisioned dashboard »), et le bouton Export demande d'enregistrer d'abord.
+
+Méthode :
+
+1. Concevoir le panneau dans l'interface (Edit → Add → Visualization) pour régler la requête et l'affichage.
+2. Récupérer sa configuration : menu `⋮` du panneau → Inspect → **Panel JSON** (« Panel spec » pour la requête et le style, « Panel layout » pour la position).
+3. Recopier dans le fichier, au **format classique** (tableau `panels`, avec `type`, `gridPos`, `targets`, `fieldConfig`), uniquement ce qui diffère des valeurs par défaut.
+4. Dans Grafana, quitter l'édition sans enregistrer (Discard). Grafana relit le fichier toutes les 10 s.
+5. Vérifier que le JSON est valide :
+
+   ```bash
+   python3 -m json.tool infra/grafana/provisioning/dashboards/backend-overview.json > /dev/null && echo OK
+   ```
+
+> [!WARNING]
+> Grafana 13 exporte au format **v2** (`"apiVersion": "dashboard.grafana.app/v2"`, ou des clés `elements` / `layout` / `vizConfig`). Ce format n'est pas celui qu'attend le provisioning par fichier : collé tel quel, il produit des erreurs `field not declared in schema` dans les logs de Grafana. Il contient aussi des valeurs propres à une machine (`resourceVersion`, identifiant du datasource...). Il faut le traduire, pas le copier.
+
+Ne pas mettre de bloc `datasource` dans les panneaux : sans lui, Grafana utilise la source par défaut (`isDefault: true` dans `datasource.yml`), ce qui marche sur toutes les machines.
 
 ## Modifier les alertes
 
@@ -197,9 +242,15 @@ Le mot de passe de `metrics_reader` (`METRICS_DB_PASSWORD`) n'a pas ce problème
 - **Regex PromQL** : elles doivent correspondre à toute la valeur du label. `api/(health|metrics)` ne correspond pas à `/api/health`, il faut le `/` du début.
 - **Tester avec `/api/health`** ne fait rien bouger dans Grafana : cette route est exclue des panneaux HTTP.
 - **Pas de trafic** : sans requête sur la dernière minute, `HighErrorRate` n'a rien à calculer (division par zéro). L'alerte reste `inactive`, ce qui est le comportement voulu.
+- **« No data » au lieu de 0** : une série n'existe qu'après sa première valeur. Tant que le backend n'a jamais renvoyé de 5xx, la requête 5xx ne trouve rien. C'est pour ça que le panneau « Taux d'erreur HTTP » ajoute `or vector(0)` au numérateur. L'alerte n'en a pas besoin : pas de résultat = pas d'alerte.
+- **`rate()` seulement sur les compteurs** : `rate` sert aux métriques qui ne font que monter (`_total`, `_count`, `_bucket`). Sur une gauge comme `websockets_connections_active`, il prendrait chaque baisse pour un redémarrage et afficherait n'importe quoi.
+- **Connexions WebSocket refusées en local** : le backend compare l'`Origin` du navigateur à `FRONTEND_URL`. Si le `.env` contient `http://` au lieu de `https://`, toutes les connexions sont refusées (`WS refused (bad origin)` dans les logs) et le panneau reste à 0.
+- **Prometheus ne voit pas un changement** : après avoir ajouté un volume dans `docker-compose.yml`, `restart` relance l'ancien conteneur. Vérifier sur http://localhost:9090/alerts que le nombre de règles est le bon, sinon `docker compose up -d prometheus`.
 
 ## Limites
 
 - Personne n'est prévenu quand une alerte se déclenche : il n'y a pas d'Alertmanager. Les alertes ne sont visibles que sur http://localhost:9090/alerts.
 - `HighErrorRate` et `HighRequestLatency` n'ont été vérifiées que sur leurs données, pas en provoquant une vraie panne (il faudrait un backend qui renvoie des 5xx ou qui répond lentement).
 - L'historique des métriques est dans le volume `prometheus-data`, sur la même machine. `make fclean` le supprime, comme tous les volumes.
+- Pas de métriques machine ni par conteneur (CPU, disque, mémoire de l'hôte) : ni node-exporter ni cAdvisor ne sont installés. Seuls le backend et la base sont surveillés.
+- Le compteur de connexions WebSocket est en mémoire dans le backend : il repart à 0 à chaque redémarrage, ce qui est juste puisque les connexions sont coupées aussi.

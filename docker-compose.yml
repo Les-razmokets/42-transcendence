@@ -98,8 +98,8 @@ services:
       - 127.0.0.1:9090:9090
     restart: unless-stopped
     volumes:
-      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
-      - ./infra/prometheus/alerts.yml:/etc/prometheus/alerts.yml
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
       - prometheus-data:/prometheus
   grafana:
     image: grafana/grafana:13.2.5-distroless

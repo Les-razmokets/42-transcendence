@@ -14,18 +14,25 @@ groups:
     labels:
       severity: warning
     annotations:
-      summary: "High error from backend"
+      summary: "More than 5% of responses are 5xx errors for the past 5 minutes "
   - alert: BackendDown
     expr: up{job="backend"} == 0
     for: 5m
     labels:
       severity: critical
     annotations:
-      summary: "Backend down for over 5min"
+      summary: "The backend has stopped responding"
+  - alert: PostgresExporterDown
+    expr: up{job="postgres"} == 0
+    for: 5m
+    labels:
+      severity: critical
+    annotations:
+      summary: "Postgres exporter has stopped responding"
   - alert: DatabaseDown
     expr: pg_up == 0
     for: 5m
     labels:
       severity: critical
     annotations:
-      summary: "Database is down for over 5min"
+      summary: "Database down"
