@@ -211,7 +211,11 @@ describe('Roles (e2e): RolesGuard behind the real guards', () => {
     });
 
     it('a properly signed token that CLAIMS admin does not make a plain user admin', async () => {
-      const lying = await jwt.signAsync({ sub: userId, role: Role.ADMIN });
+      const lying = await jwt.signAsync({
+        sub: userId,
+        role: Role.ADMIN,
+        jti: 'e2e-session',
+      });
 
       await request(server())
         .get('/api/__test/admin')

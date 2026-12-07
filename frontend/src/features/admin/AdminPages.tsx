@@ -40,13 +40,6 @@ export function CasinosPage() {
   return <h1 className="typo-titre-1">{t('admin.casinos')}</h1>;
 }
 
-// /admin/casinos/:casinoId
-export function CasinoTablesPage() {
-  const { t } = useTranslation();
-  const { casinoId } = useParams();
-  return <h1 className="typo-titre-1">{t('admin.tables')} · {casinoId}</h1>;
-}
-
 // /admin/casinos/:casinoId/tables/:tableId
 export function CasinoTablePage() {
   const { t } = useTranslation();
@@ -57,11 +50,6 @@ export function CasinoTablePage() {
 export function CasinoReservationsPage() {
   const { t } = useTranslation();
   return <h1 className="typo-titre-1">{t('admin.reservations')}</h1>;
-}
-
-export function CasinoMembersPage() {
-  const { t } = useTranslation();
-  return <h1 className="typo-titre-1">{t('admin.personnel')}</h1>;
 }
 
 // reserve a OWNER et ADMIN: lien cache, adresse reste tapable

@@ -14,8 +14,11 @@ import {
   ReservationStatus,
   TableStatus,
 } from '@transcendence/shared';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { DOMAIN_EVENTS, TableChangedEvent } from '../common/domain-events';
+import { PaymentsService } from '../payments/payments.service';
+import { PAYMENT_DELAY_MS } from './reservations.constants';
 
-const PAYMENT_DELAY_MS = 15 * 60 * 1000;
 const NO_SHOW_DELAY_MS = 30 * 60 * 1000;
 const ACTIVE_RESERVATION_STATUSES = [
   ReservationStatus.PENDING_PAYMENT,
@@ -27,7 +30,11 @@ const ACTIVE_RESERVATION_STATUSES = [
 export class ReservationsService {
   private readonly logger = new Logger(ReservationsService.name);
 
-  constructor(private readonly prismaService: PrismaService) {}
+  constructor(
+    private readonly prismaService: PrismaService,
+    private readonly events: EventEmitter2,
+    private readonly paymentsService: PaymentsService,
+  ) {}
   async create(userId: string, dto: CreateReservationDto) {
     if (isCasinoClosed(dto.arrivalAt)) {
       throw new BadRequestException(
@@ -100,8 +107,8 @@ export class ReservationsService {
       );
     if (now >= reservation.arrivalAt)
       throw new ConflictException('The arrival time has passed');
-    try {
-      return await this.prismaService.reservation.update({
+    const cancelled = await this.prismaService.reservation
+      .update({
         // status and arrival time re-checked atomically: the row may have
         // changed, or arrival time passed, since the findFirst above
         where: {
@@ -110,28 +117,47 @@ export class ReservationsService {
           arrivalAt: { gt: now },
         },
         data: { status: ReservationStatus.CANCELLED, cancelledAt: now },
+      })
+      .catch((error: unknown) => {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2025'
+        )
+          throw new ConflictException(
+            'The reservation changed and can no longer be cancelled',
+          );
+        throw error;
       });
+    // Full refund. If Stripe fails, the cancellation still stands:
+    // PaymentsScheduler retries within 5 minutes.
+    try {
+      await this.paymentsService.refundIfOrphan({ reservationId });
     } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2025'
-      )
-        throw new ConflictException(
-          'The reservation changed and can no longer be cancelled',
-        );
-      throw error;
+      this.logger.error(
+        `Refund failed for reservation ${reservationId}`,
+        error,
+      );
     }
+    return cancelled;
   }
 
   async expirePendingPayments() {
-    const { count } = await this.prismaService.reservation.updateMany({
+    const expired = await this.prismaService.reservation.updateManyAndReturn({
       where: {
         status: ReservationStatus.PENDING_PAYMENT,
         createdAt: { lte: new Date(Date.now() - PAYMENT_DELAY_MS) },
       },
       data: { status: ReservationStatus.EXPIRED },
+      select: { id: true },
     });
-    return count;
+    if (expired.length > 0) {
+      try {
+        await this.paymentsService.cancelIntents(expired.map((r) => r.id));
+      } catch (error) {
+        this.logger.error('Failed to cancel payment intents', error);
+      }
+    }
+    return expired.length;
   }
 
   async expireNoShows() {
@@ -157,6 +183,7 @@ export class ReservationsService {
           data: { status: SeatStatus.FREE },
         }),
       ]);
+    this.events.emit(DOMAIN_EVENTS.CASINO_DAY_RESET);
     return { completed: reservationsResult.count, freed: seatsResult.count };
   }
 
@@ -190,13 +217,14 @@ export class ReservationsService {
   async updateLeavedForFloor(casinoId: string, id: string) {
     const reservation = await this.prismaService.reservation.findFirst({
       where: { seat: { table: { casinoId } }, id },
+      include: { seat: { select: { tableId: true } } },
     });
     if (!reservation) throw new NotFoundException('No reservations found');
     if (reservation.status !== ReservationStatus.SEATED)
       throw new ConflictException(
         'The reservation is not currently active (expected status: SEATED)',
       );
-    return await this.prismaService.$transaction(async (tx) => {
+    const updated = await this.prismaService.$transaction(async (tx) => {
       const { count } = await tx.reservation.updateMany({
         where: { id, status: ReservationStatus.SEATED },
         data: { status: ReservationStatus.COMPLETED, leftAt: new Date() },
@@ -211,6 +239,11 @@ export class ReservationsService {
       });
       return tx.reservation.findUniqueOrThrow({ where: { id } });
     });
+    this.events.emit(DOMAIN_EVENTS.TABLE_CHANGED, {
+      casinoId,
+      tableId: reservation.seat.tableId,
+    } satisfies TableChangedEvent);
+    return updated;
   }
 
   async updateSeatedForFloor(casinoId: string, id: string) {
@@ -229,7 +262,7 @@ export class ReservationsService {
       throw new ConflictException('This table is not open');
     if (reservation.seat.status !== SeatStatus.FREE)
       throw new ConflictException('Seat already occupied');
-    return await this.prismaService.$transaction(async (tx) => {
+    const updated = await this.prismaService.$transaction(async (tx) => {
       const { count } = await tx.reservation.updateMany({
         where: { id, status: ReservationStatus.CONFIRMED },
         data: { status: ReservationStatus.SEATED, seatedAt: new Date() },
@@ -252,6 +285,11 @@ export class ReservationsService {
         );
       return tx.reservation.findFirstOrThrow({ where: { id } });
     });
+    this.events.emit(DOMAIN_EVENTS.TABLE_CHANGED, {
+      casinoId,
+      tableId: reservation.seat.tableId,
+    } satisfies TableChangedEvent);
+    return updated;
   }
 
   async updateNotShowedForFloor(casinoId: string, id: string) {

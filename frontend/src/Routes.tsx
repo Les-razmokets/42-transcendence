@@ -9,6 +9,8 @@ import { NotFoundPage } from './features/NotFoundPage';
 import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage';
 import { SafeRoute } from './SafeRoute';
 import { chargerTable } from './features/table/loader';
+import { CasinoTablesPage } from './features/admin/tables/CasinoTablesPage';
+import { CasinoMembersPage } from './features/admin/members/CasinoMembersPage';
 import { StatusPage } from './features/status/StatusPage';
 
 import { AdminLayout } from './features/admin/AdminLayout';
@@ -17,10 +19,8 @@ import { SignupFortyTwoPage } from './features/auth/SignupFortyTwoPage';
 import {
   AdminHomePage,
   CasinosPage,
-  CasinoTablesPage,
   CasinoTablePage,
   CasinoReservationsPage,
-  CasinoMembersPage,
   CasinoSettingsPage,
 } from './features/admin/AdminPages';
 

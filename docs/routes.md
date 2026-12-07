@@ -50,6 +50,10 @@ Toutes les routes sont préfixées par `/api`. La colonne Conditions dit qui peu
 | POST | `/api/casinos/:casinoId/reservations/:id/no-show` | FLOOR, CONFIRMED et arrivée passée | Marque joueur absent |
 | POST | `/api/reservations` | USER | Réserve une place |
 | GET | `/api/reservations` | USER | Mes réservations (historique) |
-| DELETE | `/api/reservations/:id` | USER, CONFIRMED avant l'arrivée | Annule ma réservation |
+| DELETE | `/api/reservations/:id` | USER, CONFIRMED avant l'arrivée | Annule ma réservation, rembourse le buy-in |
+| POST | `/api/reservations/:id/payment` | USER, propriétaire, PENDING_PAYMENT | Crée ou met à jour le paiement Stripe |
+| GET | `/api/payments/me` | USER | Mes paiements (historique) |
+| POST | `/api/payments/webhook` | Public, signature Stripe | Événements Stripe |
+| GET | `/api/casinos/:casinoId/payments` | FLOOR | Paiements du casino, filtres et totaux |
 
-Sans route : trois tâches planifiées tournent dans le backend (paiement expiré et no-show chaque minute, fermeture du casino à 5 h, heure de Paris).
+Sans route : cinq tâches planifiées tournent dans le backend (paiement expiré et no-show chaque minute, rattrapage des remboursements et des intents ouverts toutes les 5 minutes, fermeture du casino à 5 h, heure de Paris).

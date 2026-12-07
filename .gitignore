@@ -40,3 +40,4 @@ logs/
 *.log
 
 # Ne jamais ignorer backend/prisma/migrations/
+cookies.txt

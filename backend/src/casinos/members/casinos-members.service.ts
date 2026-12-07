@@ -6,10 +6,14 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { MemberInfo } from './utils/members.struct';
-import { CasinosService } from '../casinos.service';
 import { AddMemberDto, ChangeMemberRoleDto } from './dto/members.dto';
 import type { AuthenticatedUser } from '../../auth/utils/auth-request';
 import { Prisma } from '../../generated/prisma/client';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import {
+  DOMAIN_EVENTS,
+  MembershipChangedEvent,
+} from '../../common/domain-events';
 
 /**
  * Service managing member associations and roles for specific casinos.
@@ -26,8 +30,19 @@ import { Prisma } from '../../generated/prisma/client';
 export class CasinosMembersService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly casinos: CasinosService,
+    private readonly events: EventEmitter2,
   ) {}
+
+  // Issue 7: tells the WebSocket side that this member's rights in this casino may
+  // have changed (it re-checks and revokes the staff room if needed). Called AFTER
+  // the try/catch of each write: only for a change that really happened, never for
+  // a refusal, and a listener problem can never turn a done change into a 500.
+  private emitMembershipChanged(casinoId: string, userId: string) {
+    this.events.emit(DOMAIN_EVENTS.MEMBERSHIP_CHANGED, {
+      casinoId,
+      userId,
+    } satisfies MembershipChangedEvent);
+  }
 
   async listMembers(
     casinoId: string,
@@ -60,12 +75,13 @@ export class CasinosMembersService {
       select: { id: true, pseudo: true },
     });
     if (!user) throw new NotFoundException();
+    let memberInfo: MemberInfo;
     try {
       const membership = await this.prisma.membership.create({
         data: { userId: user.id, casinoId, role: dto.role },
         select: { role: true, user: { select: { pseudo: true } } },
       });
-      return { role: membership.role, pseudo: membership.user.pseudo };
+      memberInfo = { role: membership.role, pseudo: membership.user.pseudo };
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -75,6 +91,8 @@ export class CasinosMembersService {
       }
       throw error;
     }
+    this.emitMembershipChanged(casinoId, user.id);
+    return memberInfo;
   }
 
   async changeRole(
@@ -91,6 +109,7 @@ export class CasinosMembersService {
     });
     if (!user) throw new NotFoundException();
     if (caller.id === user.id) throw new ForbiddenException();
+    let memberInfo: MemberInfo;
     try {
       const membership = await this.prisma.membership.update({
         where: {
@@ -100,7 +119,7 @@ export class CasinosMembersService {
         data: { role: dto.role },
         select: { role: true, user: { select: { pseudo: true } } },
       });
-      return { role: membership.role, pseudo: membership.user.pseudo };
+      memberInfo = { role: membership.role, pseudo: membership.user.pseudo };
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -110,6 +129,8 @@ export class CasinosMembersService {
       }
       throw error;
     }
+    this.emitMembershipChanged(casinoId, user.id);
+    return memberInfo;
   }
 
   async removeMember(
@@ -143,5 +164,6 @@ export class CasinosMembersService {
       }
       throw error;
     }
+    this.emitMembershipChanged(casinoId, user.id);
   }
 }

@@ -1,9 +1,11 @@
 import {
   BadRequestException,
   ConflictException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Prisma } from '../../generated/prisma/client';
 import {
   ReservationStatus,
@@ -13,12 +15,16 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateReservationDto } from '../dto/create-reservation.dto';
 import { ReservationsService } from '../reservations.service';
+import { PaymentsService } from '../../payments/payments.service';
 
 // Test unitaire : PrismaService est remplacé par un mock, aucune base n'est touchée.
 // Il vérifie la traduction des erreurs Prisma, pas les index partiels eux-mêmes :
 // ça, c'est le rôle du test d'intégration.
 describe('ReservationsService', () => {
   let service: ReservationsService;
+  // Stripe est testé côté PaymentsService : ici on vérifie seulement que
+  // cancel / expirePendingPayments le déclenchent, et qu'un échec ne bloque rien.
+  const paymentsMock = { refundIfOrphan: jest.fn(), cancelIntents: jest.fn() };
   const prismaMock = {
     seat: { findFirst: jest.fn() },
     reservation: {
@@ -27,6 +33,7 @@ describe('ReservationsService', () => {
       findFirst: jest.fn(),
       update: jest.fn(),
       updateMany: jest.fn(),
+      updateManyAndReturn: jest.fn(),
     },
     $queryRaw: jest.fn(),
     // Transaction interactive : le callback reçoit le mock lui-même comme `tx`.
@@ -68,6 +75,8 @@ describe('ReservationsService', () => {
       providers: [
         ReservationsService,
         { provide: PrismaService, useValue: prismaMock },
+        { provide: EventEmitter2, useValue: { emit: jest.fn() } },
+        { provide: PaymentsService, useValue: paymentsMock },
       ],
     }).compile();
     service = moduleRef.get(ReservationsService);
@@ -433,34 +442,106 @@ describe('ReservationsService', () => {
 
       await expect(service.cancel(USER_ID, RESERVATION_ID)).rejects.toBe(error);
     });
+
+    describe('remboursement intégral', () => {
+      it('rembourse la réservation une fois passée en CANCELLED', async () => {
+        prismaMock.reservation.findFirst.mockResolvedValue(makeReservation());
+        prismaMock.reservation.update.mockResolvedValue({});
+
+        await service.cancel(USER_ID, RESERVATION_ID);
+
+        expect(paymentsMock.refundIfOrphan).toHaveBeenCalledWith({
+          reservationId: RESERVATION_ID,
+        });
+        // le statut doit être CANCELLED avant l'appel : refundIfOrphan ne
+        // rembourse que les réservations EXPIRED / CANCELLED
+        expect(
+          prismaMock.reservation.update.mock.invocationCallOrder[0],
+        ).toBeLessThan(paymentsMock.refundIfOrphan.mock.invocationCallOrder[0]);
+      });
+
+      it('un échec Stripe ne bloque pas l’annulation (le cron rattrapera)', async () => {
+        const cancelled = {
+          id: RESERVATION_ID,
+          status: ReservationStatus.CANCELLED,
+        };
+        prismaMock.reservation.findFirst.mockResolvedValue(makeReservation());
+        prismaMock.reservation.update.mockResolvedValue(cancelled);
+        paymentsMock.refundIfOrphan.mockRejectedValueOnce(
+          new Error('stripe down'),
+        );
+        const errorSpy = jest
+          .spyOn(Logger.prototype, 'error')
+          .mockImplementation();
+
+        await expect(service.cancel(USER_ID, RESERVATION_ID)).resolves.toBe(
+          cancelled,
+        );
+        expect(errorSpy).toHaveBeenCalledWith(
+          expect.stringContaining(RESERVATION_ID),
+          expect.any(Error),
+        );
+        errorSpy.mockRestore();
+      });
+
+      it('ne rembourse pas si l’annulation échoue (P2025)', async () => {
+        prismaMock.reservation.findFirst.mockResolvedValue(makeReservation());
+        prismaMock.reservation.update.mockRejectedValue(
+          makePrismaError('P2025'),
+        );
+
+        await expect(
+          service.cancel(USER_ID, RESERVATION_ID),
+        ).rejects.toBeInstanceOf(ConflictException);
+        expect(paymentsMock.refundIfOrphan).not.toHaveBeenCalled();
+      });
+
+      it('ne rembourse pas une réservation refusée avant l’écriture', async () => {
+        prismaMock.reservation.findFirst.mockResolvedValue(
+          makeReservation({ status: ReservationStatus.SEATED }),
+        );
+
+        await expect(
+          service.cancel(USER_ID, RESERVATION_ID),
+        ).rejects.toBeInstanceOf(ConflictException);
+        expect(paymentsMock.refundIfOrphan).not.toHaveBeenCalled();
+      });
+    });
   });
 
   // Une réservation PENDING_PAYMENT non payée 15 min après sa création expire
   // (docs/db-schema.md). Horloge figée à 2030-01-01T12:00:00Z (beforeEach).
   describe('expirePendingPayments', () => {
     it('expire en une requête les PENDING_PAYMENT créées il y a 15 min ou plus', async () => {
-      prismaMock.reservation.updateMany.mockResolvedValue({ count: 0 });
+      prismaMock.reservation.updateManyAndReturn.mockResolvedValue([]);
 
       await service.expirePendingPayments();
 
       // le statut dans le where protège un paiement confirmé au même moment
-      expect(prismaMock.reservation.updateMany).toHaveBeenCalledWith({
+      expect(prismaMock.reservation.updateManyAndReturn).toHaveBeenCalledWith({
         where: {
           status: ReservationStatus.PENDING_PAYMENT,
           createdAt: { lte: new Date('2030-01-01T11:45:00Z') },
         },
         data: { status: ReservationStatus.EXPIRED },
+        select: { id: true },
       });
     });
 
     it('renvoie le nombre de réservations expirées', async () => {
-      prismaMock.reservation.updateMany.mockResolvedValue({ count: 3 });
+      prismaMock.reservation.updateManyAndReturn.mockResolvedValue([
+        { id: 'r1' },
+        { id: 'r2' },
+        { id: 'r3' },
+      ]);
 
       await expect(service.expirePendingPayments()).resolves.toBe(3);
     });
 
     it('ne touche à aucune autre table que les réservations', async () => {
-      prismaMock.reservation.updateMany.mockResolvedValue({ count: 1 });
+      prismaMock.reservation.updateManyAndReturn.mockResolvedValue([
+        { id: 'r1' },
+      ]);
 
       await service.expirePendingPayments();
 
@@ -468,6 +549,43 @@ describe('ReservationsService', () => {
       // réservations : expirer ne doit pas le modifier
       expect(prismaMock.seat.findFirst).not.toHaveBeenCalled();
       expect(prismaMock.reservation.update).not.toHaveBeenCalled();
+    });
+
+    describe('annulation des PaymentIntent', () => {
+      it('annule les intents des seules réservations expirées par cet appel', async () => {
+        prismaMock.reservation.updateManyAndReturn.mockResolvedValue([
+          { id: 'r1' },
+          { id: 'r2' },
+        ]);
+
+        await service.expirePendingPayments();
+
+        expect(paymentsMock.cancelIntents).toHaveBeenCalledWith(['r1', 'r2']);
+      });
+
+      it('n’appelle pas Stripe quand rien n’expire', async () => {
+        prismaMock.reservation.updateManyAndReturn.mockResolvedValue([]);
+
+        await expect(service.expirePendingPayments()).resolves.toBe(0);
+        expect(paymentsMock.cancelIntents).not.toHaveBeenCalled();
+      });
+
+      it('un échec de l’annulation ne bloque pas l’expiration', async () => {
+        prismaMock.reservation.updateManyAndReturn.mockResolvedValue([
+          { id: 'r1' },
+        ]);
+        paymentsMock.cancelIntents.mockRejectedValueOnce(new Error('db down'));
+        const errorSpy = jest
+          .spyOn(Logger.prototype, 'error')
+          .mockImplementation();
+
+        await expect(service.expirePendingPayments()).resolves.toBe(1);
+        expect(errorSpy).toHaveBeenCalledWith(
+          'Failed to cancel payment intents',
+          expect.any(Error),
+        );
+        errorSpy.mockRestore();
+      });
     });
   });
 });

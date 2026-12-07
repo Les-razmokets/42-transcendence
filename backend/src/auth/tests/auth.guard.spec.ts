@@ -36,6 +36,7 @@ describe('AuthGuard', () => {
     id: 'u1',
     role: Role.USER,
     exp: Math.floor(Date.now() / 1000) + 60,
+    sessionId: 'sess-1',
   };
 
   // fake request with an optional cookie value (anything: string, object, undefined...)

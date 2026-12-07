@@ -8,15 +8,39 @@
  *  3. Accepted: handleConnection joins the personal room `user:<id>` and schedules
  *     a disconnection for the moment the JWT expires.
  *
+ *  4. The client then joins rooms explicitly: table:join / staff:join (and leaves
+ *     them with table:leave / staff:leave). Rooms are lost on reconnect: the front
+ *     must join again on every `connect`.
+ *
  * Security model: authentication is done ONCE, at the handshake. The HTTP guards
  * (AuthGuard, RolesGuard) let WebSocket messages through on purpose, so every
  * handler that needs a permission (e.g. casino membership) must check it itself
- * and throw a WsException when refused.
+ * and throw a WebSocketsException with a code (and a reason for the log) when refused.
+ * Payloads are DTO CLASSES (dto/websockets.dto.ts): the global ValidationPipe
+ * checks them, an invalid one never reaches the handler (client gets INVALID).
  *
- * Errors thrown in a handler are logged and turned into an 'exception' event
- * by WsLoggingExceptionFilter.
+ * Rules for every handler (see the contract in @transcendence/shared):
+ *  - succeed by RETURNING the ack ({ ok: true, ... }); Nest sends it to the client's
+ *    callback. Fail by THROWING. Never return { ok: false } yourself: the
+ *    WsLoggingExceptionFilter would not see it, so nothing would be logged.
+ *  - a handler that returns an object declares its schema with
+ *    @SerializeOptions({ schema: wsAckSchema }): the global serializer rejects any
+ *    undeclared response (the client would get INTERNAL), and strips undeclared fields.
+ *  - never return an object with an `event` field: Nest would emit it as an event
+ *    instead of answering the ack.
+ *  - leaves return nothing (fire-and-forget, no ack).
+ *
+ * Errors thrown in a handler are logged ONCE and answered through the client's ack
+ * with { ok: false, code } by WsLoggingExceptionFilter. No 'exception' event.
  */
-import { Logger, UnauthorizedException, UseFilters } from '@nestjs/common';
+import {
+  Logger,
+  NotFoundException,
+  SerializeOptions,
+  UnauthorizedException,
+  UseFilters,
+  UseGuards,
+} from '@nestjs/common';
 import {
   ConnectedSocket,
   MessageBody,
@@ -31,9 +55,32 @@ import { ConfigService } from '@nestjs/config';
 import { SessionService } from '../auth/session.service';
 import { parse } from 'cookie';
 import { COOKIE_NAME } from '../auth/utils/cookie';
-import type { AppServer, AppSocket } from './websockets.types';
-import { userRoom } from './rooms';
+import type { AppServer, AppSocket } from './utils/websockets.types';
+import { casinoStaffRoom, tableRoom, userRoom } from './utils/rooms';
 import { WsLoggingExceptionFilter } from './websockets.logging-exception-filter';
+import {
+  Table,
+  TableJoinAck,
+  tableJoinAckSchema,
+  tableSchema,
+  WS_EVENTS,
+  WsAck,
+  wsAckSchema,
+} from '@transcendence/shared';
+import {
+  StaffJoinDto,
+  StaffLeaveDto,
+  TableJoinDto,
+  TableLeaveDto,
+} from './dto/websockets.dto';
+import { WsStaffAccessService } from './websockets.staff-access.service';
+import { WebSocketsException } from './utils/websockets.exception';
+import { TablesService } from '../tables/tables.service';
+import {
+  WS_JOIN_THROTTLE,
+  WsThrottlerGuard,
+} from './utils/websockets.throttler-guard';
+import { Throttle } from '@nestjs/throttler';
 
 // No options: default namespace "/" and default path "/socket.io/", which is what
 // nginx routes here and what socket.io-client uses by default.
@@ -52,6 +99,8 @@ export class WebsocketsGateway
   constructor(
     private readonly config: ConfigService,
     private readonly session: SessionService,
+    private readonly tables: TablesService,
+    private readonly staffAccess: WsStaffAccessService,
   ) {
     // Read once at startup: a missing FRONTEND_URL crashes the app at boot,
     // not at the first connection. Do not add computed values as constructor
@@ -141,7 +190,9 @@ export class WebsocketsGateway
       }
       // 3. Same verification as HTTP (SessionService): signature, expiry, user
       //    still exists and is not deleted. The result stays on the socket for
-      //    its whole life: socket.data.user = { id, role, exp }.
+      //    its whole life: socket.data.user = { id, role, exp, sessionId }.
+      //    role is a snapshot from the handshake: access re-checks read the DB.
+      //    sessionId (JWT jti) lets logout end this session's sockets only.
       try {
         socket.data.user = await this.session.verify(token);
         return next();
@@ -207,5 +258,109 @@ export class WebsocketsGateway
     // (memory leak) that later disconnects a dead socket. clearTimeout(undefined)
     // is a no-op, so sockets without a timer are fine.
     clearTimeout(client.data.expiryTimer);
+  }
+
+  // Watch a table and get its current state. Open to any authenticated user.
+  // Refused (same NOT_FOUND for every case, D6) if the table or its casino is
+  // missing or deleted, or if the table is not in the casino named: one
+  // TablesService.findById does the access check AND loads the snapshot.
+  // - JOIN FIRST, THEN READ: a change committed in between is then either in the
+  //   snapshot or sent as table:state. Read-then-join could lose it. The remaining
+  //   race (a newer table:state arriving before the ack) is accepted, see docs.
+  // - The snapshot is parsed with tableSchema (same contract as table:state); a row
+  //   that breaks it is an INTERNAL, never a half-valid snapshot.
+  // - ANY failure after the join takes the socket OUT of the room, even if an
+  //   earlier join had succeeded: ok:false always means "not in the room".
+  @UseGuards(WsThrottlerGuard)
+  @Throttle(WS_JOIN_THROTTLE)
+  @SerializeOptions({ schema: tableJoinAckSchema })
+  @SubscribeMessage(WS_EVENTS.TABLE_JOIN)
+  async joinTable(
+    @MessageBody() payload: TableJoinDto,
+    @ConnectedSocket() socket: AppSocket,
+  ): Promise<TableJoinAck> {
+    await socket.join(tableRoom(payload.tableId));
+    let table: Table;
+    let parsed: Table;
+    try {
+      table = await this.tables.findById(payload.casinoId, payload.tableId);
+      parsed = tableSchema.parse(table);
+    } catch (error) {
+      await socket.leave(tableRoom(payload.tableId));
+      if (error instanceof NotFoundException)
+        throw new WebSocketsException(
+          'NOT_FOUND',
+          `Table ${payload.tableId} in casino ${payload.casinoId} could not be found.`,
+        );
+      throw error;
+    }
+    return { ok: true, snapshot: parsed };
+  }
+
+  // Stop watching a table. No DB check and no ack: leaving is always allowed, and
+  // leaving a room you are not in is a no-op. The DTO still matters: without it a
+  // malformed payload (null...) would be a TypeError, logged as an error.
+  @SubscribeMessage(WS_EVENTS.TABLE_LEAVE)
+  async leaveTable(
+    @MessageBody() payload: TableLeaveDto,
+    @ConnectedSocket() socket: AppSocket,
+  ): Promise<void> {
+    await socket.leave(tableRoom(payload.tableId));
+  }
+
+  // Join a casino's PRIVATE staff room (every table of the casino).
+  // - Access: WsStaffAccessService.hasStaffAccess, THE rule shared with the listener
+  //   (revocation): user re-read from the DB (role, deletedAt), then assertAccess at
+  //   FLOOR level, global ADMINs included (D4). Never socket.data.user (a snapshot
+  //   from the handshake). Do not copy that rule here.
+  // - JOIN FIRST, THEN CHECK (PR review): with check-then-join, a member removed
+  //   between the two was missed by the listener (socket not in the room yet) and
+  //   stayed in the staff room for good. Now a removal is either seen by the check,
+  //   or finds the socket already in the room and the listener revokes it.
+  // - ANY failure after the join (refused, DB down) takes the socket OUT of the
+  //   room, even if an earlier join had succeeded: ok:false always means "not in
+  //   the room" (same rule as table:join).
+  // - Every refusal is the same NOT_FOUND (D6: the client must not learn whether
+  //   the casino exists, or why). The reason, for the log only, is generic on
+  //   purpose: assertAccess throws the same 404 for "no casino" and "not a member".
+  //   Do not add messages to assertAccess: the HTTP filter would send them out.
+  @UseGuards(WsThrottlerGuard)
+  @Throttle(WS_JOIN_THROTTLE)
+  @SerializeOptions({ schema: wsAckSchema })
+  @SubscribeMessage(WS_EVENTS.STAFF_JOIN)
+  async staffJoin(
+    @MessageBody() payload: StaffJoinDto,
+    @ConnectedSocket() socket: AppSocket,
+  ): Promise<WsAck> {
+    const room = casinoStaffRoom(payload.casinoId);
+    await socket.join(room);
+    let allowed: boolean;
+    try {
+      allowed = await this.staffAccess.hasStaffAccess(
+        socket.data.user.id,
+        payload.casinoId,
+      );
+    } catch (error) {
+      // DB down...: out of the room, then rethrown untouched (filter -> INTERNAL).
+      await socket.leave(room);
+      throw error;
+    }
+    if (!allowed) {
+      await socket.leave(room);
+      throw new WebSocketsException(
+        'NOT_FOUND',
+        `No staff access for user:${socket.data.user.id} to casino:${payload.casinoId} (casino missing or deleted, not a member, or user deleted)`,
+      );
+    }
+    return { ok: true };
+  }
+
+  // Leave the staff room. Same as table:leave: no check, no ack.
+  @SubscribeMessage(WS_EVENTS.STAFF_LEAVE)
+  async staffLeave(
+    @MessageBody() payload: StaffLeaveDto,
+    @ConnectedSocket() socket: AppSocket,
+  ): Promise<void> {
+    await socket.leave(casinoStaffRoom(payload.casinoId));
   }
 }
