@@ -4,8 +4,9 @@ import { useTranslation } from 'react-i18next';
 import type { FloorReservation, ReservationStatus } from '@transcendence/shared';
 import { Badge, Bouton, ChampSaisie, Notification } from '@/design-system';
 import { useCurrentUser } from '../useCurrentUser';
-import { getReservations } from './api';
-import { formaterHeure, jourCasino } from './dates';
+import { changerReservation, getReservations, type ActionReservation } from './api';
+import {  formaterHeure, jourCasino } from './dates';
+import { cleErreurReservation } from './errors';
 import styles from './Reservations.module.css';
 
 function variante(status: ReservationStatus): 'neutre' | 'info' | 'alerte' {
@@ -25,6 +26,10 @@ export function CasinoReservationsPage() {
 	const [reservations, setReservations] = useState<FloorReservation[] | null>(null);
 	const [erreurChargement, setErreurChargement] = useState(false);
 
+	const [maintenant, setMaintenant] = useState(() => new Date());
+	const [erreurAction, setErreurAction] = useState<string | null>(null);
+	const [occupe, setOccupe] = useState(false);
+
 	useEffect(() => {
 		let annule = false;
 
@@ -35,6 +40,7 @@ export function CasinoReservationsPage() {
 				const liste = await getReservations(casinoId, jour);
 				if (!annule)
 					setReservations(liste);
+					setMaintenant(new Date());
 			}
 			catch {
 				if (!annule)
@@ -46,8 +52,39 @@ export function CasinoReservationsPage() {
 	},
 	[casinoId, jour]);
 
+	useEffect(() => {
+		const minuteur = setInterval(() => setMaintenant(new Date()), 60 * 100);
+		return () => clearInterval(minuteur);
+	}, []);
+
 	if (!user)
 		return null;
+
+	const estAujourdhui = jour === jourCasino(maintenant);
+
+	async function recharger() {
+		try {
+			setReservations(await getReservations(casinoId, jour));
+		}
+		catch {
+			//garder ancienne liste
+		}
+	}
+
+	async function agir(r: FloorReservation, action: ActionReservation) {
+		if (action === 'no-show' && !window.confirm(t('adminCasinoSchema.reservationsCasino.confirmerAbsent', {pseudo: r.user.pseudo})))
+			return;
+		setErreurAction(null);
+		setOccupe(true);
+		try {
+			await changerReservation(casinoId, r.id, action);
+		}
+		catch (err) {
+			setErreurAction(t(cleErreurReservation(err, action)));
+		}
+		await recharger();
+		setOccupe(false);
+	}
 
 	return (
 		<section className={styles.page}>
@@ -74,6 +111,7 @@ export function CasinoReservationsPage() {
 				</Bouton>
 			</div>
 
+			{erreurAction && <Notification variante="erreur">{erreurAction}</Notification>}
 			{erreurChargement && (
 				<Notification variante="erreur">{t('admin.reservationsCasino.erreurChargement')}</Notification>
 			)}
@@ -96,6 +134,28 @@ export function CasinoReservationsPage() {
 							<Badge variante={variante(r.status)}>
 								{t(`admin.reservationsCasino.statut.${r.status}`)}
 							</Badge>
+
+							<div className={styles.actions}>
+								{r.status === 'CONFIRMED' && estAujourdhui && (
+									<Bouton
+									disabled={occupe}
+									aria-label={t('admin.reservationsCasino.installerQui', {pseudo: r.user.pseudo})}
+									onClick={() => agir(r, 'seat')}
+									>
+										{t('admin.reservationsCasino.installerQui', {pseudo: r.user.pseudo})}
+									</Bouton>
+									)}
+									{r.status === 'SEATED' && (
+										<Bouton
+											variante="secondaire"
+											disabled={occupe}
+											aria-label={t('admin.reservationsCasino.departQui', {pseudo: r.user.pseudo})}
+											onClick={() => agir(r, 'leave')}
+										>
+											{t('admin.reservationsCasino.depart')}
+										</Bouton>
+									)}
+							</div>
 						</li>
 					))}
 				</ul>
