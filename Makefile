@@ -11,8 +11,16 @@ TESTBACK = docker compose run --build --rm backend npm test && docker compose ru
 TESTFRONT = docker compose run --build --rm frontend npm test -- --run
 SEED = $(COMPOSE) exec -T db sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -v ON_ERROR_STOP=1' < backend/prisma/seed/seed_dev.sql
 BACKUP = tmp=$$(mktemp backups/en_cours.XXXXXX) && $(COMPOSE) exec -T db sh -c 'pg_dump -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' > "$$tmp" && mv "$$tmp" ./backups/mydatabase_$$(date -u +%Y%m%d_%H%M%S).bak
+ROOTLESS := $(findstring rootless,$(shell docker info -f '{{.SecurityOptions}}' 2>/dev/null))
+
+ifneq ($(ROOTLESS),)
+export HOST_UID := 0
+export HOST_GID := 0
+else
 export HOST_UID := $(shell id -u)
 export HOST_GID := $(shell id -g)
+endif
+
 
 # Colors
 GREEN = \033[0;32m
