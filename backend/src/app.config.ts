@@ -8,9 +8,11 @@ import { missingResponseSchema } from './common/missing-response.schema';
 import cookieParser from 'cookie-parser';
 import { collectDefaultMetrics } from '@prometheus-io/client';
 import { API_PREFIX } from './common/routes';
+import { httpMetricsMiddleware } from './metrics/http-metrics.middleware';
 
 let metricsCollected = false;
 export function configureApp(app: NestExpressApplication) {
+  app.use(httpMetricsMiddleware);
   if (!metricsCollected) {
     collectDefaultMetrics();
     metricsCollected = true;

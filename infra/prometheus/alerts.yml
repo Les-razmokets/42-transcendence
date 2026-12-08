@@ -1,0 +1,38 @@
+groups:
+- name: alerts
+  rules:
+  - alert: HighRequestLatency
+    expr: histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{route!~"/api/(health|metrics)"}[5m]))) > 0.5
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary:  "P95 latency greater than 0.5 s for the past 5 minutes"
+  - alert: HighErrorRate
+    expr: sum(rate(http_request_duration_seconds_count{route!~"/api/(health|metrics)", status_code=~"5.."}[1m])) / sum(rate(http_request_duration_seconds_count{route!~"/api/(health|metrics)"}[1m])) > 0.05
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: "More than 5% of responses are 5xx errors for the past 5 minutes "
+  - alert: BackendDown
+    expr: up{job="backend"} == 0
+    for: 5m
+    labels:
+      severity: critical
+    annotations:
+      summary: "The backend has stopped responding"
+  - alert: PostgresExporterDown
+    expr: up{job="postgres"} == 0
+    for: 5m
+    labels:
+      severity: critical
+    annotations:
+      summary: "Postgres exporter has stopped responding"
+  - alert: DatabaseDown
+    expr: pg_up == 0
+    for: 5m
+    labels:
+      severity: critical
+    annotations:
+      summary: "Database down"

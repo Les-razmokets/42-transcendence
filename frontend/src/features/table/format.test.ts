@@ -5,7 +5,7 @@ import { placesTable } from './format';
 const seat = (seatNumber: number, status: 'FREE' | 'OCCUPIED') => ({ id: `s${seatNumber}`, seatNumber, status });
 
 const table = (seats: Table['seats']): Table => ({
-    id: 't1', casinoId: 'c1', name: 'Table 1', smallBlind: 100, bigBlind: 200,
+    id: 't1', casinoId: 'c1', name: 'Table 1', smallBlind: 1, bigBlind: 2,
     maxSeats: seats.length, status: 'OPEN', moneyOnTable: 0, seats, variant: 'TEXAS_HOLDEM',
 });
 

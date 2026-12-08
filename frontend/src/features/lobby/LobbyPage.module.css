@@ -1,10 +1,23 @@
+.lobby {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-24);
+    padding: var(--marge-page-desktop);
+}
+
+.filtres {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--espace-12);
+}
+
 .grille {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: var(--espace-24);
     list-style: none;
     margin: 0;
-    padding: var(--marge-page-desktop);
+    padding: 0;
 }
 
 @media (max-width: 1024px) {
@@ -14,8 +27,11 @@
 }
 
 @media (max-width: 640px) {
+    .lobby {
+        padding: var(--marge-page-mobile);
+    }
+
     .grille {
         grid-template-columns: 1fr;
-        padding: var(--marge-page-mobile);
     }
 }
