@@ -1,23 +1,9 @@
-export const ANONYMIZE_METADATA_KEY = Symbol('ANONYMIZE_FIELDS');
+import 'reflect-metadata';
 
-type AnonymizePlaceholder<T = any, IdType = string> =
-  | T
-  | ((userId: IdType) => T);
+export const ANONYMIZE_KEY = Symbol('anonymize:placeholder');
 
-type AnonymizeMap = Record<string, AnonymizePlaceholder>;
-
-export function Anonymize<T = any>(
-  placeholder: AnonymizePlaceholder<T>,
-): PropertyDecorator {
-  return (target: object, propertyKey: string | symbol) => {
-    const existingFields: AnonymizeMap = Reflect.getOwnMetadata(ANONYMIZE_METADATA_KEY, target) ?? {}
-    Reflect.defineMetadata(
-      ANONYMIZE_METADATA_KEY,
-      {
-        ...existingFields,
-        [propertyKey]: placeholder,
-      },
-      target,
-    );
+export function Anonymize(placeholder: string): PropertyDecorator {
+  return (target, propertyKey) => {
+    Reflect.defineMetadata(ANONYMIZE_KEY, placeholder, target, propertyKey);
   };
 }
