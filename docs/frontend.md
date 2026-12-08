@@ -46,7 +46,7 @@ Point important : c'est **le navigateur** qui appelle le backend, pas le contene
 | **Vite 8** | Serveur de dev (hot-reload) et build | `vite.config.ts` |
 | **CSS Modules** | Styles isolés par composant | Fichiers `*.module.css` |
 | **React Router** | Pages et URL | À venir dans `features/` |
-| **i18next** + **react-i18next** | Traductions | À venir dans `lib/` |
+| **i18next** + **react-i18next** + **i18next-browser-languagedetector** | Traductions FR / EN / DE, détection de la langue | `lib/i18n.ts`, `locales/*.json` |
 | **Three.js** + **React Three Fiber** + **Drei** | Table de poker en 3D | `src/three/` |
 | **GSAP** | Animations de caméra | `src/three/` |
 | **qrcode.react** | QR code de réservation | Primitive `QrCode` |
@@ -108,7 +108,7 @@ frontend/
 
 - **Client API** : un wrapper autour de `fetch` qui connaît l'URL du backend, ajoute le token et convertit les erreurs HTTP.
 - **Client WebSocket** : connexion temps réel (lobby, table, réservations).
-- **i18n** : initialisation d'i18next.
+- **i18n** : initialisation d'i18next (`lib/i18n.ts`). Voir § 9.1.
 - **Formateurs** : prix, dates, durées.
 - **Validateurs** : e-mail, mot de passe.
 
@@ -448,6 +448,17 @@ export const Actif: StoryObj<typeof Onglet> = { args: { actif: true } };
 | **Lint** | `npm run lint` avant chaque commit. |
 | **TypeScript** | `noUnusedLocals` et `noUnusedParameters` sont actifs : une variable inutilisée casse le build. |
 | **Dépendances** | Voir [`frontend/README.md`](../frontend/README.md#-ajouter-une-dépendance) : on prévient l'équipe, puis `npm ci`, jamais `npm install`. |
+
+### 9.1 Traductions (i18n)
+
+- **Aucun texte affiché en dur.** Tout ce que l'utilisateur lit (JSX, `aria-label`, `placeholder`, `alt`, `title`, messages d'erreur) passe par `t('section.cle')`. Exceptions assumées : le nom du site, les noms des langues dans le sélecteur (chacune écrite dans sa propre langue) et les valeurs métier qui ne se traduisent pas (`Texas Hold'em`, `CHF`).
+- **Trois fichiers, mêmes clés** : `locales/fr.json`, `en.json`, `de.json`. Une clé ajoutée dans l'un doit l'être dans les trois, avec les mêmes `{{variables}}` et les mêmes pluriels `_one` / `_other`. `locales/locales.test.ts` fait échouer la CI sinon.
+- **Les clés sont en français** et rangées par page (`connexion`, `lobby`, `admin`…). Un texte utilisé sur plusieurs pages va dans la section partagée `commun`.
+- **Ton** : tutoiement en français, *du* en allemand.
+- **Langue choisie** : détectée au premier chargement (langue du navigateur), sinon anglais. Le choix de l'utilisateur est gardé dans `localStorage` (clé `i18nextLng`). `<html lang>` suit la langue courante.
+- **Le design system ne traduit pas** : ses composants reçoivent leur texte en props, c'est la page qui appelle `t()`.
+- **Messages du backend** : jamais affichés tels quels. La page choisit un message traduit selon le statut HTTP.
+- **Tests** : `vitest.setup.ts` remet le français avant chaque test, les tests existants cherchent donc du texte français. Les tests i18n lisent le texte attendu dans les JSON (`src/test/i18n-outils.ts`).
 
 ---
 
