@@ -136,6 +136,8 @@
 		"titreModification": "Modifier la table",
 		"supprimer": "Supprimer la table",
 		"confirmerSuppression": "Supprimer {{nom}} ? Cette action est définitive.",
+		"titreSuppression": "Supprimer la table ?",
+		"confirmerSupprimer": "Supprimer",
 		"erreurPlace": "Impossible de changer cette place : la table est en pause, une réservation arrive bientôt, ou un joueur avec réservation y est assis (à gérer depuis l'écran Réservations).",
 		"erreurModification": "Impossible de retirer des places : certaines sont occupées ou réservées.",
 		"erreurSuppression": "Impossible de supprimer la table : des places sont occupées ou réservées."

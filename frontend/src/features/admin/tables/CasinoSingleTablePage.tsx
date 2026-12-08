@@ -12,6 +12,7 @@ import { cleErreurTable, type ActionTable } from './errors';
 import { enCentimes, versChamps } from './formulaire';
 import { FormulaireTable } from './FormulaireTable';
 import { PlacesTable, type Place } from './PlacesTable';
+import { ModaleConfirmation } from '../ModaleConfirmation';
 import styles from './Tables.module.css';
 
 export function CasinoSingleTablePage() {
@@ -33,6 +34,7 @@ export function CasinoSingleTablePage() {
 	const [argentEnregistre, setArgentEnregistre] = useState(false);
 
 	const [formulaireOuvert, setFormulaireOuvert] = useState(false);
+	const [confirmation, setConfirmation] = useState(false);
 
 	useEffect(() => {
 		let annule = false;
@@ -148,12 +150,9 @@ export function CasinoSingleTablePage() {
 	}
 
 	async function supprimer() {
-		if (!table)
-			return;
-		if (!window.confirm(t('admin.pageTable.confirmerSuppression', {nom: table.name})))
-			return;
-
+		setConfirmation(false);
 		setErreurAction(null);
+
 		setOccupe(true);
 		try {
 			await deleteTable(casinoId, tableId);
@@ -245,7 +244,7 @@ export function CasinoSingleTablePage() {
 								type="button"
 								variante="accent"
 								disabled={occupe}
-								onClick={supprimer}
+								onClick={() => setConfirmation(true)}
 							>
 								{t('admin.pageTable.supprimer')}
 							</Bouton>
@@ -265,6 +264,16 @@ export function CasinoSingleTablePage() {
 							setErreurAction(null);
 							setTable(await updateTable(casinoId, tableId, config));
 						}}
+					/>
+				)}
+				{canManageCasino(access) && confirmation && (
+					<ModaleConfirmation
+						titre={t('admin.pageTable.titreSuppression')}
+						message={t('admin.pageTable.confirmerSuppression', {nom: table.name})}
+						libelleConfirmer={t('admin.pageTable.confirmerSupprimer')}
+						libelleAnnuler={t('admin.ecranTables.annuler')}
+						onConfirmer={supprimer}
+						onAnnuler={() => setConfirmation(false)}
 					/>
 				)}
 				</>

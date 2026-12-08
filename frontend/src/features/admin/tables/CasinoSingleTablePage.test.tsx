@@ -75,7 +75,6 @@ describe('CasinoSingleTablePage', () => {
     vi.mocked(updateTableState).mockReset();
     vi.mocked(deleteTable).mockReset();
     utilisateur = currentUserMock;
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
   });
 
   it('affiche la table, ses places et l argent en francs', async () => {
@@ -203,27 +202,35 @@ describe('CasinoSingleTablePage', () => {
   it('supprime la table apres confirmation et revient a la liste', async () => {
     vi.mocked(deleteTable).mockResolvedValue(undefined);
     renderPage();
+    const user = userEvent.setup();
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Supprimer la table' }));
+    await user.click(await screen.findByRole('button', { name: 'Supprimer la table' }));
+    const fenetre = screen.getByRole('dialog');
+    expect(within(fenetre).getByText('Supprimer Table 1 ? Cette action est définitive.')).toBeInTheDocument();
+    await user.click(within(fenetre).getByRole('button', { name: 'Supprimer' }));
 
     expect(deleteTable).toHaveBeenCalledWith('casino-1', 't1');
     expect(await screen.findByText('Liste des tables')).toBeInTheDocument();
   });
 
   it("ne supprime rien si on annule la confirmation", async () => {
-    vi.mocked(window.confirm).mockReturnValue(false);
     renderPage();
+    const user = userEvent.setup();
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Supprimer la table' }));
+    await user.click(await screen.findByRole('button', { name: 'Supprimer la table' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Annuler' }));
 
     expect(deleteTable).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('explique un refus de suppression (409)', async () => {
     vi.mocked(deleteTable).mockRejectedValue(new ApiError(409, 'Conflict'));
     renderPage();
+    const user = userEvent.setup();
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Supprimer la table' }));
+    await user.click(await screen.findByRole('button', { name: 'Supprimer la table' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Supprimer' }));
 
     expect(
       await screen.findByText('Impossible de supprimer la table : des places sont occupées ou réservées.'),
