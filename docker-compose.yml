@@ -125,7 +125,7 @@ services:
       - POSTGRES_DB=${POSTGRES_DB}
       - POSTGRES_USER=${POSTGRES_USER}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
-      - METRICS_DB_PASSWORD=${METRICS_DB_PASSWORD:?METRICS_DB_PASSWORD manquant dans .env}
+      - METRICS_DB_PASSWORD=${METRICS_DB_PASSWORD:?METRICS_DB_PASSWORD is missing in .env}
     volumes:
       - ./scripts/create-monitoring-role.sh:/create-monitoring-role.sh:ro
     command: [ "sh", "/create-monitoring-role.sh" ]
