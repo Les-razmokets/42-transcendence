@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { User, Prisma } from '../generated/prisma/client';
-import { UserInfo } from './users.struct';
+import { UserInfo } from './utils/users.struct';
 import { MyProfileWithMembershipsInput } from '@transcendence/shared';
 
 @Injectable()
