@@ -39,8 +39,8 @@ describe('details', () => {
     expect(details(table({ variant: 'OMAHA' }), t)).toMatch(/^PLO /);
   });
 
-  it('convertit les blinds de centimes en francs (y compris les décimales)', () => {
-    expect(details(table({ smallBlind: 50, bigBlind: 100 }), t)).toMatch(/^NLH 0\.5\/1 · /);
+  it('affiche les blinds telles quelles : elles sont déjà en francs', () => {
+    expect(details(table({ smallBlind: 5, bigBlind: 10 }), t)).toMatch(/^NLH 5\/10 · /);
   });
 
   it('met « libre » au singulier quand il reste une seule place', () => {
