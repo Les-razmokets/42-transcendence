@@ -5,7 +5,7 @@ import type { FloorReservation, ReservationStatus } from '@transcendence/shared'
 import { Badge, Bouton, ChampSaisie, Notification } from '@/design-system';
 import { useCurrentUser } from '../useCurrentUser';
 import { changerReservation, getReservations, type ActionReservation } from './api';
-import {  formaterHeure, jourCasino } from './dates';
+import {  arriveePassee, formaterHeure, jourCasino } from './dates';
 import { cleErreurReservation } from './errors';
 import styles from './Reservations.module.css';
 
@@ -53,7 +53,7 @@ export function CasinoReservationsPage() {
 	[casinoId, jour]);
 
 	useEffect(() => {
-		const minuteur = setInterval(() => setMaintenant(new Date()), 60 * 100);
+		const minuteur = setInterval(() => setMaintenant(new Date()), 60 * 1000);
 		return () => clearInterval(minuteur);
 	}, []);
 
@@ -72,7 +72,7 @@ export function CasinoReservationsPage() {
 	}
 
 	async function agir(r: FloorReservation, action: ActionReservation) {
-		if (action === 'no-show' && !window.confirm(t('adminCasinoSchema.reservationsCasino.confirmerAbsent', {pseudo: r.user.pseudo})))
+		if (action === 'no-show' && !window.confirm(t('admin.reservationsCasino.confirmerAbsent', {pseudo: r.user.pseudo})))
 			return;
 		setErreurAction(null);
 		setOccupe(true);
@@ -142,8 +142,18 @@ export function CasinoReservationsPage() {
 									aria-label={t('admin.reservationsCasino.installerQui', {pseudo: r.user.pseudo})}
 									onClick={() => agir(r, 'seat')}
 									>
-										{t('admin.reservationsCasino.installerQui', {pseudo: r.user.pseudo})}
+										{t('admin.reservationsCasino.installer')}
 									</Bouton>
+									)}
+									{r.status === 'CONFIRMED' && arriveePassee(r.arrivalAt, maintenant) && (
+										<Bouton
+											variante="secondaire"
+											disabled={occupe}
+											aria-label={t('admin.reservationsCasino.absentQui', {pseudo: r.user.pseudo})}
+											onClick={() => agir(r, 'no-show')}
+										>
+											{t('admin.reservationsCasino.absent')}
+										</Bouton>
 									)}
 									{r.status === 'SEATED' && (
 										<Bouton
