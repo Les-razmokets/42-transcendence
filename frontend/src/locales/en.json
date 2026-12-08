@@ -44,7 +44,8 @@
     "erreurTropDeTentatives": "Too many attempts, try again in a minute.",
     "erreurServeur": "Something went wrong, try again later.",
     "erreurPseudoUtilise": "This username is already taken",
-    "erreurPseudo42": "Usernames starting with “42” are reserved for 42 accounts."
+    "erreurPseudo42": "Usernames starting with “42” are reserved for 42 accounts.",
+    "erreurDonnees" : "The information sent is invalid."
   },
   "inscription42": {
     "titre": "Complete your sign-up",
@@ -180,7 +181,10 @@
     "langue": "Language"
   },
   "introuvable": {
-    "titre": "Page not found.",
+    "titre": "Page not found."
+  },
+  "erreur": {
+    "message": "Something went wrong.",
     "lien": "Back to home."
   }
 }

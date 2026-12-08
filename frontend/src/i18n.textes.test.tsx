@@ -9,7 +9,7 @@ import i18n from '@/lib/i18n';
 import { ApiError } from '@/lib/api';
 import { RegisterPage } from '@/features/auth/RegisterPage';
 import { AdminHomePage } from '@/features/admin/AdminPages';
-import { NotFoundPage } from './features/NotFoundPage';
+import { ErreurPage } from './features/erreur/ErreurPage';
 import { inscription } from '@/features/auth/api';
 import { LANGUES, CLE_BRUTE, valeur } from '@/test/i18n-outils';
 
@@ -37,7 +37,7 @@ describe("page d'erreur (errorElement)", () => {
 
   function afficherErreur() {
     const router = createMemoryRouter(
-      [{ path: '/', element: <Explose />, errorElement: <NotFoundPage /> }],
+      [{ path: '/', element: <Explose />, errorElement: <ErreurPage /> }],
       { initialEntries: ['/'] },
     );
     return render(<RouterProvider router={router} />);

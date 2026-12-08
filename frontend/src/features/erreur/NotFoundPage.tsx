@@ -8,7 +8,7 @@ export function NotFoundPage() {
     <>
       <h1>404</h1>
       <p>{t('introuvable.titre')}</p>
-      <Link to="/">{t('introuvable.lien')}</Link>
+      <Link to="/">{t('erreur.lien')}</Link>
     </>
   );
 }

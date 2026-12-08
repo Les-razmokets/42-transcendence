@@ -44,7 +44,8 @@
     "erreurTropDeTentatives": "Trop de tentatives, réessaie dans une minute.",
     "erreurServeur": "Une erreur est survenue, réessaie plus tard.",
     "erreurPseudoUtilise": "Ce pseudo est déjà utilisé",
-    "erreurPseudo42": "Les pseudos qui commencent par « 42 » sont réservés aux comptes 42."
+    "erreurPseudo42": "Les pseudos qui commencent par « 42 » sont réservés aux comptes 42.",
+    "erreurDonnees" : "Les informations envoyées sont invalides."
   },
   "inscription42": {
     "titre": "Finaliser ton inscription",
@@ -180,7 +181,10 @@
     "langue": "Langue"
   },
   "introuvable": {
-    "titre": "Page introuvable.",
+    "titre": "Page introuvable."
+  },
+  "erreur": {
+    "message": "Un problème est survenu.",
     "lien": "Retour à l'accueil."
   }
 }

@@ -44,7 +44,9 @@
     "erreurTropDeTentatives": "Zu viele Versuche, versuch es in einer Minute erneut.",
     "erreurServeur": "Ein Fehler ist aufgetreten, versuch es später erneut.",
     "erreurPseudoUtilise": "Dieser Benutzername ist bereits vergeben",
-    "erreurPseudo42": "Benutzernamen, die mit „42“ beginnen, sind 42-Konten vorbehalten."
+    "erreurPseudo42": "Benutzernamen, die mit „42“ beginnen, sind 42-Konten vorbehalten.",
+    "erreurDonnees": "Die übermittelten Informationen sind ungültig."
+
   },
   "inscription42": {
     "titre": "Registrierung abschließen",
@@ -180,7 +182,10 @@
     "langue": "Sprache"
   },
   "introuvable": {
-    "titre": "Seite nicht gefunden.",
-    "lien": "Zurück zur Startseite"
+    "titre": "Seite nicht gefunden."
+  },
+  "erreur": {
+    "message": "Etwas ist schiefgegangen.",
+    "lien": "Zurück zur Startseite."
   }
 }

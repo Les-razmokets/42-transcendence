@@ -20,7 +20,7 @@ export function AdminHomePage() {
           {user.memberships.map((m) => (
             <li key={m.casinoId}>
               <Link to={`/admin/casinos/${m.casinoId}`} className={styles.lien}>
-                {m.casinoName} · {m.role}
+                {m.casinoName} · {t(`admin.membres.role.${m.role}`)}
               </Link>
             </li>
           ))}

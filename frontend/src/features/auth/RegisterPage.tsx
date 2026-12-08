@@ -74,7 +74,7 @@ export function RegisterPage() {
             else if (err instanceof ApiError && err.status === 429)
                 setErreurServeur(t('inscription.erreurTropDeTentatives'));
             else if (err instanceof ApiError && err.status === 400)
-                setErreurServeur(err.message);
+                setErreurServeur(t('inscription.erreurDonnees'));
             else
                 setErreurServeur(t('inscription.erreurServeur'));
         } finally {
