@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import {
-  centimesEnTexte,
   enCentimes,
   enFrancs,
   placesMax,
@@ -51,13 +50,6 @@ describe('enCentimes', () => {
     expect(enCentimes('abc')).toBeNull();
     expect(enCentimes('-1')).toBeNull();
     expect(enCentimes('1.555')).toBeNull();
-  });
-});
-
-describe('centimesEnTexte', () => {
-  it('convertit des centimes en francs, sans unite', () => {
-    expect(centimesEnTexte(450000)).toBe('4500');
-    expect(centimesEnTexte(150)).toBe('1.5');
   });
 });
 

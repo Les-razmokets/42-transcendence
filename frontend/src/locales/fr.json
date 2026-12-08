@@ -173,7 +173,14 @@
     "placesLibres_other": "{{count}} libres",
     "aucuneTable": "Aucune table ouverte pour le moment.",
     "erreurChargement": "Impossible de charger les tables, réessaie plus tard.",
-    "enJeu": "{{montant}} en jeu"
+    "enJeu": "{{montant}} en jeu",
+    "filtres": {
+      "titre": "Filtrer les tables",
+      "casino": "Tous les casinos",
+      "jeu": "Tous les jeux",
+      "blindes": "Toutes les blinds",
+      "aucunResultat": "Aucune table ne correspond à ces filtres."
+    }
   },
   "entete": {
     "monCompte": "Mon compte"
@@ -190,7 +197,33 @@
     },
     "seLever": "Changer de place",
     "confirmer": "Confirmer la place {{place}}",
-    "titrePlace": "Place {{place}} · {{table}}"
+    "titrePlace": "Place {{place}} · {{table}}",
+    "buyIn": {
+      "titre": "Choisis ton buy-in",
+      "borneMin": "Min {{montant}}",
+      "borneMax": "Max {{montant}}",
+      "min": "Min · {{montant}}",
+      "mid": "Moitié · {{montant}}",
+      "max": "Max · {{montant}}",
+      "continuer": "Continuer vers le paiement",
+      "arrivee": "Heure d'arrivée"
+    },
+    "paiement": {
+      "titre": "Confirmer et payer",
+      "casino": "Casino",
+      "place": "Place",
+      "valeurPlace": "{{table}} · Place {{place}}",
+      "blinds": "Blinds",
+      "buyIn": "Buy-in",
+      "annulation": "Annulation gratuite jusqu'à 2 h avant la partie. Tes jetons t'attendent à l'accueil poker.",
+      "retour": "retour",
+      "gardee": "Ta place est gardée jusqu'à {{heure}}. Passé ce délai, la réservation expire sans frais.",
+      "payer": "Payer {{montant}}",
+      "erreur": "Le paiement n'a pas abouti, réessaie.",
+      "erreurConflit": "Impossible de réserver : la place vient d'être prise, ou tu as déjà une réservation ce jour-là.",
+      "erreurDemande": "Réservation refusée : choisis une autre heure d'arrivée.",
+      "erreurEnAttente": "Tu as une réservation en attente de paiement (place {{place}} · {{heure}}). Reprends-la avec la même place et la même heure, ou attends {{fin}} pour en faire une autre."
+    }
   },
   "statut": {
     "titre": "État des services",
@@ -200,5 +233,15 @@
     "ok": "opérationnel",
     "panne": "en panne",
     "inconnu": "inconnu"
+  },
+  "confirmation": {
+    "surtitre": "Réservation confirmée",
+    "titre": "À bientôt au {{casino}}",
+    "qr": "QR code de ta réservation",
+    "reference": "Réf. {{ref}}",
+    "consigne": "Présente ce QR code à l'accueil poker pour récupérer tes jetons.",
+    "place": "Place",
+    "buyIn": "Buy-in payé",
+    "mesReservations": "Voir mes réservations"
   }
 }

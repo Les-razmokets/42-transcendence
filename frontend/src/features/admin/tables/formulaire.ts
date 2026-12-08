@@ -1,6 +1,5 @@
 import type { PokerVariant, Table } from "@transcendence/shared";
 import type { ConfigTable } from "./api";
-import { formaterBlinde } from '@/lib/format';
 
 export type ChampsTable = {
 	nom: string;
@@ -41,10 +40,6 @@ export function enCentimes(texte: string): number | null {
 	return centimes;
 }
 
-export function centimesEnTexte(centimes: number): string {
-	return String(centimes / 100);
-}
-
 export function validerTable(champs: ChampsTable): ErreursTable {
 	const e: ErreursTable = {};
 
@@ -81,8 +76,8 @@ export function versChamps(table: Table): ChampsTable {
 	return {
 		nom: table.name,
 		variante: table.variant,
-		petiteBlinde: formaterBlinde(table.smallBlind),
-		grosseBlinde: formaterBlinde(table.bigBlind),
+		petiteBlinde: String(table.smallBlind),
+		grosseBlinde: String(table.bigBlind),
 		places: String(table.maxSeats),
 	};
 }

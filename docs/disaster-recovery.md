@@ -105,4 +105,4 @@ Si la restauration échoue, la base actuelle n'est pas remplacée tant que la sa
 - Avec une sauvegarde par jour, on peut perdre jusqu'à 24 h de données.
 - Chaque redémarrage du service `backup` crée une sauvegarde. Plusieurs redémarrages rapprochés réduisent donc la période couverte par les 30 fichiers.
 - Un problème découvert trop tard (au-delà d'environ 30 jours) ne peut plus être réparé : toutes les sauvegardes le contiennent.
-- La détection est manuelle : il n'y a pas encore d'alerte automatique.
+- L'alerte Prometheus `DatabaseDown` détecte une base arrêtée (voir [`monitoring.md`](monitoring.md)), mais ne prévient personne : il faut aller voir http://localhost:9090/alerts. Des données effacées ou fausses ne sont pas détectées.

@@ -8,15 +8,15 @@ import { AccountPage } from './features/account/AccountPage';
 import { NotFoundPage } from './features/NotFoundPage';
 import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage';
 import { SafeRoute } from './SafeRoute';
-import { chargerTable } from './features/table/loader';
+import { loadTable } from './features/table/loader';
 import { CasinoTablesPage } from './features/admin/tables/CasinoTablesPage';
 import { CasinoSingleTablePage } from './features/admin/tables/CasinoSingleTablePage';
 import { CasinoMembersPage } from './features/admin/members/CasinoMembersPage';
 import { StatusPage } from './features/status/StatusPage';
-
 import { AdminLayout } from './features/admin/AdminLayout';
 import { CasinoLayout } from './features/admin/CasinoLayout';
 import { SignupFortyTwoPage } from './features/auth/SignupFortyTwoPage';
+import { ConfirmationPage } from './features/account/ConfirmationPage';
 import {
   AdminHomePage,
   CasinosPage,
@@ -45,9 +45,10 @@ export const router = createBrowserRouter([
             children: [
               { index: true, element: <LobbyPage /> },
               { path: 'account', element: <AccountPage /> },
+              { path: 'reservations/:reservationId', element: <ConfirmationPage />},
             ],
           },
-          { path: 'tables/:tableId', element: <TablePage />, loader: chargerTable },
+            { path: 'casinos/:casinoId/tables/:tableId', element: <TablePage />, loader: loadTable },
         ],
       },
 
