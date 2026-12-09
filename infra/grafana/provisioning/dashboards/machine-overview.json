@@ -9,46 +9,52 @@
         "to": "now"
     },
     "panels": [
+    {
+        "id": 1,
+        "title": "Disk",
+        "type": "bargauge",
+        "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 0
+        },
+        "targets": [
         {
-            "id": 1,
-            "title": "Disk Usage",
-            "type": "bargauge",
-            "gridPos": {
-                "h": 8,
-                "w": 12,
-                "x": 0,
-                "y": 0
-            },
-            "targets": [
-                {
-                    "expr": "100 - ((node_filesystem_avail_bytes * 100) / node_filesystem_size_bytes)",
-                    "legendFormat": "{{mountpoint}}",
-                    "refId": "A"
-                }
-            ],
+            "expr": "100 - ((node_filesystem_avail_bytes * 100) / node_filesystem_size_bytes)",
+            "legendFormat": "{{mountpoint}}",
+            "refId": "A"
+        }
+        ],
+        "fieldConfig": {
             "defaults": {
                 "unit": "percent",
                 "min": 0,
                 "max": 100,
-                "fieldConfig": {
-                    "thresholds": {
-                        "mode": "absolute",
-                        "steps": [
-                            {
-                                "color": "green",
-                                "value": null
-                            },
-                            {
-                                "color": "red",
-                                "value": 90
-                            }
-                        ]
+                "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                    {
+                        "color": "green",
+                        "value": null
                     },
-                    "color": {
-                        "mode": "thresholds"
+                    {
+                        "color": "red",
+                        "value": 90
                     }
+                    ]
+                },
+                "color": {
+                    "mode": "thresholds"
                 }
             }
         }
+    },
+    {
+        "id": 2,
+        "title:": "CPU",
+        "type": "timeseries",
+        ""
+    }
     ]
 }
