@@ -10,6 +10,7 @@ import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage';
 import { SafeRoute } from './SafeRoute';
 import { loadTable } from './features/table/loader';
 import { CasinoTablesPage } from './features/admin/tables/CasinoTablesPage';
+import { CasinoSingleTablePage } from './features/admin/tables/CasinoSingleTablePage';
 import { CasinoMembersPage } from './features/admin/members/CasinoMembersPage';
 import { StatusPage } from './features/status/StatusPage';
 import { CasinoSettingsPage } from './features/admin/settings/CasinoSettingsPage';
@@ -20,7 +21,6 @@ import { ConfirmationPage } from './features/account/ConfirmationPage';
 import {
   AdminHomePage,
   CasinosPage,
-  CasinoTablePage,
   CasinoReservationsPage,
 } from './features/admin/AdminPages';
 
@@ -69,7 +69,7 @@ export const router = createBrowserRouter([
             element: <CasinoLayout />,
             children: [
               { index: true, element: <CasinoTablesPage /> },
-              { path: 'tables/:tableId', element: <CasinoTablePage /> },
+              { path: 'tables/:tableId', element: <CasinoSingleTablePage /> },
               { path: 'reservations', element: <CasinoReservationsPage /> },
               { path: 'members', element: <CasinoMembersPage /> },
               { path: 'settings', element: <CasinoSettingsPage /> },

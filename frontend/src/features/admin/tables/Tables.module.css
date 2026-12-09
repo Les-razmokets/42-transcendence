@@ -182,3 +182,60 @@
 	grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
 	gap: var(--espace-16);
   }
+
+.listePlaces {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+	gap: var(--espace-12);
+  }
+
+  .place {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--espace-8);
+	padding: var(--espace-16);
+	background: var(--fond-surface);
+	border: 1px solid var(--bordure-subtile);
+	border-left-width: 4px;
+	border-radius: var(--rayon-m);
+  }
+
+  .placeLibre {
+	border-left-color: var(--chaise-libre);
+  }
+
+  .placeOccupee {
+	border-left-color: var(--chaise-occupee);
+  }
+
+.retour {
+	align-self: flex-start;
+	color: var(--texte-principal);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+  }
+
+  .bloc {
+	display: flex;
+	flex-direction: column;
+	gap: var(--espace-12);
+  }
+
+  .bloc h2 {
+	margin: 0;
+  }
+
+  .formulaireArgent {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: var(--espace-12);
+  }
+
+  .formulaireArgent > :first-child {
+	flex: 1 1 220px;
+  }
