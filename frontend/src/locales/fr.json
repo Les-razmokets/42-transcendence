@@ -91,6 +91,8 @@
 		"absent": "Absent",
 		"absentQui": "Marquer {{pseudo}} absent",
 		"confirmerAbsent": "Marquer {{pseudo}} absent ? Sa réservation sera annulée et remboursée.",
+		"titreAbsent": "Marquer absent ?",
+		"annuler": "Annuler",
 		"erreurChargement": "Impossible de charger les réservations.",
 		"erreurDonnees": "La demande est invalide.",
 		"erreurInterdit": "Tu n'as pas le droit de faire ça.",

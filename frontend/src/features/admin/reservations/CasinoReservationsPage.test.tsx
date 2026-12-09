@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import '@/lib/i18n';
@@ -19,6 +19,17 @@ let utilisateur: MyProfileWithMemberships = currentUserMock;
 vi.mock('@/lib/session/contexte', () => ({
   useSession: () => ({ user: utilisateur, load: false, connect: vi.fn(), disconnect: vi.fn() }),
 }));
+
+// jsdom ne connait pas showModal() / close() de <dialog> : on les imite
+HTMLDialogElement.prototype.showModal = function () {
+	this.setAttribute('open', '');
+};
+HTMLDialogElement.prototype.close = function () {
+	if (!this.hasAttribute('open'))
+	  return;
+	this.removeAttribute('open');
+	this.dispatchEvent(new Event('close'));
+};
 
 // fabrique une reservation, en ne precisant que ce qui change
 function reservation(
@@ -70,7 +81,6 @@ describe('CasinoReservationsPage', () => {
     vi.mocked(getReservations).mockReset().mockResolvedValue(liste);
     vi.mocked(changerReservation).mockReset();
     utilisateur = currentUserMock;
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
   });
 
   afterEach(() => {
@@ -146,13 +156,14 @@ describe('CasinoReservationsPage', () => {
   });
 
   it("n'envoie rien si on annule la confirmation d'absence", async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
     renderPage();
     await screen.findByText('leo');
 
     await userEvent.click(screen.getByRole('button', { name: 'Marquer leo absent' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Annuler' }));
 
     expect(changerReservation).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('marque un joueur absent apres confirmation', async () => {
@@ -162,8 +173,12 @@ describe('CasinoReservationsPage', () => {
 
     vi.mocked(getReservations).mockResolvedValue([lucas, mia, nina]);
     await userEvent.click(screen.getByRole('button', { name: 'Marquer leo absent' }));
+    const fenetre = screen.getByRole('dialog');
+    expect(
+      within(fenetre).getByText('Marquer leo absent ? Sa réservation sera annulée et remboursée.'),
+    ).toBeInTheDocument();
+    await userEvent.click(within(fenetre).getByRole('button', { name: 'Absent' }));
 
-    expect(window.confirm).toHaveBeenCalledWith('Marquer leo absent ? Sa réservation sera annulée et remboursée.');
     expect(changerReservation).toHaveBeenCalledWith('casino-1', 'r-leo', 'no-show');
     await waitFor(() => expect(screen.queryByText('leo')).not.toBeInTheDocument());
   });

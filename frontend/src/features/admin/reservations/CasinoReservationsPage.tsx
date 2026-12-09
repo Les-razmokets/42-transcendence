@@ -8,6 +8,7 @@ import { changerReservation, getReservations, type ActionReservation } from './a
 import {  arriveePassee, formaterHeure, jourCasino } from './dates';
 import { cleErreurReservation } from './errors';
 import styles from './Reservations.module.css';
+import { ModaleConfirmation } from '../ModaleConfirmation';
 
 function variante(status: ReservationStatus): 'neutre' | 'info' | 'alerte' {
 	if (status === 'CONFIRMED')
@@ -29,6 +30,7 @@ export function CasinoReservationsPage() {
 	const [maintenant, setMaintenant] = useState(() => new Date());
 	const [erreurAction, setErreurAction] = useState<string | null>(null);
 	const [occupe, setOccupe] = useState(false);
+	const [aMarquerAbsent, setAMarquerAbsent] = useState<FloorReservation | null>(null);
 
 	useEffect(() => {
 		let annule = false;
@@ -72,8 +74,7 @@ export function CasinoReservationsPage() {
 	}
 
 	async function agir(r: FloorReservation, action: ActionReservation) {
-		if (action === 'no-show' && !window.confirm(t('admin.reservationsCasino.confirmerAbsent', {pseudo: r.user.pseudo})))
-			return;
+		setAMarquerAbsent(null);
 		setErreurAction(null);
 		setOccupe(true);
 		try {
@@ -150,7 +151,7 @@ export function CasinoReservationsPage() {
 											variante="secondaire"
 											disabled={occupe}
 											aria-label={t('admin.reservationsCasino.absentQui', {pseudo: r.user.pseudo})}
-											onClick={() => agir(r, 'no-show')}
+											onClick={() => setAMarquerAbsent(r)}
 										>
 											{t('admin.reservationsCasino.absent')}
 										</Bouton>
@@ -169,6 +170,17 @@ export function CasinoReservationsPage() {
 						</li>
 					))}
 				</ul>
+			)}
+
+			{aMarquerAbsent && (
+				<ModaleConfirmation
+					titre={t('admin.reservationsCasino.titreAbsent')}
+					message={t('admin.reservationsCasino.confirmerAbsent', {pseudo: aMarquerAbsent.user.pseudo})}
+					libelleConfirmer={t('admin.reservationsCasino.absent')}
+					libelleAnnuler={t('admin.reservationsCasino.annuler')}
+					onConfirmer={() => agir(aMarquerAbsent, 'no-show')}
+					onAnnuler={() => setAMarquerAbsent(null)}
+				/>
 			)}
 		</section>
 	);
