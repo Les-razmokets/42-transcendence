@@ -13,6 +13,7 @@ import { CasinoTablesPage } from './features/admin/tables/CasinoTablesPage';
 import { CasinoSingleTablePage } from './features/admin/tables/CasinoSingleTablePage';
 import { CasinoMembersPage } from './features/admin/members/CasinoMembersPage';
 import { StatusPage } from './features/status/StatusPage';
+import { CasinoSettingsPage } from './features/admin/settings/CasinoSettingsPage';
 import { AdminLayout } from './features/admin/AdminLayout';
 import { CasinoLayout } from './features/admin/CasinoLayout';
 import { SignupFortyTwoPage } from './features/auth/SignupFortyTwoPage';
@@ -21,7 +22,6 @@ import {
   AdminHomePage,
   CasinosPage,
   CasinoReservationsPage,
-  CasinoSettingsPage,
 } from './features/admin/AdminPages';
 
 export const router = createBrowserRouter([
