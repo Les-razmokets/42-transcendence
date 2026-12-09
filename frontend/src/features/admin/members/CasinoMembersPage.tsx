@@ -66,9 +66,11 @@ export function CasinoMembersPage() {
 	async function recharger() {
 		try {
 			setMembres(await getMembers(casinoId));
+			setErreurChargement(false);
 		}
 		catch {
 			//garder l'ancienne liste
+			setErreurChargement(true);
 		}
 	}
 

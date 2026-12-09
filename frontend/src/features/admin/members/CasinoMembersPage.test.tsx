@@ -196,4 +196,19 @@ describe('CasinoMembersPage', () => {
 
     expect(await screen.findByText("Tu n'as pas le droit de faire ça.")).toBeInTheDocument();
   });
+  
+  it('previent si la liste ne peut pas etre rechargee', async () => {
+    vi.mocked(removeMember).mockRejectedValue(new ApiError(404, 'Not Found'));
+    renderPage();
+    await screen.findByText('lea');
+
+    // le rechargement qui suit le 404 echoue
+    vi.mocked(getMembers).mockRejectedValue(new ApiError(500, 'boom'));
+    await userEvent.click(screen.getByRole('button', { name: 'Retirer lea' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Retirer' }));
+
+    expect(await screen.findByText('Impossible de charger le personnel.')).toBeInTheDocument();
+    // l'ancienne liste reste affichee
+    expect(screen.getByText('lea')).toBeInTheDocument();
+  });
 });
