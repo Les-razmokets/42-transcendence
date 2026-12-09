@@ -7,10 +7,11 @@ import { ApiError } from '@/lib/api';
 import { formaterPrix } from '@/lib/format';
 import { useCurrentUser } from '../useCurrentUser';
 import { canManageCasino, getCasinoAccess } from '../access';
-import { getTables, updateTableState } from './api';
+import { getTables, updateTableState, createTable } from './api';
 import { cleErreurTable } from './errors';
 import { CarteTableAdmin } from './CarteTableAdmin';
-import { NouvelleTable } from './NouvelleTable';
+import { FormulaireTable } from './FormulaireTable';
+import { TABLE_VIDE } from './formulaire';
 import styles from './Tables.module.css';
 
 export function CasinoTablesPage() {
@@ -70,7 +71,7 @@ export function CasinoTablesPage() {
 			setTables((liste) => liste?.map((x) => (x.id === modifiee.id ? modifiee : x)) ?? null);
 		}
 		catch (err) {
-			setErreurAction(t(cleErreurTable(err)));
+			setErreurAction(t(cleErreurTable(err, 'etat')));
 			if (err instanceof ApiError && (err.status === 404 || err.status === 409))
 				await recharger();
 		}
@@ -146,12 +147,18 @@ export function CasinoTablesPage() {
 				</>
 			)}
 
-			{canManageCasino(access) && (
-				<NouvelleTable
-					open={formulaireOuvert}
-					casinoId={casinoId}
+			{canManageCasino(access) && formulaireOuvert && (
+				<FormulaireTable
+					titre={t('admin.ecranTables.titreFormulaire')}
+					libelleValider={t('admin.ecranTables.creer')}
+					libelleEnCours={t('admin.ecranTables.creation')}
+					initial={TABLE_VIDE}
+					action="creation"
 					onClose={() => setFormulaireOuvert(false)}
-					onCree={ajouterTable}
+					onValider={async (config) => {
+						const table = await createTable(casinoId, config);
+						ajouterTable(table);
+					}}
 				/>
 			)}
 		</section>
