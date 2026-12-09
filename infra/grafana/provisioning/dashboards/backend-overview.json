@@ -27,7 +27,7 @@
     },
     {
       "id": 2,
-      "title": "CPU (taux d'utilisation)",
+      "title": "CPU (taux d'utilisation backend)",
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
       "targets": [
