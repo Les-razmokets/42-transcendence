@@ -55,7 +55,7 @@ Il affiche les 15 dernières minutes et se rafraîchit toutes les 10 s.
 | CPU | Taux d'utilisation CPU du backend |
 | Event loop lag | Retard de la boucle d'événements Node. S'il monte, le backend est bloqué par du code synchrone |
 | Taux de requêtes HTTP | Requêtes par seconde, par route et par code |
-| Taux d'erreur HTTP | Part des réponses 5xx et 4xx |
+| Taux d'erreur HTTP | Part des réponses 5xx (rouge) et 4xx (orange) dans le temps. La ligne rouge horizontale à 5 % est le seuil de l'alerte `HighErrorRate` |
 | Connexions WebSocket actives | Nombre de clients connectés en temps réel |
 | Latence HTTP p95 | 95 % des requêtes répondent en moins de ce temps |
 
@@ -183,10 +183,15 @@ docker compose exec prometheus promtool check config /etc/prometheus/prometheus.
 Générer du trafic sur des routes **non exclues** (adapter le port si `HTTPS_PORT` est différent dans le `.env`, 8443 par défaut) :
 
 ```bash
-for i in $(seq 100); do curl -sk https://localhost:8443/api/users/me > /dev/null; curl -sk https://localhost:8443/api/nonnono > /dev/null; done
+for i in $(seq 100); do curl -sk https://localhost:8443/api/users/me > /dev/null; curl -sk https://localhost:8443/api/nonnono > /dev/null; sleep 1; done
 ```
 
-**Vérification :** dans la minute qui suit, sur Grafana, « Taux de requêtes HTTP » monte (une courbe pour la 401 de `/api/users/me`, une pour la 404) et la part de 4xx monte dans « Taux d'erreur HTTP ».
+Pendant que la boucle tourne (environ 100 s), se connecter à l'application dans le navigateur et naviguer (casinos, tables...) pour produire des réponses 200.
+
+**Vérification :** dans la minute qui suit, sur Grafana, « Taux de requêtes HTTP » monte (une courbe pour la 401 de `/api/users/me`, une pour la 404) et la courbe orange (4xx) de « Taux d'erreur HTTP » monte, entre 0 et 100 %.
+
+> [!NOTE]
+> « Taux d'erreur HTTP » montre une **part** du trafic. Si la boucle tourne seule, sans navigation, presque toutes les requêtes sont des erreurs : la courbe 4xx reste collée à 100 % pendant le test, puis s'arrête (sans trafic, 0 ÷ 0 ne donne aucune valeur). Ce n'est pas un bug d'affichage. Sans connexion, `curl` ne peut pas produire de 200 : même `/api/casinos` répond 401.
 
 Pour lire les métriques brutes, il faut passer par l'intérieur du conteneur (nginx bloque `/api/metrics`) :
 
