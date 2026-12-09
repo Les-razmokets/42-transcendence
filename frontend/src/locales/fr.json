@@ -140,6 +140,25 @@
       "erreurDejaMembre": "Cette personne fait déjà partie du personnel. La liste a été mise à jour.",
       "erreurTropDeTentatives": "Trop de tentatives, réessaie dans une minute.",
       "erreurServeur": "Une erreur est survenue, réessaie plus tard."
+    },
+    "reglagesCasino": {
+      "sousTitre": "Le nom, la ville et l'adresse affichés aux joueurs.",
+      "nom": "Nom du casino",
+      "ville": "Ville",
+      "adresse": "Adresse",
+      "aide": "{{max}} caractères maximum.",
+      "enregistrer": "Enregistrer",
+      "enregistrement": "Enregistrement…",
+      "enregistre": "Réglages enregistrés.",
+      "erreurChargement": "Impossible de charger les réglages du casino.",
+      "erreurObligatoire": "Ce champ est obligatoire.",
+      "erreurTropLong": "Trop long : {{max}} caractères maximum.",
+      "erreurDonnees": "Les informations du casino sont invalides.",
+      "erreurInterdit": "Tu n'as pas le droit de modifier ce casino.",
+      "erreurIntrouvable": "Ce casino n'existe plus.",
+      "erreurConflit": "Ce nom ou cette adresse est déjà utilisé par un autre casino.",
+      "erreurTropDeTentatives": "Trop de tentatives, réessaie dans une minute.",
+      "erreurServeur": "Une erreur est survenue, réessaie plus tard."
     }
   },
   "lobby": {
