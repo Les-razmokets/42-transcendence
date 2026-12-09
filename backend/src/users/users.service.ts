@@ -7,10 +7,22 @@ import { PrismaService } from '../prisma/prisma.service';
 import { User, Prisma } from '../generated/prisma/client';
 import { UserInfo } from './utils/users.struct';
 import { MyProfileWithMembershipsInput } from '@transcendence/shared';
+import { UsersCreationDto } from './dto/users.dto';
+import { CasinoRole } from '../generated/prisma/client';
+import { buildAnonymizedData } from './utils/anonymization.utils';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { DOMAIN_EVENTS, type UserDeletedEvent } from '../common/domain-events';
+import {
+  cancelUserReservations,
+  type CancelledUserReservations,
+} from '../reservations/utils/cancel-user-reservations';
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly events: EventEmitter2,
+  ) {}
   // finds a user from its email in the database, if it doesn't exist returns null.
   async findByEmail(email: string): Promise<User | null> {
     const normalizedEmail = email.trim().toLowerCase();
@@ -102,5 +114,65 @@ export class UsersService {
       where: { id },
       data: { passwordHash: newHash },
     });
+  }
+
+  async hasSoleOwnerships(userId: string, client: Prisma.TransactionClient = this.prisma): Promise<boolean> {
+    const soleMembership = await client.membership.findFirst({
+      where: {
+        userId,
+        role: CasinoRole.OWNER,
+        casino: {
+          deletedAt: null,
+          memberships: {
+            none: {
+              role: CasinoRole.OWNER,
+              userId: {
+                not: userId,
+              },
+            },
+          },
+        },
+      },
+      select: {
+        id: true,
+      },
+    });
+    return !!soleMembership;
+  }
+
+  async deleteAccount(userId: string): Promise<void> {
+    let ids: CancelledUserReservations = { cancelledIds: [], expiredIds: [] };
+    try {
+      await this.prisma.$transaction(
+        async (tx) => {
+          const user = await tx.user.findUnique({ where: { id: userId } });
+          if (!user || user.deletedAt) throw new NotFoundException();
+
+          if (await this.hasSoleOwnerships(userId, tx))
+            throw new ConflictException('Sole owner of a casino. Appoint an other owner before deleting this account.');
+          ids = await cancelUserReservations(tx, userId);
+          await tx.membership.deleteMany({
+            where: { userId },
+          });
+          await tx.user.update({
+            where: { id: userId },
+            data: {
+              ...buildAnonymizedData(UsersCreationDto, userId),
+              deletedAt: new Date(),
+              passwordHash: null,
+            },
+          });
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034')
+        throw new ConflictException('Please retry');
+      throw error;
+    }
+    this.events.emit(DOMAIN_EVENTS.USER_DELETED, {
+      userId,
+      ...ids,
+    } satisfies UserDeletedEvent);
   }
 }

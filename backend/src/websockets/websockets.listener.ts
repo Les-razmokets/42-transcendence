@@ -6,6 +6,7 @@ import {
   type SessionEndedEvent,
   type MembershipChangedEvent,
   type TableChangedEvent,
+  type UserDeletedEvent,
 } from '../common/domain-events';
 import { TablesService } from '../tables/tables.service';
 import { tableSchema, WS_EVENTS } from '@transcendence/shared';
@@ -96,6 +97,23 @@ export class WebsocketsListener {
     } catch (error) {
       this.logger.error(
         `SessionId=${event.sessionId} of user=${event.userId} failed to end`,
+        error,
+      );
+    }
+  }
+
+  @OnEvent(DOMAIN_EVENTS.USER_DELETED)
+  async onUserDeleted(event: UserDeletedEvent): Promise<void> {
+    try {
+      const sockets = (
+        await this.gateway.server.in(userRoom(event.userId)).fetchSockets()
+      );
+      for (const socket of sockets) {
+        socket.disconnect();
+      }
+    } catch (error) {
+      this.logger.error(
+        `Removing user=${event.userId} failed to end.`,
         error,
       );
     }
