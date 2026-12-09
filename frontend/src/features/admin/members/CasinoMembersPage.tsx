@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { CasinoRole, PublicMember } from '@transcendence/shared';
 import { Badge, Bouton, BoutonRadio, ChampSaisie, Notification } from '@/design-system';
 import { useCurrentUser } from '../useCurrentUser';
+import { ModaleConfirmation } from '../ModaleConfirmation';
 import {
 	canAddRole,
 	canChangeRoles,
@@ -33,6 +34,7 @@ export function CasinoMembersPage() {
 
 	const [erreurAction, setErreurAction] = useState<string | null>(null);
 	const [enCours, setEnCours] = useState<string | null>(null);
+	const [aRetirer, setARetirer] = useState<PublicMember | null>(null);
 
 	useEffect(() => {
 		let annule = false;
@@ -108,8 +110,7 @@ export function CasinoMembersPage() {
 	}
 
 	async function retirer(membre: PublicMember) {
-		if (!window.confirm(t('admin.membres.confirmerRetrait', {pseudo: membre.pseudo})))
-			return;
+		setARetirer(null);
 		setErreurAction(null);
 		setEnCours(membre.pseudo);
 		try {
@@ -221,7 +222,7 @@ export function CasinoMembersPage() {
 											type="button"
 											variante="accent"
 											disabled={enCours === m.pseudo}
-											onClick={() => retirer(m)}
+											onClick={() => setARetirer(m)}
 											aria-label={t('admin.membres.retirerQui', {pseudo: m.pseudo})}
 										>
 											{t('admin.membres.retirer')}
@@ -232,6 +233,16 @@ export function CasinoMembersPage() {
 						);
 					})}
 				</ul>
+			)}
+			{aRetirer && (
+				<ModaleConfirmation
+					titre={t('admin.membres.titreRetrait')}
+					message={t('admin.membres.confirmerRetrait', {pseudo: aRetirer.pseudo})}
+					libelleConfirmer={t('admin.membres.retirer')}
+					libelleAnnuler={t('admin.membres.annuler')}
+					onConfirmer={() => retirer(aRetirer)}
+					onAnnuler={() => setARetirer(null)}
+				/>
 			)}
 		</section>
 	);
