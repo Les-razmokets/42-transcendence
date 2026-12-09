@@ -37,3 +37,10 @@ const heure = new Intl.DateTimeFormat('fr-CH', { hour: '2-digit', minute: '2-dig
 export function formaterHeure(date: Date): string {
     return heure.format(date);
 }
+
+const jour = new Intl.DateTimeFormat('fr-ch', {weekday: 'short', day: 'numeric', month: 'short'});
+
+export function formaterJour(date: Date): string {
+    const texte = jour.format(date);
+    return texte.charAt(0).toUpperCase() + texte.slice(1);
+}

@@ -44,7 +44,9 @@
     "erreurTropDeTentatives": "Trop de tentatives, réessaie dans une minute.",
     "erreurServeur": "Une erreur est survenue, réessaie plus tard.",
     "erreurPseudoUtilise": "Ce pseudo est déjà utilisé",
-    "erreurPseudo42": "Les pseudos qui commencent par « 42 » sont réservés aux comptes 42."
+    "erreurPseudo42": "Les pseudos qui commencent par « 42 » sont réservés aux comptes 42.",
+    "confirmation": "Confirmer le mot de passe",
+    "erreurConfirmation": "Les mots de passe ne correspondent pas."
   },
   "inscription42": {
     "titre": "Finaliser ton inscription",
@@ -237,5 +239,27 @@
     "place": "Place",
     "buyIn": "Buy-in payé",
     "mesReservations": "Voir mes réservations"
+  },
+  "compte": {
+    "menu": {
+        "reservations": "Mes réservations",
+        "deconnexion": "Se déconnecter"
+    },
+    "reservations": {
+        "titre": "Mes réservations",
+        "aVenir": "À venir",
+        "passees": "Passées",
+        "vide": {
+            "aVenir": "Aucune réservation à venir.",
+            "passees": "Aucune réservation passée."
+        },
+        "erreur": "Impossible de charger tes réservations, réessaie plus tard.",
+        "place": "{{table}} · Place {{place}}",
+        "paye": "Buy-in payé : {{montant}}",
+        "rembourse": "Remboursé : {{montant}}",
+        "qr": "QR code de la réservation",
+        "afficherQr": "Afficher le QR",
+        "annuler": "Annuler"
+    }
   }
 }
