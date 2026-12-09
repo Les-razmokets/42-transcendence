@@ -18,6 +18,7 @@ import {
   Matches,
   MinDate,
 } from 'class-validator';
+import { Anonymize } from '../utils/anonymization.utils';
 
 export const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -37,12 +38,14 @@ const toDate = ({ value }: { value: unknown }) => {
 };
 
 export class UsersCreationDto {
+  @Anonymize('Deleted')
   @Transform(trim)
   @IsString()
   @IsNotEmpty()
   @MaxLength(50)
   firstName: string;
 
+  @Anonymize('User')
   @Transform(trim)
   @IsString()
   @IsNotEmpty()
@@ -61,6 +64,7 @@ export class UsersCreationDto {
   })
   pseudo: string;
 
+  @Anonymize((userId) => `deleted-${userId}@example.invalid`)
   @Transform(trimToLower)
   @IsEmail()
   @MaxLength(254)
@@ -71,6 +75,7 @@ export class UsersCreationDto {
   @MaxLength(128)
   password: string;
 
+  @Anonymize(() => new Date('1900-01-01T00:00:00.000Z'))
   @Transform(toDate)
   @IsDate()
   @MaxDate(eighteenYearsAgo, {
@@ -81,6 +86,7 @@ export class UsersCreationDto {
   })
   birthDate: Date;
 
+  @Anonymize(null)
   @IsOptional()
   @IsString()
   @IsPhoneNumber('CH')
