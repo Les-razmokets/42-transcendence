@@ -5,7 +5,7 @@ import type { FloorReservation, ReservationStatus } from '@transcendence/shared'
 import { Badge, Bouton, ChampSaisie, Notification } from '@/design-system';
 import { useCurrentUser } from '../useCurrentUser';
 import { changerReservation, getReservations, type ActionReservation } from './api';
-import {  arriveePassee, formaterHeure, jourCasino } from './dates';
+import { arriveePassee, formaterHeure, jourCasino } from './dates';
 import { cleErreurReservation } from './errors';
 import styles from './Reservations.module.css';
 import { ModaleConfirmation } from '../ModaleConfirmation';
@@ -37,27 +37,44 @@ export function CasinoReservationsPage() {
 
 		async function charger() {
 			setReservations(null);
+			setErreurAction(null);
 			setErreurChargement(false);
 			try {
 				const liste = await getReservations(casinoId, jour);
-				if (!annule)
+				if (!annule) {
 					setReservations(liste);
 					setMaintenant(new Date());
+				}
 			}
 			catch {
 				if (!annule)
 					setErreurChargement(true);
 			}
 		}
+
+		async function rafraichir() {
+			setMaintenant(new Date());
+			try {
+				const liste = await getReservations(casinoId, jour);
+				if (!annule) {
+					setReservations(liste);
+					setErreurChargement(false);
+				}
+			}
+			catch {
+				if (!annule)
+					setErreurChargement(true);
+			}
+		}
+
 		charger();
-		return () => {annule = true;};
+		const minuteur = setInterval(rafraichir, 60 * 1000);
+		return () => {
+			annule = true;
+			clearInterval(minuteur);
+		};
 	},
 	[casinoId, jour]);
-
-	useEffect(() => {
-		const minuteur = setInterval(() => setMaintenant(new Date()), 60 * 1000);
-		return () => clearInterval(minuteur);
-	}, []);
 
 	if (!user)
 		return null;
@@ -67,9 +84,10 @@ export function CasinoReservationsPage() {
 	async function recharger() {
 		try {
 			setReservations(await getReservations(casinoId, jour));
+			setErreurChargement(false);
 		}
 		catch {
-			//garder ancienne liste
+			setErreurChargement(true);
 		}
 	}
 
@@ -99,6 +117,7 @@ export function CasinoReservationsPage() {
 					type="date"
 					libelle={t('admin.reservationsCasino.jour')}
 					value={jour}
+					disabled={occupe}
 					onChange={(e) => {
 						if (e.target.value)
 							setJour(e.target.value);
@@ -106,6 +125,7 @@ export function CasinoReservationsPage() {
 				/>
 				<Bouton
 					variante="secondaire"
+					disabled={occupe}
 					onClick={() => setJour(jourCasino(new Date()))}
 				>
 					{t('admin.reservationsCasino.aujourdhui')}
@@ -139,9 +159,9 @@ export function CasinoReservationsPage() {
 							<div className={styles.actions}>
 								{r.status === 'CONFIRMED' && estAujourdhui && (
 									<Bouton
-									disabled={occupe}
-									aria-label={t('admin.reservationsCasino.installerQui', {pseudo: r.user.pseudo})}
-									onClick={() => agir(r, 'seat')}
+										disabled={occupe}
+										aria-label={t('admin.reservationsCasino.installerQui', {pseudo: r.user.pseudo})}
+										onClick={() => agir(r, 'seat')}
 									>
 										{t('admin.reservationsCasino.installer')}
 									</Bouton>

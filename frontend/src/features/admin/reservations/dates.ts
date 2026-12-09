@@ -32,5 +32,5 @@ export function jourCasino(instant: Date): string {
 }
 
 export function arriveePassee(iso: string, maintenant: Date): boolean {
-	return new Date(iso) <= maintenant
+	return new Date(iso) <= maintenant;
 }

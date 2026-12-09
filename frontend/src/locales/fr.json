@@ -93,14 +93,14 @@
 		"confirmerAbsent": "Marquer {{pseudo}} absent ? Sa réservation sera annulée et remboursée.",
 		"titreAbsent": "Marquer absent ?",
 		"annuler": "Annuler",
-		"erreurChargement": "Impossible de charger les réservations.",
+		"erreurChargement": "Impossible de charger les réservations. Nouvel essai dans une minute.",
 		"erreurDonnees": "La demande est invalide.",
 		"erreurInterdit": "Tu n'as pas le droit de faire ça.",
-		"erreurIntrouvable": "Cette réservation n'existe plus. La liste a été mise à jour.",
+		"erreurIntrouvable": "Réservation introuvable : elle n'existe plus, ou tu n'as plus accès à ce casino. La liste a été mise à jour.",
 		"erreurInstaller": "Impossible d'installer ce joueur : la réservation n'est pas pour aujourd'hui, a déjà été traitée, la table est en pause ou la place est occupée. La liste a été mise à jour.",
 		"erreurDepart": "Ce joueur n'est plus installé. La liste a été mise à jour.",
 		"erreurAbsent": "Impossible de marquer ce joueur absent : la réservation a déjà été traitée, ou son heure d'arrivée n'est pas encore passée. La liste a été mise à jour.",
-		"erreurTropDeTentatives": "Trop de tentatives, réessaie dans une minute.",
+		"erreurTropDeTentatives": "Trop de requêtes, réessaie dans quelques minutes.",
 		"erreurServeur": "Une erreur est survenue, réessaie plus tard."
 	  },
 	"ecranTables": {

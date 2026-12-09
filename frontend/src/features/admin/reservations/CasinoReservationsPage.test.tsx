@@ -110,7 +110,7 @@ describe('CasinoReservationsPage', () => {
     vi.mocked(getReservations).mockRejectedValue(new ApiError(500, 'boom'));
     renderPage();
 
-    expect(await screen.findByText('Impossible de charger les réservations.')).toBeInTheDocument();
+    expect(await screen.findByText('Impossible de charger les réservations. Nouvel essai dans une minute.')).toBeInTheDocument();
   });
 
   it('propose les bons boutons selon le statut et l heure', async () => {
@@ -210,5 +210,29 @@ describe('CasinoReservationsPage', () => {
 
     await waitFor(() => expect(getReservations).toHaveBeenLastCalledWith('casino-1', '2026-12-07'));
     expect(await screen.findByRole('button', { name: 'Installer leo' })).toBeInTheDocument();
+  });
+  it('bloque le changement de jour pendant une action', async () => {
+    // une reponse qui n'arrive jamais: l'action reste en cours
+    vi.mocked(changerReservation).mockReturnValue(new Promise(() => {}));
+    renderPage();
+    await screen.findByText('leo');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Installer leo' }));
+
+    expect(screen.getByLabelText('Jour')).toBeDisabled();
+    expect(screen.getByRole('button', { name: "Aujourd'hui" })).toBeDisabled();
+  });
+
+  it('previent si la liste ne peut pas etre rechargee apres une action', async () => {
+    vi.mocked(changerReservation).mockResolvedValue(leo);
+    renderPage();
+    await screen.findByText('leo');
+
+    vi.mocked(getReservations).mockRejectedValue(new ApiError(500, 'boom'));
+    await userEvent.click(screen.getByRole('button', { name: 'Installer leo' }));
+
+    expect(await screen.findByText('Impossible de charger les réservations. Nouvel essai dans une minute.')).toBeInTheDocument();
+    // l'ancienne liste reste affichee
+    expect(screen.getByText('leo')).toBeInTheDocument();
   });
 });

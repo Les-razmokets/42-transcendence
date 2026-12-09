@@ -28,6 +28,16 @@ describe('jourCasino', () => {
     expect(jourCasino(new Date('2026-12-08T04:30:00Z'))).toBe('2026-12-08'); // 5h30
   });
 
+  it('change de journee exactement a 5h, en hiver (UTC+1)', () => {
+    expect(jourCasino(new Date('2026-12-08T03:59:59Z'))).toBe('2026-12-07'); // 4h59:59
+    expect(jourCasino(new Date('2026-12-08T04:00:00Z'))).toBe('2026-12-08'); // 5h00
+  });
+
+  it('change de journee exactement a 5h, en ete (UTC+2)', () => {
+    expect(jourCasino(new Date('2026-07-08T02:59:59Z'))).toBe('2026-07-07'); // 4h59:59
+    expect(jourCasino(new Date('2026-07-08T03:00:00Z'))).toBe('2026-07-08'); // 5h00
+  });
+
   it('change de mois et d annee correctement', () => {
     expect(jourCasino(new Date('2026-12-01T01:00:00Z'))).toBe('2026-11-30'); // 1er dec, 2h
     expect(jourCasino(new Date('2027-01-01T02:00:00Z'))).toBe('2026-12-31'); // 1er janv, 3h
