@@ -24,7 +24,6 @@ vi.mock('@/lib/session/contexte', () => ({
   useSession: () => ({ user: utilisateur, load: false, connect: vi.fn(), disconnect: vi.fn() }),
 }));
 
-
 // fausse socket : on retient les fonctions posees avec on(), pour pouvoir les declencher
 const ecouteurs = vi.hoisted(() => new Map<string, (...args: unknown[]) => void>());
 vi.mock('@/lib/socket', () => ({
