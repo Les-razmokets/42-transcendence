@@ -22,13 +22,14 @@ function renderRegister() {
   );
 }
 
-async function remplir(motDePasse = 'MotDePasse1!', dateNaissance = '2000-01-01') {
+async function remplir(motDePasse = 'MotDePasse1!', dateNaissance = '2000-01-01', confirmation = motDePasse) {
   const user = userEvent.setup();
   await user.type(screen.getByLabelText('Prénom'), 'Dusan');
   await user.type(screen.getByLabelText('Nom'), 'Fama');
   await user.type(screen.getByLabelText('Pseudo'), 'dusan');
   await user.type(screen.getByLabelText('E-mail'), 'dusan@exemple.ch');
   await user.type(screen.getByLabelText('Mot de passe'), motDePasse);
+  await user.type(screen.getByLabelText('Confirmer le mot de passe'), confirmation);
   // userEvent.type gère mal les <input type="date"> dans jsdom : on change la valeur directement
   fireEvent.change(screen.getByLabelText('Date de naissance'), { target: { value: dateNaissance } });
 }
@@ -62,6 +63,16 @@ describe('RegisterPage', () => {
     await envoyer();
 
     expect(screen.getByText('Mot de passe trop faible')).toBeInTheDocument();
+    expect(inscription).not.toHaveBeenCalled();
+  });
+
+  it('refuse une confirmation différente du mot de passe', async () => {
+    renderRegister();
+
+    await remplir('MotDePasse1!', '2000-01-01', 'MotDePasse2!');
+    await envoyer();
+
+    expect(screen.getByText('Les mots de passe ne correspondent pas.')).toBeInTheDocument();
     expect(inscription).not.toHaveBeenCalled();
   });
 
