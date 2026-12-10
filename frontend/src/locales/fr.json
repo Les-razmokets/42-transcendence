@@ -185,6 +185,8 @@
       "retirer": "Retirer",
       "retirerQui": "Retirer {{pseudo}}",
       "confirmerRetrait": "Retirer {{pseudo}} du personnel ?",
+      "titreRetrait": "Retirer du personnel ?",
+      "annuler": "Annuler",
       "passer": "Passer {{role}}",
       "passerQui": "Passer {{pseudo}} en {{role}}",
       "aucun": "Aucun membre pour l'instant.",
