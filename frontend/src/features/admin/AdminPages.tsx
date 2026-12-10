@@ -38,8 +38,3 @@ export function CasinosPage() {
   if (user.role !== 'ADMIN') return <p>{t('admin.accesRefuse')}</p>;
   return <h1 className="typo-titre-1">{t('admin.casinos')}</h1>;
 }
-
-export function CasinoReservationsPage() {
-  const { t } = useTranslation();
-  return <h1 className="typo-titre-1">{t('admin.reservations')}</h1>;
-}
