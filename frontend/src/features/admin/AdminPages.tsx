@@ -1,4 +1,4 @@
-import { Link, useParams } from 'react-router';
+import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useCurrentUser } from './useCurrentUser';
 import styles from './Admin.module.css';
@@ -37,16 +37,4 @@ export function CasinosPage() {
 
   if (user.role !== 'ADMIN') return <p>{t('admin.accesRefuse')}</p>;
   return <h1 className="typo-titre-1">{t('admin.casinos')}</h1>;
-}
-
-// /admin/casinos/:casinoId/tables/:tableId
-export function CasinoTablePage() {
-  const { t } = useTranslation();
-  const { tableId } = useParams();
-  return <h1 className="typo-titre-1">{t('admin.table', { id: tableId })}</h1>;
-}
-
-export function CasinoReservationsPage() {
-  const { t } = useTranslation();
-  return <h1 className="typo-titre-1">{t('admin.reservations')}</h1>;
 }

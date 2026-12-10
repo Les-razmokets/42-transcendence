@@ -1,14 +1,14 @@
 import { useId, useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { PokerVariant, Table } from '@transcendence/shared';
+import type { PokerVariant } from '@transcendence/shared';
 import { Bouton, BoutonRadio, ChampSaisie, Notification } from '@/design-system';
 import { Modale } from '@/design-system/composites/Modale';
-import { createTable } from './api';
-import { cleErreurCreation } from './errors';
+import type { ConfigTable } from './api';
+import { cleErreurTable, type ActionTable } from './errors';
 import {
 	placesMax,
 	validerTable,
-	versNouvelleTable,
+	versConfigTable,
 	type ChampsTable,
 	type ErreursTable,
 } from './formulaire';
@@ -16,27 +16,22 @@ import styles from './Tables.module.css';
 
 const VARIANTES: PokerVariant[] = ['TEXAS_HOLDEM', 'OMAHA'];
 
-const VIDE: ChampsTable = {
-	nom: '',
-	variante: 'TEXAS_HOLDEM',
-	petiteBlinde: '',
-	grosseBlinde: '',
-	places: '9',
-};
-
-type NouvelleTableProps = {
-	open: boolean;
-	casinoId: string;
+type FormulaireTableProps = {
+	titre: string;
+	libelleValider: string;
+	libelleEnCours: string;
+	initial: ChampsTable;
+	action: ActionTable;
 	onClose: () => void;
-	onCree: (table: Table) => void;
-};
+	onValider: (config: ConfigTable) => Promise<void>;
+}
 
-export function NouvelleTable(props: NouvelleTableProps) {
-	const {open, casinoId, onClose, onCree} = props;
+export function FormulaireTable(props: FormulaireTableProps) {
+	const {titre, libelleValider, libelleEnCours, initial , action ,onClose, onValider} = props;
 	const {t} = useTranslation();
 	const idFormulaire = useId();
 
-	const [champs, setChamps] = useState<ChampsTable>(VIDE);
+	const [champs, setChamps] = useState<ChampsTable>(initial);
 	const [erreurs, setErreurs] = useState<ErreursTable>({});
 	const [erreurServeur, setErreurServeur] = useState<string | null>(null);
 	const [envoi, setEnvoi] = useState(false);
@@ -51,13 +46,6 @@ export function NouvelleTable(props: NouvelleTableProps) {
 		return cle ? t(cle, {max}) : undefined;
 	}
 
-	function fermer() {
-		setChamps(VIDE);
-		setErreurs({});
-		setErreurServeur(null);
-		onClose();
-	}
-
 	async function envoyer(ev: SubmitEvent<HTMLFormElement>) {
 		ev.preventDefault();
 		setErreurServeur(null);
@@ -69,12 +57,11 @@ export function NouvelleTable(props: NouvelleTableProps) {
 
 		setEnvoi(true);
 		try {
-			const table = await createTable(casinoId, versNouvelleTable(champs));
-			onCree(table);
-			fermer();
+			await onValider(versConfigTable(champs));
+			onClose();
 		}
 		catch(err) {
-			setErreurServeur(t(cleErreurCreation(err)));
+			setErreurServeur(t(cleErreurTable(err, action)));
 		}
 		finally {
 			setEnvoi(false);
@@ -82,16 +69,16 @@ export function NouvelleTable(props: NouvelleTableProps) {
 	}
 	return (
 		<Modale
-		open={open}
-		onClose={fermer}
-		title={t('admin.ecranTables.titreFormulaire')}
+		open
+		onClose={onClose}
+		title={titre}
 		actions={
 			<>
-			<Bouton type="button" variante="secondaire" onClick={fermer}>
+			<Bouton type="button" variante="secondaire" onClick={onClose}>
 				{t('admin.ecranTables.annuler')}
 			</Bouton>
 			<Bouton type="submit" form={idFormulaire} disabled={envoi}>
-				{envoi ? t('admin.ecranTables.creation') : t('admin.ecranTables.creer')}
+				{envoi ? libelleEnCours : libelleValider}
 			</Bouton>
 			</>
 			}
