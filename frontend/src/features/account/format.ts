@@ -1,11 +1,21 @@
 import type { MyPayment, PaymentStatus } from "@transcendence/shared";
 
+export type ResumeReservation = {
+    id: string;
+    casino: string;
+    date: string;
+    place: string;
+    reference: string;
+    montant: string;
+}
+
 export function referenceReservation(id: string): string {
     return `FLR-${id.slice(0, 8).toUpperCase()}`;
 }
 
 //paiement réussi
 const PAYES: PaymentStatus[] = ['SUCCEEDED', 'REFUNDED'];
+
 
 export function trierReservations(paiements: MyPayment[], maintenant: Date) {
     const aVenir: MyPayment[] = [];

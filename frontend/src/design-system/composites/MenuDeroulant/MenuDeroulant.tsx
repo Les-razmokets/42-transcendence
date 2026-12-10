@@ -8,10 +8,11 @@ type MenuDeroulantProps = {
     options: string[];
     valeur: string | null;
     onChange: (valeur: string | null) => void;
+    sens?: 'bas' | 'haut';
 };
 
 export function MenuDeroulant(props: MenuDeroulantProps) {
-    const { libelle, options, valeur, onChange} = props;
+    const { libelle, options, valeur, onChange, sens = 'bas'} = props;
     const [ouvert, setOuvert] = useState(false);
     const zone = useRef<HTMLDivElement>(null);
 
@@ -44,7 +45,7 @@ export function MenuDeroulant(props: MenuDeroulantProps) {
                 {valeur ?? libelle}
             </Filtre>
             {ouvert && (
-                <div className={styles.panneau}>
+                <div className={`${styles.panneau} ${sens == 'haut' ? styles.haut : ''}`}>
                     <OptionMenu selected={valeur === null} onClick={() => choose(null)}>
                         {libelle}
                     </OptionMenu>

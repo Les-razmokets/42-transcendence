@@ -123,7 +123,7 @@ export function TablePage() {
                 casino: casino.name,
                 place: t('table.paiement.valeurPlace', { table: table.name, place: choisie + 1}),
                 game: formaterJeu(table),
-                amout: buyIn,
+                amount: buyIn,
                 arrivalAt: arrivee?.toISOString(),
             },
         })

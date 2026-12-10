@@ -3,17 +3,15 @@
     display: flex;
     flex-direction: column;
     height: 100dvh;
+    overflow: hidden;
     background: var(--fond-page);
     transition: background-color var(--duree-zoom-table) var(--courbe-entree-sortie);
 }
 
-/* Assis : fond sombre derrière la table, comme l'écran « Vue 1re personne » de Figma */
 .pageAssise {
     background: var(--fond-profond);
 }
 
-/* La scène remplit toute la zone ; consigne, bouton et légende flottent par-dessus.
-   Ainsi la taille du canvas ne change jamais quand ces éléments apparaissent ou disparaissent. */
 .contenu {
     position: relative;
     flex: 1;
@@ -46,14 +44,13 @@
     flex-direction: column;
     align-items: center;
     gap: var(--espace-16);
-    pointer-events: none; /* les clics traversent vers la 3D… */
+    pointer-events: none;
 }
 
 .bas > * {
-    pointer-events: auto; /* …sauf sur le bouton et la légende */
+    pointer-events: auto;
 }
 
-/* Légende Libre / Occupée / Ta place */
 .legende {
     display: flex;
     gap: var(--espace-24);

@@ -1,6 +1,6 @@
 .page {
     display: grid;
-    grid-template-columns: 256px 1fr;
+    grid-template-columns: 296px 1fr;
     align-items: start;
     gap: var(--espace-40);
     box-sizing: border-box;

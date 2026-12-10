@@ -253,6 +253,7 @@
             "aVenir": "Aucune réservation à venir.",
             "passees": "Aucune réservation passée."
         },
+        "chargement": "Chargement de tes réservations…",
         "erreur": "Impossible de charger tes réservations, réessaie plus tard.",
         "place": "{{table}} · Place {{place}}",
         "paye": "Buy-in payé : {{montant}}",
@@ -260,6 +261,21 @@
         "qr": "QR code de la réservation",
         "afficherQr": "Afficher le QR",
         "annuler": "Annuler"
+    },
+    "qr": {
+        "titre": "Ta réservation",
+        "consigne": "Présente ce QR code à l'accueil poker pour récupérer tes jetons.",
+        "fermer": "Fermer"
+    },
+    "annulation": {
+        "titre": "Annuler la réservation ?",
+        "remboursement": "Ton buy-in de {{montant}} te sera remboursé intégralement. Le remboursement apparaît sur ton moyen de paiement sous quelques jours.",
+        "garder": "Garder ma réservation",
+        "confirmer": "Confirmer l'annulation",
+        "envoi": "Annulation…",
+        "succes": "Réservation annulée. Le remboursement de {{montant}} est en cours.",
+        "erreurImpossible": "Cette réservation ne peut plus être annulée (l'heure d'arrivée est passée ou elle a changé).",
+        "erreur": "L'annulation a échoué, réessaie plus tard."
     }
   }
 }
