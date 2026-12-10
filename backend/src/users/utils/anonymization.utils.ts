@@ -1,4 +1,3 @@
-import { empty } from '@prisma/client/runtime/client';
 import 'reflect-metadata';
 
 export type AnonymizePrimitive = string | Date | null;

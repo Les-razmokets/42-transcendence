@@ -17,6 +17,7 @@ const joueur: MyProfileWithMemberships = {
   role: 'USER',
   createdAt: '2026-11-01T10:00:00.000Z',
   updatedAt: '2026-11-01T10:00:00.000Z',
+  hasPassword: true,
   memberships: [{ casinoId: 'casino-1', casinoName: 'Casino du lac', role: 'FLOOR' }],
 };
 

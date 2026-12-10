@@ -92,3 +92,10 @@ export class UsersCreationDto {
   @IsPhoneNumber('CH')
   phone?: string;
 }
+
+export class UsersDeleteDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(128)
+  password?: string;
+}

@@ -8,7 +8,7 @@ import {
   afterEach,
   jest,
 } from '@jest/globals';
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { ConflictException, Logger, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { AppModule } from '../../app.module';
@@ -21,6 +21,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { PaymentsService } from '../../payments/payments.service';
 import { DOMAIN_EVENTS } from '../../common/domain-events';
 import { UsersService } from '../users.service';
+import { WebsocketsGateway } from '../../websockets/websockets.gateway';
 
 /*
  * Test d'intégration (vraie base de dev, DATABASE_URL) écrit à partir du ticket
@@ -118,6 +119,19 @@ describe('UsersService.deleteAccount (intégration)', () => {
     prisma = moduleRef.get(PrismaService, { strict: false });
     payments = moduleRef.get(PaymentsService, { strict: false });
     emitter = moduleRef.get(EventEmitter2, { strict: false });
+
+    // Pas de app.listen() ici : Socket.IO ne démarre pas et gateway.server reste
+    // undefined. Un faux serveur vide évite que le listener websockets logue une
+    // erreur à chaque suppression (ses propres tests sont à part).
+    const gateway = moduleRef.get(WebsocketsGateway, { strict: false });
+    const noSockets = {
+      fetchSockets: async () => [],
+      disconnectSockets: () => undefined,
+    };
+    (gateway as unknown as { server: unknown }).server = {
+      in: () => noSockets,
+      to: () => noSockets,
+    };
 
     // Un casino « réservations » avec assez de places pour tout le fichier
     // (10 places max par table : 4 tables).
@@ -568,14 +582,19 @@ describe('UsersService.deleteAccount (intégration)', () => {
       await reserve(user.id, ReservationStatus.PENDING_PAYMENT, dayAt(14));
       refundSpy.mockRejectedValue(new Error('stripe down'));
       cancelIntentsSpy.mockRejectedValue(new Error('stripe down'));
+      // échec voulu : le listener le logue, on ne pollue pas la sortie du test
+      const logged = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => {});
 
       await expect(service.deleteAccount(user.id)).resolves.not.toThrow();
-      await waitFor(() => refundSpy.mock.calls.length > 0);
+      await waitFor(() => logged.mock.calls.length >= 2);
 
       const after = await prisma.user.findUniqueOrThrow({
         where: { id: user.id },
       });
       expect(after.deletedAt).not.toBeNull();
+      expect(logged).toHaveBeenCalled();
     });
   });
 

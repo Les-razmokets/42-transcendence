@@ -5,7 +5,6 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { UsersModule } from '../users/users.module';
-import { Argon2Hasher } from './argon2-hasher.service';
 import { APP_GUARD } from '@nestjs/core';
 import { AuthGuard } from './auth.guard';
 import { fortyTwoConfig } from './oauth/forty-two/forty-two.config';
@@ -41,7 +40,6 @@ import { SessionService } from './session.service';
   controllers: [AuthController],
   providers: [
     AuthService,
-    Argon2Hasher,
     AuthGuard,
     FortyTwoClientService,
     SessionService,

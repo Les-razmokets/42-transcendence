@@ -39,6 +39,7 @@ export type MyProfileUser = z.infer<typeof myProfileUserSchema>;
 export type MyProfileUserInput = z.input<typeof myProfileUserSchema>;
 
 export const myProfileWithMembershipsSchema = myProfileUserSchema.extend({
+  hasPassword: z.boolean(),
   memberships: z.array(
     z.object({
       casinoId: z.string(),

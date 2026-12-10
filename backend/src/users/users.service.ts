@@ -1,13 +1,14 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { User, Prisma } from '../generated/prisma/client';
-import { UserInfo } from './utils/users.struct';
+import { FRESH_SESSION_SEC, UserInfo } from './utils/users.struct';
 import { MyProfileWithMembershipsInput } from '@transcendence/shared';
-import { UsersCreationDto } from './dto/users.dto';
+import { UsersCreationDto, UsersDeleteDto } from './dto/users.dto';
 import { CasinoRole } from '../generated/prisma/client';
 import { buildAnonymizedData } from './utils/anonymization.utils';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -16,13 +17,17 @@ import {
   cancelUserReservations,
   type CancelledUserReservations,
 } from '../reservations/utils/cancel-user-reservations';
+import { Argon2Hasher } from '../auth/argon2-hasher.service';
+import { VerifiedSession } from '../auth/utils/verified.session';
 
 @Injectable()
 export class UsersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly events: EventEmitter2,
+    private readonly hasher: Argon2Hasher,
   ) {}
+
   // finds a user from its email in the database, if it doesn't exist returns null.
   async findByEmail(email: string): Promise<User | null> {
     const normalizedEmail = email.trim().toLowerCase();
@@ -86,6 +91,7 @@ export class UsersService {
         role: true,
         createdAt: true,
         updatedAt: true,
+        passwordHash: true,
         memberships: {
           where: { casino: { deletedAt: null } },
           orderBy: [{ casino: { name: 'asc' } }, { id: 'asc' }],
@@ -98,9 +104,10 @@ export class UsersService {
       },
     });
     if (!user) throw new NotFoundException();
-    const { memberships, ...profile } = user;
+    const { passwordHash, memberships, ...profile } = user;
     return {
       ...profile,
+      hasPassword: passwordHash !== null,
       memberships: memberships.map((m) => ({
         casinoId: m.casinoId,
         casinoName: m.casino.name,
@@ -174,5 +181,36 @@ export class UsersService {
       userId,
       ...ids,
     } satisfies UserDeletedEvent);
+  }
+
+  async verifyDeletion(
+    userId: string,
+    session: VerifiedSession,
+    dto: UsersDeleteDto,
+  ): Promise<void> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        deletedAt: true,
+        passwordHash: true,
+      }
+    });
+    if (!user || user.deletedAt)
+      throw new NotFoundException();
+    if (user.passwordHash) {
+      if (!dto.password) {
+        throw new ForbiddenException('Password required to delete.');
+      }
+      const isValid = await this.hasher.verify(dto.password, user.passwordHash);
+      if (!isValid) {
+        throw new ForbiddenException('Invalid password.');
+      }
+      return ;
+    }
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    if (nowSeconds - session.iat > FRESH_SESSION_SEC) {
+      throw new ForbiddenException('Session is too old, please log in again.');
+    }
   }
 }

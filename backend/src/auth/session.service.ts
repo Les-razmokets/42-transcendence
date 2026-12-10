@@ -42,6 +42,8 @@ export class SessionService {
     // A session must always expire (the WebSocket side schedules its disconnection
     // from exp). Checked before the DB query: such a token costs nothing.
     if (typeof payload.exp !== 'number') throw new UnauthorizedException();
+    // A session must say when it started (iat): DELETE /users/me needs a recent login.
+    if (typeof payload.iat !== 'number') throw new UnauthorizedException();
     // A session must have an id (jti): logout ends the sockets of THIS session only.
     // Tokens issued before the jti existed are refused (log in again once).
     if (typeof payload.jti !== 'string' || !payload.jti)
@@ -61,6 +63,7 @@ export class SessionService {
       role: user.role,
       exp: payload.exp,
       sessionId: payload.jti,
+      iat: payload.iat,
     };
   }
 }

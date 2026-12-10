@@ -1,9 +1,13 @@
 import {
+  Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
   NotFoundException,
   Param,
   ParseUUIDPipe,
+  Res,
   SerializeOptions,
 } from '@nestjs/common';
 import { UsersService } from './users.service';
@@ -15,10 +19,19 @@ import {
   myProfileWithMembershipsSchema,
   PublicUser,
 } from '@transcendence/shared';
+import type { Response } from 'express';
+import { COOKIE_NAME, cookieOptions } from '../auth/utils/cookie';
+import { ConfigService } from '@nestjs/config';
+import { UsersDeleteDto } from './dto/users.dto';
+import { CurrentSession } from '../auth/utils/current-session.decorator';
+import type { VerifiedSession } from '../auth/utils/verified.session';
 
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly config: ConfigService,
+  ) {}
 
   @SerializeOptions({ schema: myProfileWithMembershipsSchema })
   @Get('me')
@@ -37,5 +50,19 @@ export class UsersController {
     const user = await this.usersService.findById(id);
     if (user.deletedAt) throw new NotFoundException();
     return user;
+  }
+
+  @Delete('me')
+  @HttpCode(204)
+  async delete(
+    @CurrentUser() user: AuthenticatedUser,
+    @CurrentSession() session: VerifiedSession,
+    @Res({ passthrough: true }) res: Response,
+    @Body() dto: UsersDeleteDto,
+  ) {
+    await this.usersService.verifyDeletion(user.id, session, dto);
+    await this.usersService.deleteAccount(user.id);
+    const { maxAge: _maxAge, ...clearOptions } = cookieOptions(this.config);
+    res.clearCookie(COOKIE_NAME, clearOptions);
   }
 }

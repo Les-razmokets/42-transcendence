@@ -7,3 +7,5 @@ export interface UserInfo {
   birthDate: Date;
   phone?: string;
 }
+
+export const FRESH_SESSION_SEC = 300;

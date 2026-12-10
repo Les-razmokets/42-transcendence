@@ -157,7 +157,11 @@ describe('LoginPage', () => {
   });
 
   describe('session déjà connue', () => {
-    const joueurConnecte: MyProfileWithMemberships = { ...joueur, memberships: [] };
+    const joueurConnecte: MyProfileWithMemberships = {
+      ...joueur,
+      hasPassword: true,
+      memberships: [],
+    };
 
     it("n'affiche rien pendant le chargement de la session", () => {
       session = { user: null, load: true };

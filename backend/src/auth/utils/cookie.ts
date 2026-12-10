@@ -1,9 +1,24 @@
 import type { CookieOptions } from 'express';
 import { OAUTH_42_PATH } from '../../common/routes';
+import { ConfigService } from '@nestjs/config';
+import { getJwtLifetimeSeconds } from './jwt.lifetime';
 
 export const COOKIE_NAME = 'access_token';
 export const OAUTH_COOKIE = 'oauth_token';
 export const OAUTH_PENDING_COOKIE = 'pending_token';
+
+// Build the cookie options.
+export function cookieOptions(config: ConfigService) {
+  return buildCookieOptions(
+    getJwtLifetimeSeconds(config),
+    isProd(config),
+  );
+}
+
+// True in production: cookies get the Secure flag there (HTTPS only).
+export function isProd(config: ConfigService): boolean {
+  return config.get('NODE_ENV') === 'production';
+}
 
 // helper function to build cookies with the right options
 export function buildCookieOptions(

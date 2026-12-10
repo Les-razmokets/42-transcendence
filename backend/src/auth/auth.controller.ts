@@ -21,6 +21,8 @@ import {
   OAUTH_PENDING_COOKIE,
   buildCookieOptions,
   buildOauthCookieOptions,
+  cookieOptions,
+  isProd,
 } from './utils/cookie';
 import { getJwtLifetimeSeconds } from './utils/jwt.lifetime';
 import type { Response, Request } from 'express';
@@ -49,19 +51,6 @@ export class AuthController {
     private readonly events: EventEmitter2,
   ) {}
 
-  // Build the cookie options.
-  private cookieOptions() {
-    return buildCookieOptions(
-      getJwtLifetimeSeconds(this.config),
-      this.isProd(),
-    );
-  }
-
-  // True in production: cookies get the Secure flag there (HTTPS only).
-  private isProd(): boolean {
-    return this.config.get('NODE_ENV') === 'production';
-  }
-
   // Register endpoint with custom response schema.
   @Public()
   @SerializeOptions({ schema: myProfileUserSchema })
@@ -87,7 +76,7 @@ export class AuthController {
     // Generates a JWT containing user ID and role.
     const token = await this.auth.issueToken({ sub: user.id, role: user.role });
     // Set the authentication token securely inside an HTTP-only cookie
-    res.cookie(COOKIE_NAME, token, this.cookieOptions());
+    res.cookie(COOKIE_NAME, token, cookieOptions(this.config));
     return user;
   }
 
@@ -117,7 +106,7 @@ export class AuthController {
       } satisfies SessionEndedEvent);
     }
     // Destructure out maxAge to retain matching cookie options (path, domain, secure flags) required to successfully clear it
-    const { maxAge: _maxAge, ...clearOptions } = this.cookieOptions(); // same name/path/sameSite/secure, no maxAge
+    const { maxAge: _maxAge, ...clearOptions } = cookieOptions(this.config); // same name/path/sameSite/secure, no maxAge
     // Clear the authentication cookie from the client browser
     res.clearCookie(COOKIE_NAME, clearOptions);
   }
@@ -134,7 +123,7 @@ export class AuthController {
     res.cookie(
       OAUTH_COOKIE,
       state,
-      buildOauthCookieOptions(600, this.isProd()),
+      buildOauthCookieOptions(600, isProd(this.config)),
     );
     res.redirect(this.fortyTwoClient.buildAuthUrl(state));
   }
@@ -151,7 +140,7 @@ export class AuthController {
     // The state is single-use: clear it first, whatever happens next (same path as when it was set).
     const { maxAge: _maxAge, ...clearOauth } = buildOauthCookieOptions(
       0,
-      this.isProd(),
+      isProd(this.config),
     );
     res.clearCookie(OAUTH_COOKIE, clearOauth);
     // Raw values from req.query: @Query() would let the global ValidationPipe turn an array into "a,b".
@@ -173,14 +162,14 @@ export class AuthController {
       const result = await this.auth.handleFortyTwoCallback(code);
       // Known account: normal session cookie, then the home page.
       if (result.kind === 'login') {
-        res.cookie(COOKIE_NAME, result.token, this.cookieOptions());
+        res.cookie(COOKIE_NAME, result.token, cookieOptions(this.config));
         return res.redirect(frontUrl);
       }
       // New account: nothing is written yet. The signed pending token waits for the birth date.
       res.cookie(
         OAUTH_PENDING_COOKIE,
         result.token,
-        buildOauthCookieOptions(600, this.isProd()),
+        buildOauthCookieOptions(600, isProd(this.config)),
       );
       return res.redirect(`${frontUrl}/signup/42`);
     } catch (error) {
@@ -214,10 +203,10 @@ export class AuthController {
     // The pending token is used up: clear it (same path as when it was set) and open a normal session.
     const { maxAge: _maxAge, ...clearOauth } = buildOauthCookieOptions(
       0,
-      this.isProd(),
+      isProd(this.config),
     );
     res.clearCookie(OAUTH_PENDING_COOKIE, clearOauth);
-    res.cookie(COOKIE_NAME, token, this.cookieOptions());
+    res.cookie(COOKIE_NAME, token, cookieOptions(this.config));
     return user;
   }
 }
