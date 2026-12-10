@@ -294,5 +294,14 @@
     "place": "Place",
     "buyIn": "Buy-in payé",
     "mesReservations": "Voir mes réservations"
+  },
+  "ws": {
+    "erreurs": {
+      "NOT_FOUND": "Introuvable, ou tu n'y as pas accès.",
+      "INVALID": "Demande invalide.",
+      "INTERNAL": "Le serveur a rencontré une erreur, réessaie.",
+      "RATE_LIMITED": "Trop de demandes, réessaie dans quelques secondes.",
+      "TIMEOUT": "Le serveur ne répond pas, réessaie."
+    }
   }
 }
