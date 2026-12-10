@@ -1,15 +1,27 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { MyProfileWithMemberships } from '@transcendence/shared';
 import { ApiError, request } from '@/lib/api';
 import { SessionProvider } from './SessionProvider';
 import { useSession } from './contexte';
+import { socket } from '@/lib/socket';
 
 // On garde la vraie classe ApiError, on ne remplace que request (le fetch).
 vi.mock('@/lib/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api')>()),
   request: vi.fn(),
+}));
+
+// fausse socket : on retient les fonctions posees avec on(), pour pouvoir les declencher
+const ecouteurs = vi.hoisted(() => new Map<string, (...args: unknown[]) => void>());
+vi.mock('@/lib/socket', () => ({
+  socket: {
+    connect: vi.fn(),
+    disconnect: vi.fn(),
+    on: vi.fn((nom: string, f: (...args: unknown[]) => void) => { ecouteurs.set(nom, f); }),
+    off: vi.fn((nom: string) => { ecouteurs.delete(nom); }),
+  },
 }));
 
 const joueur: MyProfileWithMemberships = {
@@ -157,6 +169,83 @@ describe('SessionProvider', () => {
       await userEvent.click(screen.getByRole('button', { name: 'disconnect' }));
 
       await waitFor(() => expect(screen.getByText('déconnecté')).toBeInTheDocument());
+    });
+  });
+
+  describe('socket', () => {
+    beforeEach(() => {
+      ecouteurs.clear();
+      vi.mocked(socket.connect).mockClear();
+      vi.mocked(socket.disconnect).mockClear();
+    });
+
+    it('se connecte quand un utilisateur est chargé', async () => {
+      vi.mocked(request).mockResolvedValue(joueur);
+      renderProvider();
+
+      await screen.findByText('connecté : joueur');
+      expect(socket.connect).toHaveBeenCalledTimes(1);
+    });
+
+    it('ne se connecte pas sans utilisateur', async () => {
+      vi.mocked(request).mockRejectedValue(new ApiError(401, 'Unauthorized'));
+      renderProvider();
+
+      await screen.findByText('chargé');
+      expect(socket.connect).not.toHaveBeenCalled();
+    });
+
+    it('se déconnecte au logout', async () => {
+      vi.mocked(request).mockResolvedValueOnce(joueur).mockResolvedValueOnce(undefined);
+      renderProvider();
+      await screen.findByText('connecté : joueur');
+
+      await userEvent.click(screen.getByRole('button', { name: 'disconnect' }));
+
+      expect(await screen.findByText('déconnecté')).toBeInTheDocument();
+      expect(socket.disconnect).toHaveBeenCalled();
+    });
+
+    it('ne rebranche pas la socket quand connect() recharge le même utilisateur', async () => {
+      vi.mocked(request).mockResolvedValue(joueur);
+      renderProvider();
+      await screen.findByText('connecté : joueur');
+
+      await userEvent.click(screen.getByRole('button', { name: 'connect' }));
+
+      await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+      expect(socket.connect).toHaveBeenCalledTimes(1);
+      expect(socket.disconnect).not.toHaveBeenCalled();
+    });
+
+    it('vide la session si le serveur coupe la connexion', async () => {
+      vi.mocked(request).mockResolvedValue(joueur);
+      renderProvider();
+      await screen.findByText('connecté : joueur');
+
+      act(() => ecouteurs.get('disconnect')?.('io server disconnect'));
+
+      expect(await screen.findByText('déconnecté')).toBeInTheDocument();
+    });
+
+    it('garde la session si seul le réseau coupe', async () => {
+      vi.mocked(request).mockResolvedValue(joueur);
+      renderProvider();
+      await screen.findByText('connecté : joueur');
+
+      act(() => ecouteurs.get('disconnect')?.('transport close'));
+
+      expect(screen.getByText('connecté : joueur')).toBeInTheDocument();
+    });
+
+    it('vide la session si le serveur refuse la connexion', async () => {
+      vi.mocked(request).mockResolvedValue(joueur);
+      renderProvider();
+      await screen.findByText('connecté : joueur');
+
+      act(() => ecouteurs.get('connect_error')?.(new Error('unauthorized')));
+
+      expect(await screen.findByText('déconnecté')).toBeInTheDocument();
     });
   });
 });
