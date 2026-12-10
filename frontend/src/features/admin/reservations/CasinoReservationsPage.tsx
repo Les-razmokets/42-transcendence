@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import type { FloorReservation, ReservationStatus } from '@transcendence/shared';
+import { WS_EVENTS, type FloorReservation, type ReservationStatus, type Table } from '@transcendence/shared';
 import { Badge, Bouton, ChampSaisie, Notification } from '@/design-system';
 import { useCurrentUser } from '../useCurrentUser';
+import { socket } from '@/lib/socket';
 import { changerReservation, getReservations, type ActionReservation } from './api';
 import { arriveePassee, formaterHeure, jourCasino } from './dates';
 import { cleErreurReservation } from './errors';
@@ -67,14 +68,25 @@ export function CasinoReservationsPage() {
 			}
 		}
 
+		function tableChangee(table: Table) {
+			if (table.casinoId === casinoId)
+				rafraichir();
+		}
+
 		charger();
 		const minuteur = setInterval(rafraichir, 60 * 1000);
+		socket.on(WS_EVENTS.TABLE_STATE, tableChangee);
+		socket.on(WS_EVENTS.CASINO_DAY_RESET, rafraichir);
+		socket.on('connect', rafraichir);
+
 		return () => {
 			annule = true;
 			clearInterval(minuteur);
+			socket.off(WS_EVENTS.TABLE_STATE, tableChangee);
+			socket.off(WS_EVENTS.CASINO_DAY_RESET, rafraichir);
+			socket.off('connect', rafraichir);
 		};
-	},
-	[casinoId, jour]);
+	},[casinoId, jour]);
 
 	if (!user)
 		return null;
