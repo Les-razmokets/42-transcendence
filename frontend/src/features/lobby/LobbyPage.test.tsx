@@ -59,14 +59,17 @@ describe('LobbyPage', () => {
     expect(screen.queryByText(/9 libres/)).toBeNull();
   });
 
-  it('les cartes des tables avec des places libres mènent à /tables/:id', async () => {
+  it('les cartes des tables avec des places libres mènent à /casinos/:casinoId/tables/:id', async () => {
     vi.mocked(getTables).mockResolvedValue(tables);
     vi.mocked(getCasinos).mockResolvedValue([casino]);
 
     renderLobby();
 
     const liens = await screen.findAllByRole('link');
-    expect(liens.map((l) => l.getAttribute('href'))).toEqual(['/tables/table-1', '/tables/table-4']);
+    expect(liens.map((l) => l.getAttribute('href'))).toEqual([
+      '/casinos/casino-1/tables/table-1',
+      '/casinos/casino-1/tables/table-4',
+    ]);
   });
 
   it('une table complète n’est pas cliquable', async () => {

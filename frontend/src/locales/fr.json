@@ -74,6 +74,36 @@
     "accesRefuse": "Tu n'as pas accès à cette page.",
     "aucunCasino": "Tu ne gères aucun casino.",
     "retourSite": "Retour au site",
+	"reservationsCasino": {
+		"sousTitre": "Les réservations actives de la journée (de 5h à 5h le lendemain).",
+		"jour": "Jour",
+		"aujourdhui": "Aujourd'hui",
+		"aucune": "Aucune réservation pour ce jour.",
+		"place": "{{table}} · Place {{numero}}",
+		"statut": {
+		  "PENDING_PAYMENT": "En attente de paiement",
+		  "CONFIRMED": "Confirmée",
+		  "SEATED": "Installé"
+		},
+		"installer": "Installer",
+		"installerQui": "Installer {{pseudo}}",
+		"depart": "Départ",
+		"departQui": "Enregistrer le départ de {{pseudo}}",
+		"absent": "Absent",
+		"absentQui": "Marquer {{pseudo}} absent",
+		"confirmerAbsent": "Marquer {{pseudo}} absent ? Sa réservation sera annulée et remboursée.",
+		"titreAbsent": "Marquer absent ?",
+		"annuler": "Annuler",
+		"erreurChargement": "Impossible de charger les réservations. Nouvel essai dans une minute.",
+		"erreurDonnees": "La demande est invalide.",
+		"erreurInterdit": "Tu n'as pas le droit de faire ça.",
+		"erreurIntrouvable": "Réservation introuvable : elle n'existe plus, ou tu n'as plus accès à ce casino. La liste a été mise à jour.",
+		"erreurInstaller": "Impossible d'installer ce joueur : la réservation n'est pas pour aujourd'hui, a déjà été traitée, la table est en pause ou la place est occupée. La liste a été mise à jour.",
+		"erreurDepart": "Ce joueur n'est plus installé. La liste a été mise à jour.",
+		"erreurAbsent": "Impossible de marquer ce joueur absent : la réservation a déjà été traitée, ou son heure d'arrivée n'est pas encore passée. La liste a été mise à jour.",
+		"erreurTropDeTentatives": "Trop de requêtes, réessaie dans quelques minutes.",
+		"erreurServeur": "Une erreur est survenue, réessaie plus tard."
+	  },
 	"ecranTables": {
 		"nouvelleTable": "+ Nouvelle table",
 		"resumeOuvertes": "Tables ouvertes",
@@ -105,18 +135,45 @@
 		"creation": "Création…",
 		"annuler": "Annuler",
 		"erreurNom": "Indique un nom.",
-		"erreurBlinde": "Montant invalide (au moins 0.01 CHF, deux décimales au plus).",
+		"erreurBlinde": "Montant invalide (un nombre entier de francs, au moins 1).",
 		"erreurGrosseBlinde": "La grosse blinde doit être au moins égale à la petite.",
 		"erreurPlaces": "Entre 2 et {{max}} places.",
 		"erreurChargement": "Impossible de charger les tables.",
 		"erreurDonnees": "Les informations de la table sont invalides.",
 		"erreurInterdit": "Tu n'as pas le droit de faire ça.",
-		"erreurIntrouvable": "Cette table n'existe plus. La liste a été mise à jour.",
-		"erreurConflit": "La table a changé entre-temps. La liste a été mise à jour.",
+		"erreurIntrouvable": "Cette table n'existe plus. Les informations ont été mises à jour.",
+		"erreurConflit": "La table a changé entre-temps. Les informations ont été mises à jour.",
 		"erreurTropDeTentatives": "Trop de tentatives, réessaie dans une minute.",
 		"erreurServeur": "Une erreur est survenue, réessaie plus tard."
 	  },
-	"membres": {
+	  "pageTable": {
+    "retour": "← Retour aux tables",
+    "erreurChargement": "Impossible de charger la table.",
+    "places": "Places",
+    "place": "Place {{numero}}",
+    "libre": "Libre",
+    "occupee": "Occupée",
+    "occuper": "Marquer occupée",
+    "liberer": "Libérer",
+    "occuperQui": "Marquer la place {{numero}} occupée",
+    "libererQui": "Libérer la place {{numero}}",
+    "argent": "Argent sur la table (CHF)",
+    "enregistrer": "Enregistrer",
+    "enregistrement": "Enregistrement…",
+    "argentEnregistre": "Argent sur la table mis à jour.",
+    "erreurArgent": "Montant invalide (deux décimales au plus).",
+    "configuration": "Configuration",
+    "modifier": "Modifier la table",
+    "titreModification": "Modifier la table",
+    "supprimer": "Supprimer la table",
+    "confirmerSuppression": "Supprimer {{nom}} ? Cette action est définitive.",
+    "titreSuppression": "Supprimer la table ?",
+    "confirmerSupprimer": "Supprimer",
+    "erreurPlace": "Impossible de changer cette place : la table est en pause, une réservation arrive bientôt, ou un joueur avec réservation y est assis (à gérer depuis l'écran Réservations).",
+    "erreurModification": "Impossible de retirer des places : certaines sont occupées ou réservées.",
+    "erreurSuppression": "Impossible de supprimer la table : des places sont occupées ou réservées."
+    },
+    "membres": {
       "ajouterTitre": "Ajouter un membre",
       "pseudo": "Pseudo",
       "roleLibelle": "Rôle",
@@ -129,6 +186,8 @@
       "retirer": "Retirer",
       "retirerQui": "Retirer {{pseudo}}",
       "confirmerRetrait": "Retirer {{pseudo}} du personnel ?",
+      "titreRetrait": "Retirer du personnel ?",
+      "annuler": "Annuler",
       "passer": "Passer {{role}}",
       "passerQui": "Passer {{pseudo}} en {{role}}",
       "aucun": "Aucun membre pour l'instant.",
@@ -137,8 +196,27 @@
       "erreurPseudoInvalide": "Pseudo invalide.",
       "erreurInterdit": "Tu n'as pas le droit de faire ça.",
       "erreurIntrouvable": "Aucun utilisateur avec ce pseudo.",
-	  "erreurMembreDisparu": "{{pseudo}} ne fait plus partie du personnel. La liste a été mise à jour.",
+      "erreurMembreDisparu": "{{pseudo}} ne fait plus partie du personnel. La liste a été mise à jour.",
       "erreurDejaMembre": "Cette personne fait déjà partie du personnel. La liste a été mise à jour.",
+      "erreurTropDeTentatives": "Trop de tentatives, réessaie dans une minute.",
+      "erreurServeur": "Une erreur est survenue, réessaie plus tard."
+    },
+    "reglagesCasino": {
+      "sousTitre": "Le nom, la ville et l'adresse affichés aux joueurs.",
+      "nom": "Nom du casino",
+      "ville": "Ville",
+      "adresse": "Adresse",
+      "aide": "{{max}} caractères maximum.",
+      "enregistrer": "Enregistrer",
+      "enregistrement": "Enregistrement…",
+      "enregistre": "Réglages enregistrés.",
+      "erreurChargement": "Impossible de charger les réglages du casino.",
+      "erreurObligatoire": "Ce champ est obligatoire.",
+      "erreurTropLong": "Trop long : {{max}} caractères maximum.",
+      "erreurDonnees": "Les informations du casino sont invalides.",
+      "erreurInterdit": "Tu n'as pas le droit de modifier ce casino.",
+      "erreurIntrouvable": "Ce casino n'existe plus.",
+      "erreurConflit": "Ce nom ou cette adresse est déjà utilisé par un autre casino.",
       "erreurTropDeTentatives": "Trop de tentatives, réessaie dans une minute.",
       "erreurServeur": "Une erreur est survenue, réessaie plus tard."
     }
@@ -149,7 +227,14 @@
     "placesLibres_other": "{{count}} libres",
     "aucuneTable": "Aucune table ouverte pour le moment.",
     "erreurChargement": "Impossible de charger les tables, réessaie plus tard.",
-    "enJeu": "{{montant}} en jeu"
+    "enJeu": "{{montant}} en jeu",
+    "filtres": {
+      "titre": "Filtrer les tables",
+      "casino": "Tous les casinos",
+      "jeu": "Tous les jeux",
+      "blindes": "Toutes les blinds",
+      "aucunResultat": "Aucune table ne correspond à ces filtres."
+    }
   },
   "entete": {
     "monCompte": "Mon compte"
@@ -166,7 +251,33 @@
     },
     "seLever": "Changer de place",
     "confirmer": "Confirmer la place {{place}}",
-    "titrePlace": "Place {{place}} · {{table}}"
+    "titrePlace": "Place {{place}} · {{table}}",
+    "buyIn": {
+      "titre": "Choisis ton buy-in",
+      "borneMin": "Min {{montant}}",
+      "borneMax": "Max {{montant}}",
+      "min": "Min · {{montant}}",
+      "mid": "Moitié · {{montant}}",
+      "max": "Max · {{montant}}",
+      "continuer": "Continuer vers le paiement",
+      "arrivee": "Heure d'arrivée"
+    },
+    "paiement": {
+      "titre": "Confirmer et payer",
+      "casino": "Casino",
+      "place": "Place",
+      "valeurPlace": "{{table}} · Place {{place}}",
+      "blinds": "Blinds",
+      "buyIn": "Buy-in",
+      "annulation": "Annulation gratuite jusqu'à 2 h avant la partie. Tes jetons t'attendent à l'accueil poker.",
+      "retour": "retour",
+      "gardee": "Ta place est gardée jusqu'à {{heure}}. Passé ce délai, la réservation expire sans frais.",
+      "payer": "Payer {{montant}}",
+      "erreur": "Le paiement n'a pas abouti, réessaie.",
+      "erreurConflit": "Impossible de réserver : la place vient d'être prise, ou tu as déjà une réservation ce jour-là.",
+      "erreurDemande": "Réservation refusée : choisis une autre heure d'arrivée.",
+      "erreurEnAttente": "Tu as une réservation en attente de paiement (place {{place}} · {{heure}}). Reprends-la avec la même place et la même heure, ou attends {{fin}} pour en faire une autre."
+    }
   },
   "statut": {
     "titre": "État des services",
@@ -186,5 +297,15 @@
   "erreur": {
     "message": "Un problème est survenu.",
     "lien": "Retour à l'accueil."
+  },
+  "confirmation": {
+    "surtitre": "Réservation confirmée",
+    "titre": "À bientôt au {{casino}}",
+    "qr": "QR code de ta réservation",
+    "reference": "Réf. {{ref}}",
+    "consigne": "Présente ce QR code à l'accueil poker pour récupérer tes jetons.",
+    "place": "Place",
+    "buyIn": "Buy-in payé",
+    "mesReservations": "Voir mes réservations"
   }
 }
