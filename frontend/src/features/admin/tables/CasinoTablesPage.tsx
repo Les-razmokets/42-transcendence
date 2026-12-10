@@ -103,9 +103,11 @@ export function CasinoTablesPage() {
 	async function recharger() {
 		try {
 			setTables(await getTables(casinoId));
+			setErreurChargement(false);
 		}
 		catch {
 			// garde l'ancienne liste
+			setErreurChargement(true);
 		}
 	}
 
