@@ -46,7 +46,6 @@
     "erreurPseudoUtilise": "Dieser Benutzername ist bereits vergeben",
     "erreurPseudo42": "Benutzernamen, die mit „42“ beginnen, sind 42-Konten vorbehalten.",
     "erreurDonnees": "Die übermittelten Informationen sind ungültig."
-
   },
   "inscription42": {
     "titre": "Registrierung abschließen",
@@ -75,6 +74,36 @@
     "accesRefuse": "Du hast keinen Zugriff auf diese Seite.",
     "aucunCasino": "Du verwaltest kein Casino.",
     "retourSite": "Zurück zur Website",
+    "reservationsCasino": {
+      "sousTitre": "Die aktiven Reservierungen des Tages (von 5 Uhr bis 5 Uhr am Folgetag).",
+      "jour": "Tag",
+      "aujourdhui": "Heute",
+      "aucune": "Keine Reservierungen für diesen Tag.",
+      "place": "{{table}} · Platz {{numero}}",
+      "statut": {
+        "PENDING_PAYMENT": "Zahlung ausstehend",
+        "CONFIRMED": "Bestätigt",
+        "SEATED": "Am Tisch"
+      },
+      "installer": "Platzieren",
+      "installerQui": "{{pseudo}} platzieren",
+      "depart": "Abgang",
+      "departQui": "Abgang von {{pseudo}} erfassen",
+      "absent": "Nicht erschienen",
+      "absentQui": "{{pseudo}} als nicht erschienen markieren",
+      "confirmerAbsent": "{{pseudo}} als nicht erschienen markieren? Die Reservierung wird storniert und erstattet.",
+      "titreAbsent": "Als nicht erschienen markieren?",
+      "annuler": "Abbrechen",
+      "erreurChargement": "Reservierungen konnten nicht geladen werden. Neuer Versuch in einer Minute.",
+      "erreurDonnees": "Die Anfrage ist ungültig.",
+      "erreurInterdit": "Dazu bist du nicht berechtigt.",
+      "erreurIntrouvable": "Reservierung nicht gefunden: Diese Reservierung existiert nicht mehr, oder du hast keinen Zugriff mehr auf dieses Casino. Die Liste wurde aktualisiert.",
+      "erreurInstaller": "Spieler konnte nicht platziert werden: Die Reservierung ist nicht für heute, wurde bereits bearbeitet, der Tisch ist pausiert oder der Platz ist besetzt. Die Liste wurde aktualisiert.",
+      "erreurDepart": "Dieser Spieler sitzt nicht mehr am Tisch. Die Liste wurde aktualisiert.",
+      "erreurAbsent": "Spieler konnte nicht als nicht erschienen markiert werden: Die Reservierung wurde bereits bearbeitet, oder die Ankunftszeit ist noch nicht vorbei. Die Liste wurde aktualisiert.",
+      "erreurTropDeTentatives": "Zu viele Anfragen, versuch es in ein paar Minuten erneut.",
+      "erreurServeur": "Ein Fehler ist aufgetreten, versuch es später erneut."
+    },
     "ecranTables": {
       "nouvelleTable": "+ Neuer Tisch",
       "resumeOuvertes": "Offene Tische",
@@ -117,6 +146,33 @@
       "erreurTropDeTentatives": "Zu viele Versuche, versuch es in einer Minute erneut.",
       "erreurServeur": "Ein Fehler ist aufgetreten, versuch es später erneut."
     },
+    "pageTable": {
+      "retour": "← Zurück zu den Tischen",
+      "erreurChargement": "Tisch konnte nicht geladen werden.",
+      "places": "Plätze",
+      "place": "Platz {{numero}}",
+      "libre": "Frei",
+      "occupee": "Besetzt",
+      "occuper": "Als besetzt markieren",
+      "liberer": "Freigeben",
+      "occuperQui": "Platz {{numero}} als besetzt markieren",
+      "libererQui": "Platz {{numero}} freigeben",
+      "argent": "Geld auf dem Tisch (CHF)",
+      "enregistrer": "Speichern",
+      "enregistrement": "Wird gespeichert…",
+      "argentEnregistre": "Geld auf dem Tisch aktualisiert.",
+      "erreurArgent": "Ungültiger Betrag (höchstens zwei Dezimalstellen).",
+      "configuration": "Konfiguration",
+      "modifier": "Tisch bearbeiten",
+      "titreModification": "Tisch bearbeiten",
+      "supprimer": "Tisch löschen",
+      "confirmerSuppression": "{{nom}} löschen? Das kann nicht rückgängig gemacht werden.",
+      "titreSuppression": "Tisch löschen?",
+      "confirmerSupprimer": "Löschen",
+      "erreurPlace": "Dieser Platz kann nicht geändert werden: Der Tisch ist pausiert, eine Reservierung steht bald an, oder ein Spieler mit Reservierung sitzt dort (über die Seite Reservierungen verwalten).",
+      "erreurModification": "Plätze können nicht entfernt werden: Einige sind besetzt oder reserviert.",
+      "erreurSuppression": "Tisch kann nicht gelöscht werden: Es sind Plätze besetzt oder reserviert."
+    },
     "membres": {
       "ajouterTitre": "Mitglied hinzufügen",
       "pseudo": "Benutzername",
@@ -130,6 +186,8 @@
       "retirer": "Entfernen",
       "retirerQui": "{{pseudo}} entfernen",
       "confirmerRetrait": "{{pseudo}} aus dem Personal entfernen?",
+      "titreRetrait": "Aus dem Personal entfernen?",
+      "annuler": "Abbrechen",
       "passer": "Zu {{role}} machen",
       "passerQui": "{{pseudo}} zu {{role}} machen",
       "aucun": "Noch keine Mitglieder.",
@@ -142,6 +200,25 @@
       "erreurDejaMembre": "Diese Person gehört bereits zum Personal. Die Liste wurde aktualisiert.",
       "erreurTropDeTentatives": "Zu viele Versuche, versuch es in einer Minute erneut.",
       "erreurServeur": "Ein Fehler ist aufgetreten, versuch es später erneut."
+    },
+    "reglagesCasino": {
+      "sousTitre": "Name, Stadt und Adresse, die den Spielern angezeigt werden.",
+      "nom": "Name des Casinos",
+      "ville": "Stadt",
+      "adresse": "Adresse",
+      "aide": "Max. {{max}} Zeichen.",
+      "enregistrer": "Speichern",
+      "enregistrement": "Wird gespeichert…",
+      "enregistre": "Einstellungen gespeichert.",
+      "erreurChargement": "Casino-Einstellungen konnten nicht geladen werden.",
+      "erreurObligatoire": "Dieses Feld ist erforderlich.",
+      "erreurTropLong": "Zu lang: max. {{max}} Zeichen.",
+      "erreurDonnees": "Die Casino-Angaben sind ungültig.",
+      "erreurInterdit": "Du bist nicht berechtigt, dieses Casino zu bearbeiten.",
+      "erreurIntrouvable": "Dieses Casino existiert nicht mehr.",
+      "erreurConflit": "Dieser Name oder diese Adresse wird bereits von einem anderen Casino verwendet.",
+      "erreurTropDeTentatives": "Zu viele Versuche, versuch es in einer Minute erneut.",
+      "erreurServeur": "Ein Fehler ist aufgetreten, versuch es später erneut."
     }
   },
   "lobby": {
@@ -150,7 +227,14 @@
     "placesLibres_other": "{{count}} Plätze frei",
     "aucuneTable": "Momentan keine offenen Tische.",
     "erreurChargement": "Tische konnten nicht geladen werden, versuch es später erneut.",
-    "enJeu": "{{montant}} im Spiel"
+    "enJeu": "{{montant}} im Spiel",
+    "filtres": {
+      "titre": "Tische filtern",
+      "casino": "Alle Casinos",
+      "jeu": "Alle Spiele",
+      "blindes": "Alle Blinds",
+      "aucunResultat": "Keine Tische entsprechen diesen Filtern."
+    }
   },
   "entete": {
     "monCompte": "Mein Konto"
@@ -167,7 +251,33 @@
     },
     "seLever": "Platz wechseln",
     "confirmer": "Platz {{place}} bestätigen",
-    "titrePlace": "Platz {{place}} · {{table}}"
+    "titrePlace": "Platz {{place}} · {{table}}",
+    "buyIn": {
+      "titre": "Wähle deinen Buy-in",
+      "borneMin": "Min. {{montant}}",
+      "borneMax": "Max. {{montant}}",
+      "min": "Min. · {{montant}}",
+      "mid": "Hälfte · {{montant}}",
+      "max": "Max. · {{montant}}",
+      "continuer": "Weiter zur Zahlung",
+      "arrivee": "Ankunftszeit"
+    },
+    "paiement": {
+      "titre": "Bestätigen und bezahlen",
+      "casino": "Casino",
+      "place": "Platz",
+      "valeurPlace": "{{table}} · Platz {{place}}",
+      "blinds": "Blinds",
+      "buyIn": "Buy-in",
+      "annulation": "Kostenlose Stornierung bis 2 Stunden vor dem Spiel. Deine Chips warten am Pokerempfang auf dich.",
+      "retour": "Zurück",
+      "gardee": "Dein Platz ist bis {{heure}} reserviert. Danach verfällt die Reservierung kostenlos.",
+      "payer": "{{montant}} bezahlen",
+      "erreur": "Die Zahlung ist fehlgeschlagen, versuch es erneut.",
+      "erreurConflit": "Reservierung nicht möglich: Der Platz wurde gerade vergeben, oder du hast an diesem Tag schon eine Reservierung.",
+      "erreurDemande": "Reservierung abgelehnt: Wähle eine andere Ankunftszeit.",
+      "erreurEnAttente": "Du hast eine Reservierung mit ausstehender Zahlung (Platz {{place}} · {{heure}}). Setze sie mit demselben Platz und derselben Uhrzeit fort, oder warte bis {{fin}}, um eine neue zu machen."
+    }
   },
   "statut": {
     "titre": "Dienststatus",
@@ -187,5 +297,15 @@
   "erreur": {
     "message": "Etwas ist schiefgegangen.",
     "lien": "Zurück zur Startseite."
+  },
+  "confirmation": {
+    "surtitre": "Reservierung bestätigt",
+    "titre": "Bis bald im {{casino}}",
+    "qr": "QR-Code deiner Reservierung",
+    "reference": "Ref. {{ref}}",
+    "consigne": "Zeig diesen QR-Code am Pokerempfang, um deine Chips abzuholen.",
+    "place": "Platz",
+    "buyIn": "Bezahlter Buy-in",
+    "mesReservations": "Meine Reservierungen ansehen"
   }
 }
