@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { MyProfileWithMemberships } from "@transcendence/shared";
 import { request } from "../api";
 import { socket } from "../socket";
@@ -46,9 +46,9 @@ export function SessionProvider({ children }: {children: ReactNode}) {
 		};
 	},[connecte]);
 
-    async function connect() {
-        setUser(await recupererUser());
-    }
+	const connect = useCallback(async () => {
+		setUser(await recupererUser());
+	}, []);
 
     async function disconnect() {
         try {
