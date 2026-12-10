@@ -5,4 +5,5 @@ import type { WsClientToServerEvents, WsServerToClientEvents } from '@transcende
 export const socket: Socket<WsServerToClientEvents, WsClientToServerEvents> = io({
 	autoConnect: false,
 	withCredentials: true,
+	transports: ['websocket'],
 });
