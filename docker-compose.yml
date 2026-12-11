@@ -184,9 +184,13 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    depends_on:
+      vault-init:
+        condition:
+          service_completed_successfully
     volumes:
       - vault-data:/vault/file
-      - key-vault:/vault/keys
+      - key-vault:/vault/key
       - ./infra/vault/config.hcl:/vault/config/config.hcl:ro
     environment:
       - VAULT_ADDR=http://vault:8200
@@ -195,6 +199,20 @@ services:
     #   - 8200:8200
     command: [ "server" ]
     restart: unless-stopped
+
+  vault-init:
+    image: hashicorp/vault:2.2.2
+    depends_on:
+      vault:
+        condition: service_started
+    volumes:
+      - key-vault:/vault/key
+      - ./scripts/vault-init.sh:/vault/script/vault-init.sh:ro
+    environment:
+      - VAULT_ADDR=http://vault:8200
+    command: [ "sh", "/vault/script/vault-init.sh" ]
+    restart: unless-stopped
+
 
 volumes:
   db_data:
