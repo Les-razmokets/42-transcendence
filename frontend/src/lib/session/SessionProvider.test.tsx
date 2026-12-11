@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { MyProfileWithMemberships } from '@transcendence/shared';
@@ -177,6 +177,9 @@ describe('SessionProvider', () => {
       ecouteurs.clear();
       vi.mocked(socket.connect).mockClear();
       vi.mocked(socket.disconnect).mockClear();
+      afterEach(() => {
+        vi.useRealTimers();
+      });
     });
 
     it('se connecte quand un utilisateur est chargé', async () => {
@@ -218,14 +221,17 @@ describe('SessionProvider', () => {
       expect(socket.disconnect).not.toHaveBeenCalled();
     });
 
-    it('vide la session si le serveur coupe la connexion', async () => {
-      vi.mocked(request).mockResolvedValue(joueur);
+    it('vide la session si le serveur coupe et que la session est finie (401)', async () => {
+      vi.mocked(request)
+        .mockResolvedValueOnce(joueur)
+        .mockRejectedValueOnce(new ApiError(401, 'Unauthorized'));
       renderProvider();
       await screen.findByText('connecté : joueur');
 
       act(() => ecouteurs.get('disconnect')?.('io server disconnect'));
 
       expect(await screen.findByText('déconnecté')).toBeInTheDocument();
+      expect(request).toHaveBeenLastCalledWith('GET', '/users/me');
     });
 
     it('garde la session si seul le réseau coupe', async () => {
@@ -238,14 +244,44 @@ describe('SessionProvider', () => {
       expect(screen.getByText('connecté : joueur')).toBeInTheDocument();
     });
 
-    it('vide la session si le serveur refuse la connexion', async () => {
-      vi.mocked(request).mockResolvedValue(joueur);
+    it('vide la session si le serveur refuse et que la session est finie (401)', async () => {
+      vi.mocked(request)
+        .mockResolvedValueOnce(joueur)
+        .mockRejectedValueOnce(new ApiError(401, 'Unauthorized'));
       renderProvider();
       await screen.findByText('connecté : joueur');
 
       act(() => ecouteurs.get('connect_error')?.(new Error('unauthorized')));
 
       expect(await screen.findByText('déconnecté')).toBeInTheDocument();
+    });
+
+    it('garde la session et rebranche plus tard si la session est encore valable', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      vi.mocked(request).mockResolvedValue(joueur);
+      renderProvider();
+      await screen.findByText('connecté : joueur');
+
+      // ex : base indisponible pendant la reconnexion
+      act(() => ecouteurs.get('connect_error')?.(new Error('unauthorized')));
+      await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+      expect(screen.getByText('connecté : joueur')).toBeInTheDocument();
+
+      act(() => { vi.advanceTimersByTime(5000); });
+      expect(socket.connect).toHaveBeenCalledTimes(2);
+    });
+
+    it('garde la session si /users/me echoue sans 401 (serveur injoignable)', async () => {
+      vi.mocked(request)
+        .mockResolvedValueOnce(joueur)
+        .mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      renderProvider();
+      await screen.findByText('connecté : joueur');
+
+      act(() => ecouteurs.get('disconnect')?.('io server disconnect'));
+
+      await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+      expect(screen.getByText('connecté : joueur')).toBeInTheDocument();
     });
   });
 });

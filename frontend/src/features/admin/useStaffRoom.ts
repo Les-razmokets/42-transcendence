@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { WS_EVENTS, type StaffRevokedPayload, type WsErrorCode } from '@transcendence/shared';
-import { socket } from '@/lib/socket';
+import { WS_EVENTS, type StaffRevokedPayload } from '@transcendence/shared';
+import { socket, type ErreurTempsReel } from '@/lib/socket';
 import { useSession } from '@/lib/session/contexte';
 
-export type ErreurTempsReel = WsErrorCode | 'TIMEOUT';
+const DELAI_NOUVEL_ESSAI = 5000;
 
 export function useStaffRoom(casinoId: string, actif: boolean): ErreurTempsReel | null {
 	const { connect } = useSession();
@@ -13,24 +13,45 @@ export function useStaffRoom(casinoId: string, actif: boolean): ErreurTempsReel 
 		if (!actif)
 			return;
 		let annule = false;
+		let nouvelEssai: ReturnType<typeof setTimeout> | undefined
+		let tentative = 0;
+
+		function reessayer() {
+			clearTimeout(nouvelEssai);
+			nouvelEssai = setTimeout(rejoindre, DELAI_NOUVEL_ESSAI);
+		}
 
 		async function rejoindre() {
+			if (!socket.connected || annule)
+				return;
+			const num = ++tentative;
 			try {
 				const ack = await socket.timeout(5000).emitWithAck(WS_EVENTS.STAFF_JOIN, {casinoId});
-				if (annule)
+				if (annule || num !== tentative)
 					return;
-				if (ack.ok)
+				if (ack.ok) {
 					setErreur(null);
-				else {
-					setErreur(ack.code);
-					if (ack.code === 'NOT_FOUND')
-						connect().catch(() => {});
+					return;
 				}
+				setErreur(ack.code);
+				if (ack.code === 'NOT_FOUND')
+					connect().catch(() => {});
+				else if (ack.code !== 'INVALID')
+					reessayer();
 			}
 			catch {
-				if (!annule)
-					setErreur('TIMEOUT');
+				if (annule || !socket.connected || num !== tentative)
+					return;
+				setErreur('TIMEOUT');
+				reessayer();
 			}
+		}
+
+		function deconnexion(raison?: unknown) {
+			if (raison === 'io client disconnect')
+				return;
+			clearTimeout(nouvelEssai);
+			setErreur('DECONNECTE');
 		}
 
 		function revoque(payload: StaffRevokedPayload) {
@@ -41,13 +62,17 @@ export function useStaffRoom(casinoId: string, actif: boolean): ErreurTempsReel 
 		}
 
 		socket.on('connect', rejoindre);
+		socket.on('disconnect', deconnexion);
+		socket.on('connect_error', deconnexion);
 		socket.on(WS_EVENTS.STAFF_REVOKED, revoque);
-		if (socket.connected)
-			rejoindre();
+		rejoindre();
 
 		return () => {
 			annule = true;
+			clearTimeout(nouvelEssai);
 			socket.off('connect', rejoindre);
+			socket.off('disconnect', deconnexion);
+			socket.off('connect_error', deconnexion);
 			socket.off(WS_EVENTS.STAFF_REVOKED, revoque);
 			socket.emit(WS_EVENTS.STAFF_LEAVE, {casinoId});
 			setErreur(null);

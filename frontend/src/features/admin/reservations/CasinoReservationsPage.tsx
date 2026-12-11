@@ -68,9 +68,14 @@ export function CasinoReservationsPage() {
 			}
 		}
 
+		let regroup: ReturnType<typeof setTimeout> | undefined;
 		function tableChangee(table: Table) {
-			if (table.casinoId === casinoId)
+			if (table.casinoId !== casinoId || regroup !== undefined)
+				return;
+			regroup = setTimeout(() => {
+				regroup = undefined;
 				rafraichir();
+			}, 2000);
 		}
 
 		charger();
@@ -82,6 +87,7 @@ export function CasinoReservationsPage() {
 		return () => {
 			annule = true;
 			clearInterval(minuteur);
+			clearTimeout(regroup);
 			socket.off(WS_EVENTS.TABLE_STATE, tableChangee);
 			socket.off(WS_EVENTS.CASINO_DAY_RESET, rafraichir);
 			socket.off('connect', rafraichir);
