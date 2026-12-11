@@ -7,6 +7,7 @@ import {
   NotFoundException,
   Param,
   ParseUUIDPipe,
+  Patch,
   Res,
   SerializeOptions,
 } from '@nestjs/common';
@@ -23,7 +24,7 @@ import {
 import type { Response } from 'express';
 import { COOKIE_NAME, cookieOptions } from '../auth/utils/cookie';
 import { ConfigService } from '@nestjs/config';
-import { UsersDeleteDto } from './dto/users.dto';
+import { UpdateMeDto, UsersDeleteDto } from './dto/users.dto';
 import { CurrentSession } from '../auth/utils/current-session.decorator';
 import type { VerifiedSession } from '../auth/utils/verified.session';
 
@@ -73,5 +74,14 @@ export class UsersController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return await this.usersService.exportMe(user.id);
+  }
+
+  @SerializeOptions({ schema: myProfileWithMembershipsSchema })
+  @Patch('me')
+  async updateMe(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: UpdateMeDto,
+  ) {
+    return await this.usersService.updateMe(user.id, dto);
   }
 }

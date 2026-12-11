@@ -19,6 +19,7 @@ import {
   MinDate,
 } from 'class-validator';
 import { Anonymize } from '../utils/anonymization.utils';
+import { PartialType, PickType } from '@nestjs/mapped-types';
 
 export const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -99,3 +100,12 @@ export class UsersDeleteDto {
   @MaxLength(128)
   password?: string;
 }
+
+export class UpdateMeDto extends PartialType(
+  PickType(UsersCreationDto, [
+    'firstName',
+    'lastName',
+    'pseudo',
+    'phone',
+  ] as const),
+) {}

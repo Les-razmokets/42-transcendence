@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -8,7 +9,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { User, Prisma } from '../generated/prisma/client';
 import { FRESH_SESSION_SEC, UserInfo } from './utils/users.struct';
 import { ExportMyProfileComplete, ExportMyProfileCompleteInput, MyProfileWithMembershipsInput } from '@transcendence/shared';
-import { UsersCreationDto, UsersDeleteDto } from './dto/users.dto';
+import { UpdateMeDto, UsersCreationDto, UsersDeleteDto } from './dto/users.dto';
 import { CasinoRole } from '../generated/prisma/client';
 import { buildAnonymizedData } from './utils/anonymization.utils';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -234,5 +235,32 @@ export class UsersService {
       },
     });
     return { ...user, reservations };
+  }
+
+  async updateMe(userId: string, dto: UpdateMeDto): Promise<MyProfileWithMembershipsInput> {
+    // @IsOptional laisse passer null : on le refuse sur les champs NOT NULL.
+    // phone: null est accepté exprès (supprimer son numéro).
+    if (dto.firstName === null || dto.lastName === null || dto.pseudo === null)
+      throw new BadRequestException('firstName, lastName and pseudo cannot be null.');
+    if (
+      dto.firstName === undefined &&
+      dto.lastName === undefined &&
+      dto.pseudo === undefined &&
+      dto.phone === undefined
+    )
+      throw new BadRequestException('At least one field is required.');
+    try {
+      await this.prisma.user.update({
+        where: { id: userId, deletedAt: null },
+        data: { firstName: dto.firstName, lastName: dto.lastName, phone: dto.phone, pseudo: dto.pseudo },
+      })
+      return await this.me(userId);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        if (error.code === 'P2002') throw new ConflictException('Pseudo already taken.');
+        else if (error.code === 'P2025') throw new NotFoundException();
+      }
+      throw error;
+    }
   }
 }
