@@ -7,7 +7,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { User, Prisma } from '../generated/prisma/client';
 import { FRESH_SESSION_SEC, UserInfo } from './utils/users.struct';
-import { MyProfileWithMembershipsInput } from '@transcendence/shared';
+import { ExportMyProfileComplete, ExportMyProfileCompleteInput, MyProfileWithMembershipsInput } from '@transcendence/shared';
 import { UsersCreationDto, UsersDeleteDto } from './dto/users.dto';
 import { CasinoRole } from '../generated/prisma/client';
 import { buildAnonymizedData } from './utils/anonymization.utils';
@@ -212,5 +212,27 @@ export class UsersService {
     if (nowSeconds - session.iat > FRESH_SESSION_SEC) {
       throw new ForbiddenException('Session is too old, please log in again.');
     }
+  }
+
+  async exportMe(userId: string): Promise<ExportMyProfileCompleteInput> {
+    const user = await this.me(userId);
+    const reservations = await this.prisma.reservation.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        payment: true,
+        id: true,
+        userId: true,
+        seatId: true,
+        createdAt: true,
+        arrivalAt: true,
+        updatedAt: true,
+        seatedAt: true,
+        leftAt: true,
+        cancelledAt: true,
+        status: true,
+      },
+    });
+    return { ...user, reservations };
   }
 }

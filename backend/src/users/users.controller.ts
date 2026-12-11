@@ -18,6 +18,7 @@ import {
   publicUserSchema,
   myProfileWithMembershipsSchema,
   PublicUser,
+  exportMyProfileCompleteSchema,
 } from '@transcendence/shared';
 import type { Response } from 'express';
 import { COOKIE_NAME, cookieOptions } from '../auth/utils/cookie';
@@ -66,6 +67,11 @@ export class UsersController {
     res.clearCookie(COOKIE_NAME, clearOptions);
   }
 
+  @SerializeOptions({ schema: exportMyProfileCompleteSchema })
   @Get('me/export')
-  async exportUser() {}
+  async exportMe(
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return await this.usersService.exportMe(user.id);
+  }
 }
