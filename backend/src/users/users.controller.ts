@@ -65,4 +65,7 @@ export class UsersController {
     const { maxAge: _maxAge, ...clearOptions } = cookieOptions(this.config);
     res.clearCookie(COOKIE_NAME, clearOptions);
   }
+
+  @Get('me/export')
+  async exportUser() {}
 }
