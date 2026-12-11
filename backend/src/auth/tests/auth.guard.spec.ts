@@ -196,14 +196,16 @@ describe('AuthGuard', () => {
       const { req, promise } = run('some.jwt.token');
 
       await expect(promise).resolves.toBe(true);
-      expect(
-        (req as { verifiedSession?: unknown }).verifiedSession,
-      ).toEqual(SESSION);
+      expect((req as { verifiedSession?: unknown }).verifiedSession).toEqual(
+        SESSION,
+      );
     });
 
     it('a @Public() route gets no verified session', async () => {
       const req = makeReq(undefined);
-      jest.spyOn(Reflector.prototype, 'getAllAndOverride').mockReturnValue(true);
+      jest
+        .spyOn(Reflector.prototype, 'getAllAndOverride')
+        .mockReturnValue(true);
 
       await expect(guard.canActivate(makeContext(req))).resolves.toBe(true);
       expect(

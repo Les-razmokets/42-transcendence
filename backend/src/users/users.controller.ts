@@ -74,9 +74,7 @@ export class UsersController {
   // GDPR access: everything we store about the user, as JSON. The schema strips secrets.
   @SerializeOptions({ schema: exportMyProfileCompleteSchema })
   @Get('me/export')
-  async exportMe(
-    @CurrentUser() user: AuthenticatedUser,
-  ) {
+  async exportMe(@CurrentUser() user: AuthenticatedUser) {
     return await this.usersService.exportMe(user.id);
   }
 

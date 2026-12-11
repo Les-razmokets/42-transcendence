@@ -113,7 +113,7 @@ describe('PaymentsListener (user.deleted)', () => {
     expect(Logger.prototype.error).toHaveBeenCalled();
   });
 
-  it("ne réagit pas aux autres événements", async () => {
+  it('ne réagit pas aux autres événements', async () => {
     await emitter.emitAsync(DOMAIN_EVENTS.SESSION_ENDED, {
       userId: 'u-1',
       sessionId: 's-1',

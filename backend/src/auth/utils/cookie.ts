@@ -9,10 +9,7 @@ export const OAUTH_PENDING_COOKIE = 'pending_token';
 
 // Build the cookie options.
 export function cookieOptions(config: ConfigService) {
-  return buildCookieOptions(
-    getJwtLifetimeSeconds(config),
-    isProd(config),
-  );
+  return buildCookieOptions(getJwtLifetimeSeconds(config), isProd(config));
 }
 
 // True in production: cookies get the Secure flag there (HTTPS only).

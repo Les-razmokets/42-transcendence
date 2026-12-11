@@ -19,12 +19,10 @@ import {
   COOKIE_NAME,
   OAUTH_COOKIE,
   OAUTH_PENDING_COOKIE,
-  buildCookieOptions,
   buildOauthCookieOptions,
   cookieOptions,
   isProd,
 } from './utils/cookie';
-import { getJwtLifetimeSeconds } from './utils/jwt.lifetime';
 import type { Response, Request } from 'express';
 import { ConfigService } from '@nestjs/config';
 import { Throttle } from '@nestjs/throttler';

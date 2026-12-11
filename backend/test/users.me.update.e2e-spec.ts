@@ -186,9 +186,9 @@ describe('PATCH /api/users/me (e2e)', () => {
     });
 
     it('the pseudo is trimmed and lowercased, like at registration', async () => {
-      const res = await patch({ pseudo: `  ${prefix.toUpperCase()}-NEW  ` }).expect(
-        200,
-      );
+      const res = await patch({
+        pseudo: `  ${prefix.toUpperCase()}-NEW  `,
+      }).expect(200);
       expect(res.body.pseudo).toBe(`${prefix}-new`);
     });
 
@@ -272,7 +272,9 @@ describe('PATCH /api/users/me (e2e)', () => {
     });
 
     it('409 and NOTHING else from the same request is saved', async () => {
-      await patch({ firstName: 'Bob', pseudo: people.other.pseudo }).expect(409);
+      await patch({ firstName: 'Bob', pseudo: people.other.pseudo }).expect(
+        409,
+      );
       const db = await dbUser('me');
       expect(db.firstName).toBe('Alice');
       expect(db.pseudo).toBe(people.me.pseudo);

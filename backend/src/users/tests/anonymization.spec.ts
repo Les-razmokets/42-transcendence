@@ -40,7 +40,7 @@ describe('buildAnonymizedData sur UsersCreationDto', () => {
     expect(data).not.toHaveProperty('id');
   });
 
-  it("ne renvoie aucune valeur réelle quand on lui passe une instance remplie", () => {
+  it('ne renvoie aucune valeur réelle quand on lui passe une instance remplie', () => {
     const user = realUser();
     const data = buildAnonymizedData(user, USER_A);
     const values = Object.values(data).map((v) =>
@@ -55,7 +55,7 @@ describe('buildAnonymizedData sur UsersCreationDto', () => {
     expect(serialized).not.toContain('791234567');
   });
 
-  it("donne le même résultat avec la classe ou avec une instance remplie", () => {
+  it('donne le même résultat avec la classe ou avec une instance remplie', () => {
     const fromClass = buildAnonymizedData(UsersCreationDto, USER_A);
     const fromInstance = buildAnonymizedData(realUser(), USER_A);
     expect(fromInstance).toEqual(fromClass);
@@ -95,13 +95,18 @@ describe('buildAnonymizedData sur UsersCreationDto', () => {
     it("n'utilise pas un domaine qui peut recevoir de vrais mails", () => {
       const { email } = buildAnonymizedData(UsersCreationDto, USER_A);
       const domain = (email as string).split('@')[1];
-      expect(domain).toMatch(/\.(invalid|local|test|example)$|^example\.(com|org|net)$/);
+      expect(domain).toMatch(
+        /\.(invalid|local|test|example)$|^example\.(com|org|net)$/,
+      );
     });
   });
 
   describe('autres champs', () => {
     it('firstName et lastName restent des chaînes non vides (colonnes NOT NULL)', () => {
-      const { firstName, lastName } = buildAnonymizedData(UsersCreationDto, USER_A);
+      const { firstName, lastName } = buildAnonymizedData(
+        UsersCreationDto,
+        USER_A,
+      );
       for (const v of [firstName, lastName]) {
         expect(typeof v).toBe('string');
         expect((v as string).trim().length).toBeGreaterThan(0);
@@ -116,14 +121,16 @@ describe('buildAnonymizedData sur UsersCreationDto', () => {
     });
 
     it('birthDate renvoyée ne peut pas être modifiée pour les appels suivants', () => {
-      const first = buildAnonymizedData(UsersCreationDto, USER_A).birthDate as Date;
+      const first = buildAnonymizedData(UsersCreationDto, USER_A)
+        .birthDate as Date;
       const original = first.getTime();
       first.setFullYear(2000);
-      const second = buildAnonymizedData(UsersCreationDto, USER_B).birthDate as Date;
+      const second = buildAnonymizedData(UsersCreationDto, USER_B)
+        .birthDate as Date;
       expect(second.getTime()).toBe(original);
     });
 
-    it("phone est null (on ne garde aucun numéro)", () => {
+    it('phone est null (on ne garde aucun numéro)', () => {
       const { phone } = buildAnonymizedData(UsersCreationDto, USER_A);
       expect(phone).toBeNull();
     });
@@ -156,7 +163,7 @@ describe('@Anonymize sur une classe de test', () => {
     expect(data.d).toEqual(date);
   });
 
-  it("appelle le placeholder fonction avec le userId, à chaque appel", () => {
+  it('appelle le placeholder fonction avec le userId, à chaque appel', () => {
     const fn = jest.fn((id: string) => `v-${id}`);
     class Sample {
       @Anonymize(fn) f!: string;
@@ -167,14 +174,14 @@ describe('@Anonymize sur une classe de test', () => {
     expect(fn).toHaveBeenCalledWith(USER_B);
   });
 
-  it('lance une erreur si aucun champ n\'est décoré', () => {
+  it("lance une erreur si aucun champ n'est décoré", () => {
     class Empty {
       a!: string;
     }
     expect(() => buildAnonymizedData(Empty, USER_A)).toThrow();
   });
 
-  it("deux classes décorées ne partagent pas leurs champs", () => {
+  it('deux classes décorées ne partagent pas leurs champs', () => {
     class One {
       @Anonymize('1') a!: string;
     }

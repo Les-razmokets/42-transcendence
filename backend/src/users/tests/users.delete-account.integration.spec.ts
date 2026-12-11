@@ -161,10 +161,12 @@ describe('UsersService.deleteAccount (intégration)', () => {
 
   beforeEach(() => {
     emitted = [];
-    const record =
-      (name: string | symbol | (string | symbol)[], payload: unknown) => {
-        emitted.push({ name: String(name), payload });
-      };
+    const record = (
+      name: string | symbol | (string | symbol)[],
+      payload: unknown,
+    ) => {
+      emitted.push({ name: String(name), payload });
+    };
     const realEmit = emitter.emit.bind(emitter);
     const realEmitAsync = emitter.emitAsync.bind(emitter);
     jest.spyOn(emitter, 'emit').mockImplementation((name, ...args) => {
@@ -190,7 +192,9 @@ describe('UsersService.deleteAccount (intégration)', () => {
 
   afterAll(async () => {
     const users = { pseudo: { startsWith: `${prefix}-` } };
-    await prisma.payment.deleteMany({ where: { reservation: { user: users } } });
+    await prisma.payment.deleteMany({
+      where: { reservation: { user: users } },
+    });
     await prisma.reservation.deleteMany({ where: { user: users } });
     await prisma.membership.deleteMany({
       where: { casinoId: { in: casinoIds } },
@@ -304,7 +308,7 @@ describe('UsersService.deleteAccount (intégration)', () => {
       expect(userDeletedEvents()).toHaveLength(0);
     });
 
-    it('409 si seul OWNER d\'un casino ouvert, et rien n\'est modifié', async () => {
+    it("409 si seul OWNER d'un casino ouvert, et rien n'est modifié", async () => {
       const user = await createUser('sole');
       const casino = await createCasino('sole');
       await addMember(user.id, casino.id, CasinoRole.OWNER);
@@ -345,7 +349,7 @@ describe('UsersService.deleteAccount (intégration)', () => {
       );
     });
 
-    it('409 si seul OWNER de l\'un de ses casinos, même co-OWNER d\'un autre', async () => {
+    it("409 si seul OWNER de l'un de ses casinos, même co-OWNER d'un autre", async () => {
       const user = await createUser('mix');
       const partner = await createUser('mixp');
       const shared = await createCasino('mixs');
@@ -377,7 +381,7 @@ describe('UsersService.deleteAccount (intégration)', () => {
       expect(owners.map((m) => m.userId)).toEqual([partner.id]);
     });
 
-    it('seul OWNER d\'un casino fermé (deletedAt) : supprimé', async () => {
+    it("seul OWNER d'un casino fermé (deletedAt) : supprimé", async () => {
       const user = await createUser('closed');
       const casino = await createCasino('closed', new Date());
       await addMember(user.id, casino.id, CasinoRole.OWNER);
@@ -489,7 +493,9 @@ describe('UsersService.deleteAccount (intégration)', () => {
       expect(rows.map((r) => r.status).sort()).toEqual(
         [ReservationStatus.CONFIRMED, ReservationStatus.PENDING_PAYMENT].sort(),
       );
-      expect(rows.find((r) => r.id === theirConfirmed.id)!.cancelledAt).toBeNull();
+      expect(
+        rows.find((r) => r.id === theirConfirmed.id)!.cancelledAt,
+      ).toBeNull();
     });
   });
 
@@ -554,7 +560,7 @@ describe('UsersService.deleteAccount (intégration)', () => {
       expect(cancelled).toContain(pending.id);
     });
 
-    it("la base est déjà commitée quand Stripe est appelé", async () => {
+    it('la base est déjà commitée quand Stripe est appelé', async () => {
       const user = await createUser('order');
       const confirmed = await reserve(
         user.id,

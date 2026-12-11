@@ -176,9 +176,7 @@ describe('GET /api/users/me/export (e2e)', () => {
     myResa.recent = (
       await reserve(ids.me, ReservationStatus.CONFIRMED, at(-1))
     ).id;
-    myResa.old = (
-      await reserve(ids.me, ReservationStatus.EXPIRED, at(-60))
-    ).id;
+    myResa.old = (await reserve(ids.me, ReservationStatus.EXPIRED, at(-60))).id;
     myResa.cancelled = (
       await reserve(ids.me, ReservationStatus.CANCELLED, at(-10), {
         cancelledAt: at(-9),
@@ -225,7 +223,9 @@ describe('GET /api/users/me/export (e2e)', () => {
 
   afterAll(async () => {
     const users = { pseudo: { startsWith: `${prefix}-` } };
-    await prisma.payment.deleteMany({ where: { reservation: { user: users } } });
+    await prisma.payment.deleteMany({
+      where: { reservation: { user: users } },
+    });
     await prisma.reservation.deleteMany({ where: { user: users } });
     await prisma.membership.deleteMany({ where: { casinoId } });
     await prisma.seat.deleteMany({ where: { table: { casinoId } } });
@@ -307,7 +307,8 @@ describe('GET /api/users/me/export (e2e)', () => {
         .map((r: { payment: unknown }) => r.payment)
         .filter(Boolean);
       expect(payments).toHaveLength(2);
-      for (const p of payments) expect(Object.keys(p).sort()).toEqual(PAYMENT_KEYS);
+      for (const p of payments)
+        expect(Object.keys(p).sort()).toEqual(PAYMENT_KEYS);
     });
 
     it('dates are ISO strings', async () => {

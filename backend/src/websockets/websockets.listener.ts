@@ -107,17 +107,14 @@ export class WebsocketsListener {
     // Account deleted: close every open socket of this user (all tabs, all devices).
     // A reconnect is refused at the handshake, since the session now points to a deleted user.
     try {
-      const sockets = (
-        await this.gateway.server.in(userRoom(event.userId)).fetchSockets()
-      );
+      const sockets = await this.gateway.server
+        .in(userRoom(event.userId))
+        .fetchSockets();
       for (const socket of sockets) {
         socket.disconnect();
       }
     } catch (error) {
-      this.logger.error(
-        `Removing user=${event.userId} failed to end.`,
-        error,
-      );
+      this.logger.error(`Removing user=${event.userId} failed to end.`, error);
     }
   }
 

@@ -83,7 +83,12 @@ class FakeIo {
             id: c.id,
             rooms: new Set(c.rooms),
             data: {
-              user: { id: c.userId, role: 'USER', exp: 9e9, sessionId: c.sessionId },
+              user: {
+                id: c.userId,
+                role: 'USER',
+                exp: 9e9,
+                sessionId: c.sessionId,
+              },
             },
             emit: () => true,
             leave: (r: string) => c.rooms.delete(r),
@@ -149,7 +154,12 @@ describe('WebsocketsListener (user.deleted)', () => {
   it("déconnecte tous les sockets de l'utilisateur, toutes sessions confondues", async () => {
     const phone = io.connect('s1', 'alice', 'sess-phone');
     const laptop = io.connect('s2', 'alice', 'sess-laptop', tableRoom('t-1'));
-    const staff = io.connect('s3', 'alice', 'sess-laptop', casinoStaffRoom('c-1'));
+    const staff = io.connect(
+      's3',
+      'alice',
+      'sess-laptop',
+      casinoStaffRoom('c-1'),
+    );
 
     await userDeleted('alice');
 
@@ -160,7 +170,7 @@ describe('WebsocketsListener (user.deleted)', () => {
     ]);
   });
 
-  it("ne touche pas aux sockets des autres utilisateurs", async () => {
+  it('ne touche pas aux sockets des autres utilisateurs', async () => {
     io.connect('s1', 'alice', 'sess-a');
     const bob = io.connect('s2', 'bob', 'sess-b', tableRoom('t-1'));
     const bobStaff = io.connect('s3', 'bob', 'sess-b2', casinoStaffRoom('c-1'));

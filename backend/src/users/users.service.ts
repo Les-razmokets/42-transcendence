@@ -8,7 +8,10 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { User, Prisma } from '../generated/prisma/client';
 import { FRESH_SESSION_SEC, UserInfo } from './utils/users.struct';
-import { ExportMyProfileComplete, ExportMyProfileCompleteInput, MyProfileWithMembershipsInput } from '@transcendence/shared';
+import {
+  ExportMyProfileCompleteInput,
+  MyProfileWithMembershipsInput,
+} from '@transcendence/shared';
 import { UpdateMeDto, UsersCreationDto, UsersDeleteDto } from './dto/users.dto';
 import { CasinoRole } from '../generated/prisma/client';
 import { buildAnonymizedData } from './utils/anonymization.utils';
@@ -127,7 +130,10 @@ export class UsersService {
   // True if the user is OWNER of an open casino where nobody else is OWNER.
   // Deleting them would leave that casino without an owner, so deletion is blocked (409).
   // `client` lets deleteAccount run it inside its transaction.
-  async hasSoleOwnerships(userId: string, client: Prisma.TransactionClient = this.prisma): Promise<boolean> {
+  async hasSoleOwnerships(
+    userId: string,
+    client: Prisma.TransactionClient = this.prisma,
+  ): Promise<boolean> {
     // One of MY owner memberships, in an open casino, whose casino has NO other owner.
     const soleMembership = await client.membership.findFirst({
       where: {
@@ -164,7 +170,9 @@ export class UsersService {
           if (!user || user.deletedAt) throw new NotFoundException();
 
           if (await this.hasSoleOwnerships(userId, tx))
-            throw new ConflictException('Sole owner of a casino. Appoint an other owner before deleting this account.');
+            throw new ConflictException(
+              'Sole owner of a casino. Appoint an other owner before deleting this account.',
+            );
           // Future CONFIRMED -> CANCELLED, PENDING_PAYMENT -> EXPIRED. Stripe is handled after the commit.
           ids = await cancelUserReservations(tx, userId);
           await tx.membership.deleteMany({
@@ -186,7 +194,10 @@ export class UsersService {
       );
     } catch (error) {
       // P2034 = Postgres aborted the transaction because of a concurrent one. Nothing was written.
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034')
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2034'
+      )
         throw new ConflictException('Please retry');
       throw error;
     }
@@ -211,10 +222,9 @@ export class UsersService {
         id: true,
         deletedAt: true,
         passwordHash: true,
-      }
+      },
     });
-    if (!user || user.deletedAt)
-      throw new NotFoundException();
+    if (!user || user.deletedAt) throw new NotFoundException();
     if (user.passwordHash) {
       if (!dto.password) {
         throw new ForbiddenException('Password required to delete.');
@@ -223,7 +233,7 @@ export class UsersService {
       if (!isValid) {
         throw new ForbiddenException('Invalid password.');
       }
-      return ;
+      return;
     }
     // iat is in seconds (JWT standard), Date.now() in milliseconds.
     const nowSeconds = Math.floor(Date.now() / 1000);
@@ -258,11 +268,16 @@ export class UsersService {
   }
 
   // GDPR rectification: names, pseudo and phone only (see UpdateMeDto). Returns the same shape as me().
-  async updateMe(userId: string, dto: UpdateMeDto): Promise<MyProfileWithMembershipsInput> {
+  async updateMe(
+    userId: string,
+    dto: UpdateMeDto,
+  ): Promise<MyProfileWithMembershipsInput> {
     // @IsOptional (added by PartialType) lets null through: refuse it on NOT NULL columns.
     // phone: null is allowed on purpose (removes the number).
     if (dto.firstName === null || dto.lastName === null || dto.pseudo === null)
-      throw new BadRequestException('firstName, lastName and pseudo cannot be null.');
+      throw new BadRequestException(
+        'firstName, lastName and pseudo cannot be null.',
+      );
     if (
       dto.firstName === undefined &&
       dto.lastName === undefined &&
@@ -276,12 +291,18 @@ export class UsersService {
     try {
       await this.prisma.user.update({
         where: { id: userId, deletedAt: null },
-        data: { firstName: dto.firstName, lastName: dto.lastName, phone: dto.phone, pseudo: dto.pseudo },
-      })
+        data: {
+          firstName: dto.firstName,
+          lastName: dto.lastName,
+          phone: dto.phone,
+          pseudo: dto.pseudo,
+        },
+      });
       return await this.me(userId);
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
-        if (error.code === 'P2002') throw new ConflictException('Pseudo already taken.');
+        if (error.code === 'P2002')
+          throw new ConflictException('Pseudo already taken.');
         else if (error.code === 'P2025') throw new NotFoundException();
       }
       throw error;

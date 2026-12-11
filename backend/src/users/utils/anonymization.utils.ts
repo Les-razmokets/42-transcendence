@@ -8,8 +8,7 @@ export type AnonymizePrimitive = string | Date | null;
 // The function form is needed when the value must be unique (email has a unique constraint),
 // or must be a fresh object on each call (a Date shared between users could be mutated by one of them).
 export type AnonymizePlaceholder =
-  | AnonymizePrimitive
-  | ((userId: string) => AnonymizePrimitive);
+  AnonymizePrimitive | ((userId: string) => AnonymizePrimitive);
 
 // One entry per decorated field: { firstName: 'Deleted', email: (id) => ..., ... }.
 export type AnonymizeMap = Record<string, AnonymizePlaceholder>;
@@ -21,7 +20,9 @@ export const ANONYMIZE_MAP_KEY = Symbol('anonymize:map');
 // Usage, on a DTO field: @Anonymize('Deleted') firstName: string;
 // It only RECORDS the placeholder; nothing is anonymized here.
 // Fields without the decorator (pseudo, password...) are never touched by buildAnonymizedData.
-export function Anonymize(placeholder: AnonymizePlaceholder): PropertyDecorator {
+export function Anonymize(
+  placeholder: AnonymizePlaceholder,
+): PropertyDecorator {
   // A property decorator runs once, when the class is defined (at import time), not per instance.
   // target = the class PROTOTYPE, propertyKey = the field name.
   return (target, propertyKey) => {
@@ -33,15 +34,15 @@ export function Anonymize(placeholder: AnonymizePlaceholder): PropertyDecorator 
 
     // Each decorated field runs this once: read what the previous fields stored...
     const existingMap =
-      (Reflect.getMetadata(ANONYMIZE_MAP_KEY, ctor) as AnonymizeMap | undefined) ??
-      {};
+      (Reflect.getMetadata(ANONYMIZE_MAP_KEY, ctor) as
+        AnonymizeMap | undefined) ?? {};
 
     // ...and write back a NEW object with this field added (no mutation of the old map,
     // which could be shared with a parent class through metadata inheritance).
     Reflect.defineMetadata(
       ANONYMIZE_MAP_KEY,
       { ...existingMap, [key]: placeholder },
-      ctor
+      ctor,
     );
   };
 }
@@ -55,8 +56,7 @@ export function buildAnonymizedData<T extends object>(
 ): Record<string, AnonymizePrimitive> {
   // Without an id, function placeholders would all produce the same email -> unique constraint error,
   // or worse, a value that does not point to the right user. Fail early.
-  if (!userId)
-    throw new Error('Anonymization needs a userId.');
+  if (!userId) throw new Error('Anonymization needs a userId.');
   // A class is a function in JS: use it directly. An instance: go up to its class via its prototype.
   // `?.` handles Object.create(null), which has no prototype.
   const ctor =
@@ -66,8 +66,7 @@ export function buildAnonymizedData<T extends object>(
   // so a DTO that extends UsersCreationDto inherits its anonymized fields.
   const map = ctor
     ? ((Reflect.getMetadata(ANONYMIZE_MAP_KEY, ctor) as
-        | AnonymizeMap
-        | undefined) ?? {})
+        AnonymizeMap | undefined) ?? {})
     : {};
 
   const data: Record<string, AnonymizePrimitive> = {};
@@ -83,7 +82,7 @@ export function buildAnonymizedData<T extends object>(
   // by mistake: throw so the transaction rolls back instead.
   if (Object.keys(data).length === 0) {
     throw new Error(
-      `No @Anonymize fields found on ${ctor?.name ?? 'target'}. Aborting anonymization.`
+      `No @Anonymize fields found on ${ctor?.name ?? 'target'}. Aborting anonymization.`,
     );
   }
 
