@@ -186,9 +186,10 @@ services:
       retries: 10
     volumes:
       - vault-data:/vault/file
+      - key-vault:/vault/keys
       - ./infra/vault/config.hcl:/vault/config/config.hcl:ro
     environment:
-      - VAULT_ADDR=http://127.0.0.1:8200
+      - VAULT_ADDR=http://vault:8200
       # - ./infra/vault/certs:/vault/config/certs:ro
     # expose:
     #   - 8200:8200
@@ -200,3 +201,4 @@ volumes:
   prometheus-data:
   grafana-data:
   vault-data:
+  key-vault:

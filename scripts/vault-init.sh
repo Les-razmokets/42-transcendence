@@ -1,4 +1,5 @@
 #! /bin/sh
+umask 077
 
 for i in $(seq 1 30); do
 	vault status >/dev/null 2>&1
@@ -14,18 +15,36 @@ done
 
 vault operator init -status >/dev/null 2>&1
 code=$?
-if [ "$code" -eq 0 ]; then
-	... Chek si file existe
+if [ "$code" -eq 1 ]; then
+	echo "Error: vault can't be initialized" >&2
+	exit 1
 fi
 
-if [ "$code" -eq 1 ]; then
-	init -key-shares=1 \
-		 -key-treshold=1...
-	grep && awk
-	umask && copy in file
+if [ "$code" -eq 2 ]; then
+	INIT=$(vault operator init -key-shares=1 \
+		 -key-threshold=1)
+	UNSEAL_KEY=$(echo "$INIT" | grep "Unseal Key 1" | awk '{print $4}')
+	TOKEN_ROOT=$(echo "$INIT" | grep "Initial Root Token" | awk '{print $4}')
+	if [ -z "$UNSEAL_KEY" ]; then
+		echo "Unseal Key 1 is empty" >&2
+		exit 1
+	fi
+	echo "$UNSEAL_KEY" > /vault/key/.key_unseal
+	if [ -z "$TOKEN_ROOT" ]; then
+		echo "Root Token is empty" >&2
+		exit 1
+	fi
 fi
 
 while true; do
-	check if seal
+	vault status >/dev/null 2>&1
+	code=$?
+	if [ "$code" -eq 2 ]; then
+		if [ ! -s "/vault/key/.key_unseal" ]; then
+			echo "Error key lost remove volume and restart vault contener" >&2
+			exit 1
+		fi
+		vault operator unseal "$(cat /vault/key/.key_unseal)"
+	fi
 	sleep 10
 done
