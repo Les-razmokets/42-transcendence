@@ -1,7 +1,10 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   Patch,
   Post,
@@ -28,6 +31,13 @@ export class CasinosController {
     return await this.casinos.createCasino(dto);
   }
 
+  @Roles(Role.ADMIN)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Delete(':casinoId')
+  async deleteCasino(@Param('casinoId') casinoId: string): Promise<void> {
+    await this.casinos.deleteCasino(casinoId);
+  }
+
   @SerializeOptions({ schema: publicCasinoSchema })
   @Get()
   async getActiveCasinos(@Query() query: PaginationDto): Promise<CasinoInfo[]> {
@@ -52,3 +62,4 @@ export class CasinosController {
     return await this.casinos.updateCasino(casinoId, dto);
   }
 }
+
