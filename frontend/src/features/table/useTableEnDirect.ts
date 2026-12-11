@@ -1,10 +1,8 @@
 import { useEffect, useState } from "react";
 import { WS_EVENTS, type Table, type TableRemovedPayload } from "@transcendence/shared";
 import { socket, type ErreurTempsReel } from "@/lib/socket";
-import { initSplineTexture } from "three/examples/jsm/Addons.js";
-import { init } from "i18next";
-import { releaseAllKeys } from "@testing-library/user-event/dist/cjs/keyboard/index.js";
-import { SET_WHATS_NEW_CACHE } from "storybook/internal/core-events";
+
+const DELAI_NOUVEL_ESSAI = 5000;
 
 export function useTableEnDirect(casinoId: string, tableId: string, initiale: Table | null) {
 	const [table, setTable] = useState(initiale);
@@ -21,25 +19,49 @@ export function useTableEnDirect(casinoId: string, tableId: string, initiale: Ta
 
 	useEffect(() => {
 		let annule = false;
+		let nouvelEssai: ReturnType<typeof setTimeout> | undefined;
+		let tentative = 0;
+
+		function reessayer() {
+			clearTimeout(nouvelEssai);
+			nouvelEssai = setTimeout(rejoindre, DELAI_NOUVEL_ESSAI);
+		}
 
 		async function rejoindre() {
+			if (annule || !socket.connected)
+				return;
+			const num = ++tentative;
+
 			try {
 				const ack = await socket.timeout(5000).emitWithAck(WS_EVENTS.TABLE_JOIN, {casinoId, tableId});
-				if (annule)
+				if (annule || num !== tentative)
 					return;
 				if (ack.ok) {
 					setTable(ack.snapshot);
 					setErreur(null);
+					return;
 				}
-				else if (ack.code === 'NOT_FOUND')
+				if (ack.code === 'NOT_FOUND'){
 					setSupprimee(true);
-				else
-					setErreur(ack.code);
+					return;
+				}
+				setErreur(ack.code);
+				if (ack.code !== 'INVALID')
+					reessayer();
 			}
 			catch {
-				if (!annule)
-					setErreur('TIMEOUT');
+				if (annule || num !== tentative || !socket.connected)
+					return;
+				setErreur('TIMEOUT');
+				reessayer();
 			}
+		}
+
+		function deconnexion(raison?: unknown) {
+			if (raison === 'io client disconnect')
+				return;
+			clearTimeout(nouvelEssai);
+			setErreur('DECONNECTE');
 		}
 
 		function miseAJour(nouvelle: Table) {
@@ -48,21 +70,27 @@ export function useTableEnDirect(casinoId: string, tableId: string, initiale: Ta
 		}
 
 		function suppression({tableId: id}: TableRemovedPayload) {
-			if (id === tableId)
-				setSupprimee(true);
+			if (id !== tableId)
+				return;
+			clearTimeout(nouvelEssai);
+			setSupprimee(true);
 		}
 
 		socket.on('connect', rejoindre);
+		socket.on('disconnect', deconnexion);
+		socket.on('connect_error', deconnexion);
 		socket.on(WS_EVENTS.TABLE_STATE, miseAJour);
 		socket.on(WS_EVENTS.TABLE_REMOVED, suppression);
 		socket.on(WS_EVENTS.CASINO_DAY_RESET, rejoindre);
 
-		if (socket.connected)
-			rejoindre();
+		rejoindre();
 
 		return () => {
 			annule = true;
+			clearTimeout(nouvelEssai);
 			socket.off('connect', rejoindre);
+			socket.off('disconnect', deconnexion);
+			socket.off('connect_error', deconnexion);
 			socket.off(WS_EVENTS.TABLE_STATE, miseAJour);
 			socket.off(WS_EVENTS.TABLE_REMOVED, suppression);
 			socket.off(WS_EVENTS.CASINO_DAY_RESET, rejoindre);
