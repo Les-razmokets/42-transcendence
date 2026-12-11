@@ -62,4 +62,3 @@ export class CasinosController {
     return await this.casinos.updateCasino(casinoId, dto);
   }
 }
-
