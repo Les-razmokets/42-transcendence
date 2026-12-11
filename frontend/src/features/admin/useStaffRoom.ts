@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
-import { WS_EVENTS, type StaffRevokedPayload, type WsErrorCode } from '@transcendence/shared';
-import { socket } from '@/lib/socket';
+import { WS_EVENTS, type StaffRevokedPayload } from '@transcendence/shared';
+import { socket, type ErreurTempsReel } from '@/lib/socket';
 import { useSession } from '@/lib/session/contexte';
 
-export type ErreurTempsReel = WsErrorCode | 'TIMEOUT';
 
 export function useStaffRoom(casinoId: string, actif: boolean): ErreurTempsReel | null {
 	const { connect } = useSession();
