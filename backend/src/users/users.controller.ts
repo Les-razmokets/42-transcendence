@@ -54,6 +54,7 @@ export class UsersController {
     return user;
   }
 
+  // GDPR erasure: confirm (password or fresh login), anonymize, then log the user out.
   @Delete('me')
   @HttpCode(204)
   async delete(
@@ -64,10 +65,13 @@ export class UsersController {
   ) {
     await this.usersService.verifyDeletion(user.id, session, dto);
     await this.usersService.deleteAccount(user.id);
+    // clearCookie needs the same options as when the cookie was set (path, sameSite...),
+    // minus maxAge, which would turn it back into a cookie that expires later.
     const { maxAge: _maxAge, ...clearOptions } = cookieOptions(this.config);
     res.clearCookie(COOKIE_NAME, clearOptions);
   }
 
+  // GDPR access: everything we store about the user, as JSON. The schema strips secrets.
   @SerializeOptions({ schema: exportMyProfileCompleteSchema })
   @Get('me/export')
   async exportMe(
@@ -76,6 +80,7 @@ export class UsersController {
     return await this.usersService.exportMe(user.id);
   }
 
+  // GDPR rectification. Same response as GET /users/me, so the frontend can reuse it as is.
   @SerializeOptions({ schema: myProfileWithMembershipsSchema })
   @Patch('me')
   async updateMe(

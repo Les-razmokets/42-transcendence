@@ -124,7 +124,11 @@ export class UsersService {
     });
   }
 
+  // True if the user is OWNER of an open casino where nobody else is OWNER.
+  // Deleting them would leave that casino without an owner, so deletion is blocked (409).
+  // `client` lets deleteAccount run it inside its transaction.
   async hasSoleOwnerships(userId: string, client: Prisma.TransactionClient = this.prisma): Promise<boolean> {
+    // One of MY owner memberships, in an open casino, whose casino has NO other owner.
     const soleMembership = await client.membership.findFirst({
       where: {
         userId,
@@ -148,7 +152,10 @@ export class UsersService {
     return !!soleMembership;
   }
 
+  // GDPR erasure: the row is kept (reservations and payments still point to it) but anonymized.
+  // Everything in the database happens in one transaction: all of it or nothing.
   async deleteAccount(userId: string): Promise<void> {
+    // Filled inside the transaction, sent in the event after the commit.
     let ids: CancelledUserReservations = { cancelledIds: [], expiredIds: [] };
     try {
       await this.prisma.$transaction(
@@ -158,10 +165,13 @@ export class UsersService {
 
           if (await this.hasSoleOwnerships(userId, tx))
             throw new ConflictException('Sole owner of a casino. Appoint an other owner before deleting this account.');
+          // Future CONFIRMED -> CANCELLED, PENDING_PAYMENT -> EXPIRED. Stripe is handled after the commit.
           ids = await cancelUserReservations(tx, userId);
           await tx.membership.deleteMany({
             where: { userId },
           });
+          // Placeholders from the @Anonymize fields of UsersCreationDto; pseudo is not decorated, so it is kept.
+          // passwordHash: null makes a password login impossible even if a deletedAt check is missed.
           await tx.user.update({
             where: { id: userId },
             data: {
@@ -171,19 +181,25 @@ export class UsersService {
             },
           });
         },
+        // Serializable: two co-owners deleting at the same time can't both pass the sole-owner check.
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       );
     } catch (error) {
+      // P2034 = Postgres aborted the transaction because of a concurrent one. Nothing was written.
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034')
         throw new ConflictException('Please retry');
       throw error;
     }
+    // After the commit only: listeners refund / cancel Stripe intents (payments) and close sockets (websockets).
+    // An event instead of calling those services avoids a module import loop.
     this.events.emit(DOMAIN_EVENTS.USER_DELETED, {
       userId,
       ...ids,
     } satisfies UserDeletedEvent);
   }
 
+  // Confirmation before deletion. Account with a password: it must be sent and correct.
+  // 42-only account (no password to ask): the login must be recent (iat, FRESH_SESSION_SEC).
   async verifyDeletion(
     userId: string,
     session: VerifiedSession,
@@ -209,14 +225,18 @@ export class UsersService {
       }
       return ;
     }
+    // iat is in seconds (JWT standard), Date.now() in milliseconds.
     const nowSeconds = Math.floor(Date.now() / 1000);
     if (nowSeconds - session.iat > FRESH_SESSION_SEC) {
       throw new ForbiddenException('Session is too old, please log in again.');
     }
   }
 
+  // GDPR access: the profile from me() + every reservation with its payment.
+  // Kept apart from me(), which runs on every page load and must stay light.
   async exportMe(userId: string): Promise<ExportMyProfileCompleteInput> {
     const user = await this.me(userId);
+    // payment: true also loads the Stripe ids; exportMyProfileCompleteSchema strips them on the way out.
     const reservations = await this.prisma.reservation.findMany({
       where: { userId },
       orderBy: { createdAt: 'desc' },
@@ -237,9 +257,10 @@ export class UsersService {
     return { ...user, reservations };
   }
 
+  // GDPR rectification: names, pseudo and phone only (see UpdateMeDto). Returns the same shape as me().
   async updateMe(userId: string, dto: UpdateMeDto): Promise<MyProfileWithMembershipsInput> {
-    // @IsOptional laisse passer null : on le refuse sur les champs NOT NULL.
-    // phone: null est accepté exprès (supprimer son numéro).
+    // @IsOptional (added by PartialType) lets null through: refuse it on NOT NULL columns.
+    // phone: null is allowed on purpose (removes the number).
     if (dto.firstName === null || dto.lastName === null || dto.pseudo === null)
       throw new BadRequestException('firstName, lastName and pseudo cannot be null.');
     if (
@@ -249,6 +270,9 @@ export class UsersService {
       dto.phone === undefined
     )
       throw new BadRequestException('At least one field is required.');
+    // No "is the pseudo free?" check first: another request could take it in between.
+    // The unique constraint decides, and P2002 becomes a 409.
+    // undefined fields are ignored by Prisma, so only what was sent changes.
     try {
       await this.prisma.user.update({
         where: { id: userId, deletedAt: null },

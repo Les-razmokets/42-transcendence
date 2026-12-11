@@ -287,9 +287,80 @@ Le backend refuse de démarrer si une de ces variables manque. En test, `backend
 | Méthode | Route | Accès | Réponse |
 |---|---|---|---|
 | GET | `/api/users/me` | Privé | Profil complet de l'utilisateur connecté |
+| PATCH | `/api/users/me` | Privé | Modifie son profil, renvoie le profil complet (200) |
+| DELETE | `/api/users/me` | Privé | Supprime son compte (anonymisation), efface le cookie (204) |
+| GET | `/api/users/me/export` | Privé | Export de toutes ses données en JSON (200) |
 | GET | `/api/users/:id` | Public | Profil public : `{ pseudo }`. 404 si l'utilisateur est introuvable ou supprimé |
 
-Profil complet (`myProfileUserSchema`) : `id`, `email`, `pseudo`, `firstName`, `lastName`, `phone` (ou `null`), `birthDate`, `role`, `createdAt`, `updatedAt`.
+Profil complet (`myProfileWithMembershipsSchema`) : `id`, `email`, `pseudo`, `firstName`, `lastName`, `phone` (ou `null`), `birthDate`, `role`, `createdAt`, `updatedAt`, `hasPassword`, `memberships` (`{ casinoId, casinoName, role }`, casinos fermés exclus).
+
+`hasPassword` vaut `false` pour un compte créé par 42 : le front s'en sert pour choisir le formulaire de suppression (mot de passe ou non).
+
+#### RGPD
+
+Trois droits du RGPD, sur `/api/users/me` :
+
+| Droit | Route |
+|---|---|
+| Accès et portabilité | `GET /api/users/me/export` |
+| Rectification | `PATCH /api/users/me` |
+| Effacement | `DELETE /api/users/me` |
+
+**`PATCH /api/users/me`** (rectification)
+
+- Champs modifiables : `firstName`, `lastName`, `pseudo`, `phone`. Mêmes règles qu'à l'inscription (pseudo mis en minuscules, préfixe `42` refusé…).
+- Non modifiables : `email` (identifiant de connexion), `birthDate` (sert à vérifier la majorité), `role`, mot de passe. Les envoyer donne un 400.
+- `phone: null` supprime le numéro. `null` sur un autre champ : 400.
+- Corps vide : 400. Pseudo déjà pris (y compris par un compte supprimé) : 409, et rien n'est modifié.
+
+**`GET /api/users/me/export`** (accès)
+
+- Renvoie le profil complet (comme `GET /users/me`) + `reservations` : toutes ses réservations, tous statuts, de la plus récente à la plus ancienne, chacune avec son `payment` (ou `null`).
+- Schéma : `exportMyProfileCompleteSchema`. Jamais de `passwordHash`, de `deletedAt` ni d'identifiant Stripe.
+- Volontairement absents : noms des casinos et des tables des réservations (pas des données personnelles), comptes OAuth.
+
+**`DELETE /api/users/me`** (effacement)
+
+Corps : `{ "password": "..." }`, obligatoire si le compte a un mot de passe (`hasPassword: true`).
+
+| Cas | Réponse |
+|---|---|
+| Compte avec mot de passe, pas de `password` | 403 `Password required to delete.` |
+| Mauvais mot de passe | 403 `Invalid password.` |
+| Compte 42 (sans mot de passe), connexion il y a plus de 5 minutes | 403 `Session is too old, please log in again.` |
+| Seul `OWNER` d'un casino ouvert | 409 (il faut d'abord nommer un autre `OWNER`). Un casino fermé ne bloque pas |
+| Deux suppressions en même temps qui se gênent | 409 `Please retry` |
+| OK | 204, cookie de session effacé |
+
+Le délai de 5 minutes (`FRESH_SESSION_SEC`) se lit dans le champ `iat` du JWT : un compte 42 n'a pas de mot de passe à redemander, on exige donc une connexion récente.
+
+Ce qui se passe, dans **une seule transaction** (`Serializable`) :
+
+1. Les réservations `CONFIRMED` à venir passent en `CANCELLED`, les `PENDING_PAYMENT` en `EXPIRED`.
+2. Les `Membership` sont supprimées.
+3. Le `User` est anonymisé : les champs marqués `@Anonymize` dans `UsersCreationDto` sont remplacés, `passwordHash` passe à `null`, `deletedAt` est renseigné.
+
+Après le commit, l'événement `user.deleted` (ids seulement) déclenche :
+
+- **paiements** : remboursement intégral des réservations annulées (`refundIfOrphan`), annulation des PaymentIntent des réservations expirées. Un échec Stripe est logué et repris par la tâche de rattrapage ;
+- **websockets** : toutes les sockets de l'utilisateur sont déconnectées.
+
+Les sessions existantes tombent d'elles-mêmes : `SessionService` refuse tout utilisateur qui a un `deletedAt`.
+
+| Donnée | Après suppression | Pourquoi |
+|---|---|---|
+| `firstName`, `lastName` | `Deleted`, `User` | Donnée personnelle |
+| `email` | `deleted-<id>@example.invalid` | Donnée personnelle ; reste unique, l'adresse d'origine redevient libre |
+| `birthDate` | `1900-01-01` | Donnée personnelle |
+| `phone` | `null` | Donnée personnelle |
+| `passwordHash` | `null` | Aucune connexion possible, même si un contrôle de `deletedAt` manque |
+| `pseudo` | **gardé**, jamais libéré | Affiché dans l'historique des casinos ; personne ne peut usurper un ancien pseudo |
+| `OAuthAccount` | **gardé** | Une connexion 42 ne peut pas recréer ou ranimer le compte (choix assumé : pas de réinscription via 42) |
+| Réservations, paiements | **gardés** | Comptabilité : un `Payment` est conservé 10 ans (Code des obligations art. 958f). Ils ne pointent plus que vers un compte anonyme |
+| `Membership` | supprimées | Plus de rôle dans aucun casino |
+| Notifications | gardées, inaccessibles | Plus personne ne peut se connecter pour les lire |
+
+**Pas d'email de confirmation.** Le sujet cite des « emails de confirmation » pour les opérations sur les données. Le projet n'a pas d'envoi d'email : la confirmation se fait dans l'application (mot de passe ou connexion récente avant la suppression, réponse explicite pour chaque opération).
 
 ### Casinos
 

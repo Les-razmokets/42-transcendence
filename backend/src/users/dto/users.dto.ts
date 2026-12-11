@@ -94,6 +94,7 @@ export class UsersCreationDto {
   phone?: string;
 }
 
+// DELETE /users/me body. password is optional: 42-only accounts have none (checked in verifyDeletion).
 export class UsersDeleteDto {
   @IsOptional()
   @IsString()
@@ -101,6 +102,8 @@ export class UsersDeleteDto {
   password?: string;
 }
 
+// PATCH /users/me body. PickType keeps only these 4 fields WITH their registration validators;
+// PartialType makes each one optional. Email and birthDate are not editable on purpose.
 export class UpdateMeDto extends PartialType(
   PickType(UsersCreationDto, [
     'firstName',

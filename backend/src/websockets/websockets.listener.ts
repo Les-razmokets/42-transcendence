@@ -104,6 +104,8 @@ export class WebsocketsListener {
 
   @OnEvent(DOMAIN_EVENTS.USER_DELETED)
   async onUserDeleted(event: UserDeletedEvent): Promise<void> {
+    // Account deleted: close every open socket of this user (all tabs, all devices).
+    // A reconnect is refused at the handshake, since the session now points to a deleted user.
     try {
       const sockets = (
         await this.gateway.server.in(userRoom(event.userId)).fetchSockets()
