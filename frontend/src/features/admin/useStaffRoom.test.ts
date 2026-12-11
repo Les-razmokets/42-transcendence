@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { WS_EVENTS } from '@transcendence/shared';
 import { socket } from '@/lib/socket';
@@ -37,6 +37,10 @@ describe('useStaffRoom', () => {
     etat.connecte = true;
   });
 
+  afterEach(() => {
+    vi.useRealTimers();
+});
+
   it('rejoint la room staff si la socket est deja connectee', async () => {
     const { result } = renderHook(() => useStaffRoom('casino-1', true));
 
@@ -50,6 +54,8 @@ describe('useStaffRoom', () => {
     renderHook(() => useStaffRoom('casino-1', true));
     expect(emitWithAck).not.toHaveBeenCalled();
 
+    // la socket se connecte : comme en vrai, connected passe a true avant l'evenement
+    etat.connecte = true;
     await act(async () => { ecouteurs.get('connect')?.(); });
     expect(emitWithAck).toHaveBeenCalledTimes(1);
 
@@ -129,5 +135,64 @@ describe('useStaffRoom', () => {
     expect(socket.emit).toHaveBeenCalledWith(WS_EVENTS.STAFF_LEAVE, { casinoId: 'casino-1' });
     await waitFor(() =>
       expect(emitWithAck).toHaveBeenLastCalledWith(WS_EVENTS.STAFF_JOIN, { casinoId: 'casino-2' }));
+  });
+
+  it('affiche la coupure, puis la retire a la reconnexion', async () => {
+    const { result } = renderHook(() => useStaffRoom('casino-1', true));
+    await waitFor(() => expect(emitWithAck).toHaveBeenCalledTimes(1));
+
+    etat.connecte = false;
+    act(() => ecouteurs.get('disconnect')?.('transport close'));
+    expect(result.current).toBe('DECONNECTE');
+
+    etat.connecte = true;
+    await act(async () => { ecouteurs.get('connect')?.(); });
+    await waitFor(() => expect(result.current).toBeNull());
+  });
+
+  it("n'affiche rien quand c'est nous qui fermons (logout)", async () => {
+    const { result } = renderHook(() => useStaffRoom('casino-1', true));
+    await waitFor(() => expect(emitWithAck).toHaveBeenCalled());
+
+    act(() => ecouteurs.get('disconnect')?.('io client disconnect'));
+
+    expect(result.current).toBeNull();
+  });
+
+  it('reessaie le join apres un echec passager', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    emitWithAck
+      .mockResolvedValueOnce({ ok: false, code: 'INTERNAL' })
+      .mockResolvedValue({ ok: true });
+    const { result } = renderHook(() => useStaffRoom('casino-1', true));
+    await waitFor(() => expect(result.current).toBe('INTERNAL'));
+
+    await act(async () => { vi.advanceTimersByTime(5000); });
+
+    await waitFor(() => expect(result.current).toBeNull());
+    expect(emitWithAck).toHaveBeenCalledTimes(2);
+  });
+
+  it('ne reessaie pas un join INVALID (bug du front)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    emitWithAck.mockResolvedValue({ ok: false, code: 'INVALID' });
+    const { result } = renderHook(() => useStaffRoom('casino-1', true));
+    await waitFor(() => expect(result.current).toBe('INVALID'));
+
+    await act(async () => { vi.advanceTimersByTime(5000); });
+
+    expect(emitWithAck).toHaveBeenCalledTimes(1);
+  });
+
+  it("n'essaie plus de rejoindre apres le demontage", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    emitWithAck.mockResolvedValue({ ok: false, code: 'INTERNAL' });
+    const { result, unmount } = renderHook(() => useStaffRoom('casino-1', true));
+    await waitFor(() => expect(result.current).toBe('INTERNAL'));
+
+    unmount();
+    await act(async () => { vi.advanceTimersByTime(5000); });
+
+    expect(emitWithAck).toHaveBeenCalledTimes(1);
   });
 });

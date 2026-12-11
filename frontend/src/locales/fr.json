@@ -305,7 +305,8 @@
       "INVALID": "Demande invalide.",
       "INTERNAL": "Le serveur a rencontré une erreur, réessaie.",
       "RATE_LIMITED": "Trop de demandes, réessaie dans quelques secondes.",
-      "TIMEOUT": "Le serveur ne répond pas, réessaie."
+      "TIMEOUT": "Le serveur ne répond pas, réessaie.",
+        "DECONNECTE": "Connexion perdue, reconnexion en cours…"
     }
   }
 }

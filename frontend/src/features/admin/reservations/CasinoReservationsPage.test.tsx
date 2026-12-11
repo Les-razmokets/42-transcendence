@@ -263,13 +263,26 @@ describe('CasinoReservationsPage', () => {
       expect(await screen.findByText('Aucune réservation pour ce jour.')).toBeInTheDocument();
     });
 
-    it("un changement de table du casino recharge la liste", async () => {
+    it("un changement de table du casino recharge la liste (apres un court delai)", async () => {
       renderPage();
       await screen.findByText('leo');
 
       await recevoir(WS_EVENTS.TABLE_STATE, { id: 't2', casinoId: 'casino-1' });
 
-      await waitFor(() => expect(getReservations).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(getReservations).toHaveBeenCalledTimes(2), { timeout: 3000 });
+    });
+
+    it('regroupe plusieurs changements en un seul rechargement', async () => {
+      renderPage();
+      await screen.findByText('leo');
+
+      await recevoir(WS_EVENTS.TABLE_STATE, { id: 't1', casinoId: 'casino-1' });
+      await recevoir(WS_EVENTS.TABLE_STATE, { id: 't2', casinoId: 'casino-1' });
+      await recevoir(WS_EVENTS.TABLE_STATE, { id: 't3', casinoId: 'casino-1' });
+
+      await waitFor(() => expect(getReservations).toHaveBeenCalledTimes(2), { timeout: 3000 });
+      await new Promise((r) => setTimeout(r, 200));
+      expect(getReservations).toHaveBeenCalledTimes(2);   // 3 changements, 1 seul GET
     });
 
     it("ignore un changement de table d'un autre casino", async () => {
