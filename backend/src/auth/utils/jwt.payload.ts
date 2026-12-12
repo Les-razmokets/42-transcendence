@@ -13,4 +13,8 @@ export interface JwtPayload {
   // in SECONDS since 1970. Optional in the type because a token signed without
   // expiresIn has none: SessionService refuses such tokens.
   exp?: number;
+  // Added automatically when signing, in SECONDS since 1970: when this session
+  // started. DELETE /users/me uses it to require a recent login. Optional in the
+  // type: SessionService refuses tokens without it.
+  iat?: number;
 }

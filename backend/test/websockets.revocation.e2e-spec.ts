@@ -34,6 +34,8 @@ import { CasinosAccessService } from '../src/casinos/casinos-access.service';
  *    only refused sockets get `staff:revoked { casinoId }` and leave the staff
  *    room. They stay connected and keep every other room.
  *  - a global ADMIN who loses his membership keeps the staff room (re-check passes);
+ *  - an ADMIN demoted through PATCH /api/admin/users/:id is re-checked in every
+ *    staff room he is in, and only loses those he has no membership for;
  *  - nobody else is affected (other members, other casinos, other users);
  *  - refused HTTP changes (403, 404) change nothing;
  *  - a broken socket layer never turns a committed HTTP change into an error;
@@ -53,6 +55,7 @@ const USERS = {
   floorB: { email: 'ws.rev.floorb@example.com', pseudo: 'wsrevfloorb' },
   adminA: { email: 'ws.rev.admina@example.com', pseudo: 'wsrevadmina' },
   player: { email: 'ws.rev.player@example.com', pseudo: 'wsrevplayer' },
+  boss: { email: 'ws.rev.boss@example.com', pseudo: 'wsrevboss' },
 } as const;
 type UserKey = keyof typeof USERS;
 const EMAILS = Object.values(USERS).map((u) => u.email);
@@ -284,7 +287,8 @@ describe('WebSocket revocation (e2e)', () => {
       })
     ).id;
     for (const key of Object.keys(USERS) as UserKey[]) {
-      await register(key, key === 'adminA' ? Role.ADMIN : Role.USER);
+      const isAdmin = key === 'adminA' || key === 'boss';
+      await register(key, isAdmin ? Role.ADMIN : Role.USER);
       tokens[key] = await login(key);
     }
   });
@@ -452,6 +456,57 @@ describe('WebSocket revocation (e2e)', () => {
           data: { role: Role.ADMIN },
         });
       }
+    });
+  });
+
+  // ====================================================== ADMIN demoted by an admin
+  describe('an ADMIN demoted through PATCH /api/admin/users/:id', () => {
+    const patchAdminA = (body: object) =>
+      request(app.getHttpServer())
+        .patch(`/api/admin/users/${ids.adminA}`)
+        .set('Cookie', as('boss'))
+        .send(body)
+        .expect(200);
+
+    afterEach(async () => {
+      await prisma.user.update({
+        where: { id: ids.adminA },
+        data: { role: Role.ADMIN },
+      });
+    });
+
+    it('loses the staff room of B (no membership), keeps A (FLOOR) and stays connected', async () => {
+      const s = await connectAs('adminA');
+      await joinStaff(s, casinoA);
+      await joinStaff(s, casinoB);
+      const rec = record(s, 800);
+      await patchAdminA({ role: 'USER' });
+      expect(await rec.done()).toStrictEqual([
+        { event: 'staff:revoked', args: [{ casinoId: casinoB }] },
+      ]);
+      expect(await idsIn(casinoStaffRoom(casinoB))).not.toContain(s.id);
+      expect(await idsIn(casinoStaffRoom(casinoA))).toContain(s.id);
+      expect(s.connected).toBe(true);
+    });
+
+    it('another ADMIN in the same staff room is not affected', async () => {
+      const target = await connectAs('adminA');
+      const boss = await connectAs('boss');
+      await joinStaff(target, casinoB);
+      await joinStaff(boss, casinoB);
+      const rec = record(boss, 800);
+      await patchAdminA({ role: 'USER' });
+      expect(await rec.done()).toEqual([]);
+      expect(await idsIn(casinoStaffRoom(casinoB))).toEqual([boss.id]);
+    });
+
+    it('an update without a role revokes nobody', async () => {
+      const s = await connectAs('adminA');
+      await joinStaff(s, casinoB);
+      const rec = record(s, 800);
+      await patchAdminA({ firstName: 'Renamed' });
+      expect(await rec.done()).toEqual([]);
+      expect(await idsIn(casinoStaffRoom(casinoB))).toContain(s.id);
     });
   });
 

@@ -166,13 +166,16 @@ Décisions :
 - **Un signal, pas un ordre.** Le service des membres émet `membership.changed { casinoId, userId }` après **chaque** changement réussi (ajout, rôle, retrait), jamais pour un refus. Le listener **revérifie** l'accès (`assertAccess` niveau FLOOR) et ne sort que les sockets refusées. Un ADMIN global qui perd son appartenance garde donc la room.
 - **Revérification depuis la base**, pas depuis `socket.data.user` (photo du handshake) : un ADMIN rétrogradé depuis, un utilisateur supprimé (`deletedAt`) ou introuvable sont refusés.
 - **`staff:join` suit la même règle** (corrigé après relecture de la PR) : il **rejoint d'abord**, puis vérifie l'accès avec la **même** vérification que le listener (utilisateur relu en base, `deletedAt`, `assertAccess`), et sort de la room si c'est refusé ou si ça échoue. Avant, il vérifiait puis rejoignait : un retrait validé entre les deux n'était pas vu par le listener (socket pas encore dans la room) et la socket restait dans la room staff. Avec « rejoindre puis vérifier », un retrait est soit vu par la vérification, soit trouve la socket déjà dans la room (le listener la sort). Même raisonnement que `table:join` (issue 6). `ok: false` veut toujours dire « pas dans la room ».
-- **Reste ouvert** (aucune route aujourd'hui) : un ADMIN rétrogradé **pendant** qu'il est déjà dans une room staff, sans changement d'appartenance, y reste jusqu'à sa déconnexion. À traiter avec la route de rétrogradation, quand elle existera.
+- **Changement de rôle global** (`PATCH /api/admin/users/:id` avec `role`) : `user.role-changed { userId }` est émis après l'écriture. Le listener revérifie **chaque** room staff où se trouvent les sockets de cet utilisateur, avec la même règle que `membership.changed`. Un ADMIN rétrogradé reçoit donc `staff:revoked` et sort de ces rooms, sauf celles des casinos dont il est encore membre (FLOOR / OWNER).
 - **Ciblage** : seulement les sockets de cet utilisateur (`user:<id>`) **qui sont** dans cette room staff (`to(a).to(b)` est une union, d'où le filtre sur `socket.rooms`). Aucune socket concernée → rien à faire, pas de lecture en base.
 - **`staff:revoked { casinoId }`** envoyé à chacune, **puis** sortie de la room. Elles restent connectées.
 - **Une erreur n'est pas un refus** : base indisponible → loggué, personne n'est sorti.
 - **Logout = cette session seulement.** Le JWT contient un `jti` aléatoire (identifiant de session ; avant, deux logins dans la même seconde donnaient le même token). Le logout lit le cookie, le vérifie (`SessionService.verify`, échec ignoré : le logout répond toujours 204) et émet `session.ended { userId, sessionId }` ; le listener déconnecte les sockets de cet utilisateur avec ce `sessionId`.
 - **Effet du déploiement** : les tokens émis avant l'issue 7 n'ont pas de `jti` et sont refusés : chacun doit se reconnecter une fois.
-- **Hors périmètre** (aucune route aujourd'hui) : suppression d'un utilisateur, suppression d'un casino, rétrogradation d'un ADMIN. Qui ajoute une de ces routes émet `membership.changed` pour chaque casino concerné (ou un événement équivalent par utilisateur) : le listener fera la revérification.
+- **Routes ajoutées depuis** :
+  - suppression d'un utilisateur : `user.deleted` déconnecte toutes ses sockets ;
+  - suppression d'un casino : `table.changed` pour chaque table, donc `table:removed` côté clients. Le staff reste dans la room du casino supprimé, qui ne reçoit plus rien ;
+  - rétrogradation d'un ADMIN : `user.role-changed` (voir ci-dessus).
 
 ### Issue 8 : notifications (abandonnée)
 
@@ -223,7 +226,7 @@ Les réservations (création, annulation, expiration, no-show) n'émettent **rie
 
 - `TablesService` est exporté et le listener relit les tables avec `findById` : changer ce qu'il renvoie (champs, places filtrées) change aussi ce que reçoivent les sockets. Un champ ajouté au modèle n'est envoyé que s'il est ajouté à `tableSchema`.
 - Toute nouvelle transition qui change une table doit appeler `emitTableChanged` après son commit, sinon les écrans ne se mettent pas à jour.
-- Toute nouvelle façon de changer les droits d'un membre (route, cron, script) doit émettre `membership.changed` après l'écriture, sinon un membre retiré garde la room staff jusqu'à sa déconnexion.
+- Toute nouvelle façon de changer les droits d'un membre (route, cron, script) doit émettre `membership.changed` après l'écriture, sinon un membre retiré garde la room staff jusqu'à sa déconnexion. Même règle pour le rôle global : émettre `user.role-changed`.
 - Ne pas ajouter de message aux exceptions de `CasinosAccessService.assertAccess` : le filtre HTTP les enverrait au client et révélerait si un casino existe.
 
 ---
