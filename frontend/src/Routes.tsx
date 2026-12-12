@@ -33,7 +33,6 @@ export const router = createBrowserRouter([
       { path: 'status', element: <StatusPage /> },
       { path: 'register', element: <RegisterPage /> },
       { path: 'forgot-password', element: <ForgotPasswordPage /> },
-      { path: 'forgot-password', element: <ForgotPasswordPage /> },
       { path: 'signup/42', element: <SignupFortyTwoPage /> },
 
       // safe

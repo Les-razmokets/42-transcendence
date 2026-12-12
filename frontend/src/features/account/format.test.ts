@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest';
+import type { MyPayment } from '@transcendence/shared';
+import { etatConfirmation, referenceReservation, trierReservations } from './format';
+
+// Paiement réussi et réservation confirmée ; chaque test ne change que ce qui l'intéresse
+function paiement(
+  modifs: Partial<Pick<MyPayment, 'id' | 'status' | 'amount'>> = {},
+  reservation: Partial<Pick<MyPayment['reservation'], 'id' | 'status' | 'arrivalAt'>> = {},
+): MyPayment {
+  return {
+    id: 'pay-1',
+    reservationId: 'resa-1',
+    amount: 20000,
+    status: 'SUCCEEDED',
+    createdAt: '2026-12-12T17:00:00.000Z',
+    paidAt: '2026-12-12T17:01:00.000Z',
+    refundedAt: null,
+    ...modifs,
+    reservation: {
+      id: 'abcdef12-3456-7890-abcd-ef1234567890',
+      arrivalAt: '2026-12-12T20:00:00.000Z',
+      status: 'CONFIRMED',
+      seat: {
+        seatNumber: 3,
+        table: { id: 'table-1', name: 'Table 1', casino: { id: 'casino-1', name: 'Casino du lac' } },
+      },
+      ...reservation,
+    },
+  };
+}
+
+describe('referenceReservation', () => {
+  it('garde les 8 premiers caractères en majuscules, préfixés par FLR-', () => {
+    expect(referenceReservation('abcdef12-3456-7890-abcd-ef1234567890')).toBe('FLR-ABCDEF12');
+  });
+});
+
+describe('trierReservations', () => {
+  const maintenant = new Date('2026-12-12T18:00:00.000Z');
+
+  it('met une réservation confirmée future dans « à venir »', () => {
+    const { aVenir, passees } = trierReservations([paiement()], maintenant);
+    expect(aVenir).toHaveLength(1);
+    expect(passees).toHaveLength(0);
+  });
+
+  it('met une réservation dont l’heure est passée dans « passées »', () => {
+    const p = paiement({}, { arrivalAt: '2026-12-12T17:00:00.000Z' });
+    expect(trierReservations([p], maintenant).passees).toEqual([p]);
+  });
+
+  it('met une réservation annulée et remboursée dans « passées »', () => {
+    const p = paiement({ status: 'REFUNDED' }, { status: 'CANCELLED' });
+    expect(trierReservations([p], maintenant).passees).toEqual([p]);
+  });
+
+  it('ignore les paiements jamais aboutis (PENDING, FAILED)', () => {
+    const { aVenir, passees } = trierReservations(
+      [paiement({ status: 'PENDING' }), paiement({ status: 'FAILED' })],
+      maintenant,
+    );
+    expect(aVenir).toHaveLength(0);
+    expect(passees).toHaveLength(0);
+  });
+
+  it('trie « à venir » de la plus proche à la plus lointaine, « passées » dans l’autre sens', () => {
+    const tot = paiement({ id: 'tot' }, { arrivalAt: '2026-12-12T19:00:00.000Z' });
+    const tard = paiement({ id: 'tard' }, { arrivalAt: '2026-12-12T22:00:00.000Z' });
+    const hier = paiement({ id: 'hier' }, { arrivalAt: '2026-12-11T20:00:00.000Z' });
+    const avantHier = paiement({ id: 'avantHier' }, { arrivalAt: '2026-12-10T20:00:00.000Z' });
+
+    const { aVenir, passees } = trierReservations([tard, avantHier, tot, hier], maintenant);
+
+    expect(aVenir.map((p) => p.id)).toEqual(['tot', 'tard']);
+    expect(passees.map((p) => p.id)).toEqual(['hier', 'avantHier']);
+  });
+});
+
+describe('etatConfirmation', () => {
+  it('introuvable si aucun paiement ne correspond', () => {
+    expect(etatConfirmation(undefined)).toBe('introuvable');
+  });
+
+  it('confirmée quand le paiement a réussi et la réservation est confirmée', () => {
+    expect(etatConfirmation(paiement())).toBe('confirmee');
+  });
+
+  it('reste confirmée une fois le joueur assis ou parti', () => {
+    expect(etatConfirmation(paiement({}, { status: 'SEATED' }))).toBe('confirmee');
+    expect(etatConfirmation(paiement({}, { status: 'COMPLETED' }))).toBe('confirmee');
+  });
+
+  it('en cours tant que le webhook n’est pas passé', () => {
+    expect(etatConfirmation(paiement({ status: 'PENDING' }, { status: 'PENDING_PAYMENT' }))).toBe('enCours');
+    // Stripe a validé mais la réservation n'est pas encore passée en CONFIRMED
+    expect(etatConfirmation(paiement({}, { status: 'PENDING_PAYMENT' }))).toBe('enCours');
+  });
+
+  it('échec si le paiement a échoué ou si la réservation a expiré', () => {
+    expect(etatConfirmation(paiement({ status: 'FAILED' }, { status: 'PENDING_PAYMENT' }))).toBe('echec');
+    expect(etatConfirmation(paiement({ status: 'PENDING' }, { status: 'EXPIRED' }))).toBe('echec');
+  });
+
+  it('annulée si la réservation a été annulée ou remboursée', () => {
+    expect(etatConfirmation(paiement({ status: 'REFUNDED' }, { status: 'CANCELLED' }))).toBe('annulee');
+    expect(etatConfirmation(paiement({}, { status: 'CANCELLED' }))).toBe('annulee');
+  });
+});
