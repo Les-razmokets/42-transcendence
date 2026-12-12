@@ -1,9 +1,10 @@
 import { useEffect, useState, type SubmitEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import type { Table } from '@transcendence/shared';
+import { type Table, WS_EVENTS, type TableRemovedPayload } from '@transcendence/shared';
 import { Badge, Bouton, ChampSaisie, Notification } from '@/design-system';
 import { ApiError } from '@/lib/api';
+import { socket } from '@/lib/socket';
 import { formaterJeu, formaterFrancs } from '@/lib/format';
 import { useCurrentUser } from '../useCurrentUser';
 import { canManageCasino, getCasinoAccess } from '../access';
@@ -14,6 +15,7 @@ import { FormulaireTable } from './FormulaireTable';
 import { PlacesTable, type Place } from './PlacesTable';
 import { ModaleConfirmation } from '../ModaleConfirmation';
 import styles from './Tables.module.css';
+import { roomStaff } from '../useStaffRoom';
 
 export function CasinoSingleTablePage() {
 	const {t} = useTranslation();
@@ -35,6 +37,10 @@ export function CasinoSingleTablePage() {
 
 	const [formulaireOuvert, setFormulaireOuvert] = useState(false);
 	const [confirmation, setConfirmation] = useState(false);
+	const [supprimee, setSupprimee] = useState(false);
+
+	const argentServeur = table?.moneyOnTable;
+	const [argentVu, setArgentVu] = useState(argentServeur);
 
 	useEffect(() => {
 		let annule = false;
@@ -42,6 +48,7 @@ export function CasinoSingleTablePage() {
 		async function charger() {
 			setTable(null);
 			setErreurChargement(false);
+			setSupprimee(false);
 			try {
 				const donnees = await getTable(casinoId, tableId);
 				if (!annule){
@@ -57,6 +64,63 @@ export function CasinoSingleTablePage() {
 
 		charger();
 		return () => {annule = true;};
+	}, [casinoId, tableId]);
+
+	if (argentServeur !== argentVu) {
+		setArgentVu(argentServeur);
+		if (argentServeur !== undefined)
+			setArgent(formaterFrancs(argentServeur));
+	}
+
+	useEffect(() => {
+		let annule = false;
+
+		function miseAJour(nouvelle: Table) {
+			if (nouvelle.id !== tableId)
+				return;
+			setTable(nouvelle);
+			setErreurChargement(false);
+		}
+
+		function suppression({tableId: id}: TableRemovedPayload) {
+			if (id !== tableId)
+				return;
+			setTable(null);
+			setSupprimee(true);
+		}
+
+		async function rattraper() {
+			try {
+				const donnees = await getTable(casinoId, tableId);
+				if (!annule) {
+					setTable(donnees);
+					setErreurChargement(false);
+				}
+			}
+			catch (err) {
+				if (annule)
+					return;
+				if (err instanceof ApiError && err.status === 404) {
+					setTable(null);
+					setSupprimee(true);
+				}
+				else
+					setErreurChargement(true);
+			}
+		}
+
+		socket.on(WS_EVENTS.TABLE_STATE, miseAJour);
+		socket.on(WS_EVENTS.TABLE_REMOVED, suppression);
+		socket.on(WS_EVENTS.CASINO_DAY_RESET, rattraper);
+		roomStaff.addEventListener('rejointe', rattraper);
+
+		return () => {
+			annule = true;
+			socket.off(WS_EVENTS.TABLE_STATE, miseAJour);
+			socket.off(WS_EVENTS.TABLE_REMOVED, suppression);
+			socket.off(WS_EVENTS.CASINO_DAY_RESET, rattraper);
+			roomStaff.removeEventListener('rejointe', rattraper);
+		};
 	}, [casinoId, tableId]);
 
 	if (!user)
@@ -179,6 +243,10 @@ export function CasinoSingleTablePage() {
 
 			{erreurChargement && (
 				<Notification variante="erreur">{t('admin.pageTable.erreurChargement')}</Notification>
+			)}
+
+			{supprimee && (
+				<Notification variante="erreur">{t('admin.pageTable.supprimee')}</Notification>
 			)}
 
 			{table && (
