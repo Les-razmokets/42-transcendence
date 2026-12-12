@@ -10,6 +10,7 @@ import { WS_EVENTS } from '@transcendence/shared';
 import { currentUserMock } from '@/lib/mocks/session';
 import { CasinoTablesPage } from './CasinoTablesPage';
 import { createTable, getTables, updateTableState } from './api';
+import { roomStaff } from '../useStaffRoom';
 
 vi.mock('./api', () => ({
   getTables: vi.fn(),
@@ -281,15 +282,24 @@ describe('CasinoTablesPage', () => {
       expect(getTables).toHaveBeenCalledTimes(2);
     });
 
-    it("une reconnexion recharge la liste, et un echec est affiche", async () => {
-      renderPage();
-      await screen.findByText('Table 1');
-      vi.mocked(getTables).mockRejectedValue(new ApiError(500, 'boom'));
+    it("recharge la liste quand la room est rejointe, et affiche un echec", async () => {
+		renderPage();
+		await screen.findByText('Table 1');
+		vi.mocked(getTables).mockRejectedValue(new ApiError(500, 'boom'));
 
-      await recevoir('connect');
+		await act(async () => { roomStaff.dispatchEvent(new Event('rejointe')); });
 
-      expect(await screen.findByText('Impossible de charger les tables.')).toBeInTheDocument();
-      expect(screen.getByText('Table 1')).toBeInTheDocument();   // l'ancienne liste reste
-    });
+		expect(await screen.findByText('Impossible de charger les tables.')).toBeInTheDocument();
+		expect(screen.getByText('Table 1')).toBeInTheDocument();   // l'ancienne liste reste
+	  });
+
+	  it('ne recharge plus sur un simple connect (la room n est pas encore rejointe)', async () => {
+		renderPage();
+		await screen.findByText('Table 1');
+
+		await recevoir('connect');
+
+		expect(getTables).toHaveBeenCalledTimes(1);
+	  });
   });
 });

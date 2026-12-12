@@ -5,6 +5,8 @@ import { useSession } from '@/lib/session/contexte';
 
 const DELAI_NOUVEL_ESSAI = 5000;
 
+export const roomStaff = new EventTarget();
+
 export function useStaffRoom(casinoId: string, actif: boolean): ErreurTempsReel | null {
 	const { connect } = useSession();
 	const [erreur, setErreur] = useState<ErreurTempsReel | null>(null);
@@ -31,6 +33,7 @@ export function useStaffRoom(casinoId: string, actif: boolean): ErreurTempsReel 
 					return;
 				if (ack.ok) {
 					setErreur(null);
+					roomStaff.dispatchEvent(new Event('rejointe'));
 					return;
 				}
 				setErreur(ack.code);

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { WS_EVENTS } from '@transcendence/shared';
 import { socket } from '@/lib/socket';
-import { useStaffRoom } from './useStaffRoom';
+import { useStaffRoom, roomStaff } from './useStaffRoom';
 
 // tout ce que les mocks partagent avec les tests (vi.hoisted : cree avant les vi.mock)
 const { ecouteurs, emitWithAck, connect, etat } = vi.hoisted(() => ({
@@ -194,5 +194,28 @@ describe('useStaffRoom', () => {
     await act(async () => { vi.advanceTimersByTime(5000); });
 
     expect(emitWithAck).toHaveBeenCalledTimes(1);
+  });
+
+
+  it('previent les pages quand la room est rejointe', async () => {
+    const rejointe = vi.fn();
+    roomStaff.addEventListener('rejointe', rejointe);
+
+    renderHook(() => useStaffRoom('casino-1', true));
+
+    await waitFor(() => expect(rejointe).toHaveBeenCalledTimes(1));
+    roomStaff.removeEventListener('rejointe', rejointe);
+  });
+
+  it('ne previent pas les pages si le join echoue', async () => {
+    emitWithAck.mockResolvedValue({ ok: false, code: 'NOT_FOUND' });
+    const rejointe = vi.fn();
+    roomStaff.addEventListener('rejointe', rejointe);
+
+    const { result } = renderHook(() => useStaffRoom('casino-1', true));
+
+    await waitFor(() => expect(result.current).toBe('NOT_FOUND'));
+    expect(rejointe).not.toHaveBeenCalled();
+    roomStaff.removeEventListener('rejointe', rejointe);
   });
 });
