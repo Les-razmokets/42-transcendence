@@ -9,3 +9,4 @@ export * from './users-schema.js';
 export * from './pseudo.js';
 export * from './websockets.types.js';
 export * from './payments.js';
+export * from './admin-users.js';

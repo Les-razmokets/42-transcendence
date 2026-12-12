@@ -21,7 +21,12 @@ import { UsersService } from '../../users/users.service';
 import { CasinosAccessService } from '../../casinos/casinos-access.service';
 import { WsStaffAccessService } from '../websockets.staff-access.service';
 import { DOMAIN_EVENTS } from '../../common/domain-events';
-import { casinoStaffRoom, tableRoom, userRoom } from '../utils/rooms';
+import {
+  casinoIdOfStaffRoom,
+  casinoStaffRoom,
+  tableRoom,
+  userRoom,
+} from '../utils/rooms';
 
 /*
  * Issue 7, unit level: membership.changed and session.ended -> what each socket
@@ -272,6 +277,8 @@ describe('WebsocketsListener, issue 7 (behaviour)', () => {
 
   const membershipChanged = (userId: string, casinoId = CASINO_A) =>
     emitter.emitAsync(DOMAIN_EVENTS.MEMBERSHIP_CHANGED, { casinoId, userId });
+  const roleChanged = (userId: string) =>
+    emitter.emitAsync(DOMAIN_EVENTS.USER_ROLE_CHANGED, { userId });
   const sessionEnded = (userId: string, sessionId: string) =>
     emitter.emitAsync(DOMAIN_EVENTS.SESSION_ENDED, { userId, sessionId });
   const snapshot = () =>
@@ -461,6 +468,81 @@ describe('WebsocketsListener, issue 7 (behaviour)', () => {
       );
       expect(text).toContain(FLOOR_ID);
       expect(text).toContain(CASINO_A);
+    });
+  });
+
+  // ====================================================== user.role-changed
+  describe('user.role-changed', () => {
+    const demote = () =>
+      db.users.set(ADMIN_ID, { id: ADMIN_ID, role: 'USER', deletedAt: null });
+
+    it('demoted ADMIN: out of EVERY staff room, told once per casino, still connected', async () => {
+      const s = io.connect('s', ADMIN_ID, 's1', STAFF_A, STAFF_B, TABLE_ROOM);
+      demote();
+      await roleChanged(ADMIN_ID);
+      expect(s.got('staff:revoked')).toEqual([
+        [{ casinoId: CASINO_A }],
+        [{ casinoId: CASINO_B }],
+      ]);
+      expect([...s.rooms].sort()).toEqual(
+        ['s', TABLE_ROOM, userRoom(ADMIN_ID)].sort(),
+      );
+      expect(s.connected).toBe(true);
+    });
+
+    it('two tabs, each in a different or the same room: each told once per room', async () => {
+      const tab = io.connect('tab', ADMIN_ID, 's1', STAFF_A);
+      const phone = io.connect('phone', ADMIN_ID, 's2', STAFF_A, STAFF_B);
+      demote();
+      await roleChanged(ADMIN_ID);
+      expect(tab.got('staff:revoked')).toHaveLength(1);
+      expect(phone.got('staff:revoked')).toHaveLength(2);
+    });
+
+    it('demoted but still a member of A: keeps A, loses B', async () => {
+      db.memberships.set(`${CASINO_A}|${ADMIN_ID}`, 'FLOOR');
+      const s = io.connect('s', ADMIN_ID, 's1', STAFF_A, STAFF_B);
+      demote();
+      await roleChanged(ADMIN_ID);
+      expect(s.got('staff:revoked')).toEqual([[{ casinoId: CASINO_B }]]);
+      expect(s.rooms.has(STAFF_A)).toBe(true);
+      expect(s.rooms.has(STAFF_B)).toBe(false);
+    });
+
+    it('still ADMIN in the DB, or other users: nothing changes', async () => {
+      io.connect('s', ADMIN_ID, 's1', STAFF_A);
+      io.connect('colleague', OTHER_ID, 's9', STAFF_A);
+      const before = snapshot();
+      await roleChanged(ADMIN_ID);
+      expect(snapshot()).toEqual(before);
+      expect(io.clients.flatMap((c) => c.inbox)).toEqual([]);
+    });
+
+    it('in no staff room: no DB read', async () => {
+      io.connect('s', ADMIN_ID, 's1', TABLE_ROOM);
+      await roleChanged(ADMIN_ID);
+      expect(db.reads).toBe(0);
+    });
+
+    it('DB down: nobody is revoked, error logged, nothing thrown', async () => {
+      const s = io.connect('s', ADMIN_ID, 's1', STAFF_A);
+      db.down = new Error('db down');
+      await expect(roleChanged(ADMIN_ID)).resolves.toBeDefined();
+      expect(s.rooms.has(STAFF_A)).toBe(true);
+      expect(logError).toHaveBeenCalled();
+    });
+
+    it('adapter down: resolves, error logged', async () => {
+      io.connect('s', ADMIN_ID, 's1', STAFF_A);
+      io.broken = new Error('adapter down');
+      await expect(roleChanged(ADMIN_ID)).resolves.toBeDefined();
+      expect(logError).toHaveBeenCalled();
+    });
+
+    it('casinoIdOfStaffRoom reads back casinoStaffRoom, and nothing else', () => {
+      expect(casinoIdOfStaffRoom(STAFF_A)).toBe(CASINO_A);
+      for (const room of [TABLE_ROOM, userRoom(ADMIN_ID), 'socket-id', ''])
+        expect(casinoIdOfStaffRoom(room)).toBeNull();
     });
   });
 
