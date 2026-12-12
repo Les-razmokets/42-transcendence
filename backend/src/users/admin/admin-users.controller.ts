@@ -1,9 +1,11 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
+  HttpCode,
   Patch,
   Query,
   SerializeOptions,
@@ -44,5 +46,14 @@ export class AdminUsersController {
     @Body() dto: AdminUserUpdateDto,
   ) {
     return this.adminUsersService.update(currentUser.id, id, dto);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  remove(
+    @CurrentUser() currentUser: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<void> {
+    return this.adminUsersService.remove(currentUser.id, id);
   }
 }

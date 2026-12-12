@@ -8,12 +8,16 @@ import { AdminUsersPageInput } from '@transcendence/shared';
 import { Prisma, User } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AdminUserUpdateDto } from '../dto/admin-users.dto';
+import { UsersService } from '../users.service';
 
 type AdminUserRow = Omit<User, 'passwordHash'>;
 
 @Injectable()
 export class AdminUsersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly usersService: UsersService,
+  ) {}
 
   async list(
     page = 1,
@@ -78,8 +82,10 @@ export class AdminUsersService {
       throw new BadRequestException('At least one field is required.');
     }
 
-    if (dto.firstName === null || dto.lastName === null) {
-      throw new BadRequestException('firstName and lastName cannot be null.');
+    if (dto.firstName === null || dto.lastName === null || dto.role === null) {
+      throw new BadRequestException(
+        'firstName, lastName and role cannot be null.',
+      );
     }
 
     if (id === adminId && dto.role !== undefined) {
@@ -106,5 +112,12 @@ export class AdminUsersService {
       }
       throw error;
     }
+  }
+
+  async remove(adminId: string, id: string): Promise<void> {
+    if (id === adminId) {
+      throw new ConflictException('You cannot delete your own account here.');
+    }
+    await this.usersService.deleteAccount(id);
   }
 }

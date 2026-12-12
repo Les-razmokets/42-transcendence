@@ -8,6 +8,7 @@ import { Test } from '@nestjs/testing';
 import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { AdminUserUpdateDto } from '../../dto/admin-users.dto';
+import { UsersService } from '../../users.service';
 import { AdminUsersService } from '../admin-users.service';
 
 /*
@@ -35,6 +36,7 @@ describe('AdminUsersService', () => {
   let count: Stub;
   let findFirst: Stub;
   let update: Stub;
+  let deleteAccount: Stub;
 
   const row = { id: USER_ID, pseudo: 'jdoe', email: 'jdoe@test.local' };
 
@@ -43,6 +45,7 @@ describe('AdminUsersService', () => {
     count = stub(1);
     findFirst = stub(row);
     update = stub(row);
+    deleteAccount = stub(undefined);
     // Array form of $transaction: the queries are already started, wait for all
     const $transaction = jest.fn((ops: Promise<unknown>[]) => Promise.all(ops));
 
@@ -56,6 +59,7 @@ describe('AdminUsersService', () => {
             $transaction,
           },
         },
+        { provide: UsersService, useValue: { deleteAccount } },
       ],
     }).compile();
 
@@ -184,6 +188,7 @@ describe('AdminUsersService', () => {
       ['only undefined fields', { firstName: undefined }],
       ['firstName: null', { firstName: null }],
       ['lastName: null', { lastName: null }],
+      ['role: null', { role: null }],
     ])('400 for %s, nothing written', async (_label, fields) => {
       await expect(
         service.update(ADMIN_ID, USER_ID, dto(fields)),
@@ -219,6 +224,28 @@ describe('AdminUsersService', () => {
       await expect(
         service.update(ADMIN_ID, USER_ID, dto({ firstName: 'Jane' })),
       ).rejects.toBe(error);
+    });
+  });
+
+  describe('remove', () => {
+    it('deletes another user through the GDPR flow', async () => {
+      await service.remove(ADMIN_ID, USER_ID);
+
+      expect(deleteAccount).toHaveBeenCalledWith(USER_ID);
+    });
+
+    it('409 when an admin targets their own account, nothing deleted', async () => {
+      await expect(service.remove(ADMIN_ID, ADMIN_ID)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+      expect(deleteAccount).not.toHaveBeenCalled();
+    });
+
+    it('lets the errors of deleteAccount through', async () => {
+      const error = new ConflictException('Please finish your session first.');
+      deleteAccount.mockRejectedValue(error);
+
+      await expect(service.remove(ADMIN_ID, USER_ID)).rejects.toBe(error);
     });
   });
 });
