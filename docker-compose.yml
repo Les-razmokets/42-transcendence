@@ -200,6 +200,7 @@ services:
     volumes:
       - key-vault:/vault/file
       - ./scripts/vault-init.sh:/vault/script/vault-init.sh:ro
+      - ./infra/vault/policies:/vault/policies:ro
     environment:
       - VAULT_ADDR=http://vault:8200
     command: [ "sh", "/vault/script/vault-init.sh" ]

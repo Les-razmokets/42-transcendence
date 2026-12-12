@@ -34,6 +34,22 @@ if [ "$code" -eq 2 ]; then
 		echo "Root Token is empty" >&2
 		exit 1
 	fi
+	if [ ! -s "/vault/file/.key_unseal" ]; then
+		echo "Error key lost remove volume and restart vault contener" >&2
+		exit 1
+	fi
+	export VAULT_TOKEN="$TOKEN_ROOT"
+	vault operator unseal "$(cat /vault/file/.key_unseal)"
+	vault secrets enable -path=secret kv-v2
+	code=$?
+	if [ "$code" -ne 0 ]; then
+		echo "Error impossible to create secret path" >&2
+		exit 1
+	fi
+	for f in /vault/policies/*.hcl; do
+		NAME_POLICY=$(basename "$f" .hcl)
+		vault policy write "$NAME_POLICY" "$f" || { echo "Error: policy $NAME_POLICY" >&2; exit 1; }
+	done
 fi
 
 while true; do
