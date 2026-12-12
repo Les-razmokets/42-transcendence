@@ -53,6 +53,7 @@ export class UsersCreationDto {
   @MaxLength(50)
   lastName: string;
 
+  @Anonymize((userId) => `deleted-${userId}`)
   @Transform(trimToLower)
   @IsString()
   @MinLength(1)

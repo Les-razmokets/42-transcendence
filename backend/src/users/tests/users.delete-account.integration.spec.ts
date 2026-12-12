@@ -14,6 +14,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { AppModule } from '../../app.module';
 import {
   CasinoRole,
+  OAuthProvider,
   PokerVariant,
   ReservationStatus,
 } from '../../generated/prisma/enums';
@@ -28,10 +29,12 @@ import { WebsocketsGateway } from '../../websockets/websockets.gateway';
  * RGPD, pas du code. UsersService.deleteAccount(userId) doit :
  *  - 404 si l'utilisateur n'existe pas ou est déjà supprimé ;
  *  - 409 s'il est le SEUL OWNER d'un casino non fermé, sans rien modifier ;
- *  - dans UNE transaction : anonymiser firstName/lastName/email/birthDate/phone,
- *    passwordHash = null, deletedAt = maintenant, pseudo conservé, ligne gardée ;
- *    annuler ses réservations CONFIRMED à venir, expirer ses PENDING_PAYMENT,
- *    supprimer ses memberships ;
+ *  - 409 s'il est assis à une table (réservation SEATED), sans rien modifier ;
+ *  - dans UNE transaction : anonymiser firstName/lastName/email/birthDate/phone
+ *    et le pseudo (deleted-<id>), passwordHash = null, deletedAt = maintenant,
+ *    ligne gardée ; annuler TOUTES ses réservations CONFIRMED (même si l'heure
+ *    d'arrivée est passée), expirer ses PENDING_PAYMENT, supprimer ses
+ *    memberships et ses comptes OAuth (lien 42) ;
  *  - après le commit : émettre user.deleted et faire rembourser / annuler les
  *    paiements (Stripe : jamais appelé ici, PaymentsService est espionné).
  * Rien ne doit toucher les données des AUTRES utilisateurs.
@@ -61,8 +64,11 @@ describe('UsersService.deleteAccount (intégration)', () => {
     return d;
   };
 
-  const createUser = (name: string) =>
-    prisma.user.create({
+  // Ids de tous les users créés : le pseudo est anonymisé à la suppression,
+  // le nettoyage ne peut donc pas les retrouver par leur préfixe.
+  const userIds: string[] = [];
+  const createUser = async (name: string) => {
+    const user = await prisma.user.create({
       data: {
         email: `${prefix}-${name}@gmail.com`,
         pseudo: `${prefix}-${name}`,
@@ -73,6 +79,9 @@ describe('UsersService.deleteAccount (intégration)', () => {
         passwordHash: '$argon2id$v=19$real-hash',
       },
     });
+    userIds.push(user.id);
+    return user;
+  };
 
   const createCasino = async (name: string, deletedAt: Date | null = null) => {
     const casino = await prisma.casino.create({
@@ -191,7 +200,7 @@ describe('UsersService.deleteAccount (intégration)', () => {
   });
 
   afterAll(async () => {
-    const users = { pseudo: { startsWith: `${prefix}-` } };
+    const users = { id: { in: userIds } };
     await prisma.payment.deleteMany({
       where: { reservation: { user: users } },
     });
@@ -206,20 +215,23 @@ describe('UsersService.deleteAccount (intégration)', () => {
       where: { casinoId: { in: casinoIds } },
     });
     await prisma.casino.deleteMany({ where: { id: { in: casinoIds } } });
-    // l'email est anonymisé : on retrouve nos users par leur pseudo (conservé)
+    await prisma.oAuthAccount.deleteMany({
+      where: { userId: { in: userIds } },
+    });
     await prisma.user.deleteMany({ where: users });
     await moduleRef.close();
   });
 
   // ------------------------------------------------------------------ profil
   describe('anonymisation du profil', () => {
-    it('remplace les 5 champs personnels, garde le pseudo et la ligne', async () => {
+    it('remplace les champs personnels et le pseudo, garde la ligne', async () => {
       const user = await createUser('anon');
       await service.deleteAccount(user.id);
 
       const after = await prisma.user.findUnique({ where: { id: user.id } });
       expect(after).not.toBeNull();
-      expect(after!.pseudo).toBe(user.pseudo);
+      // pour un compte 42, le pseudo est le login 42 : il identifie la personne
+      expect(after!.pseudo).toBe(`deleted-${user.id}`);
       expect(after!.firstName).not.toBe(user.firstName);
       expect(after!.lastName).not.toBe(user.lastName);
       expect(after!.email).not.toBe(user.email);
@@ -250,16 +262,63 @@ describe('UsersService.deleteAccount (intégration)', () => {
       });
       const dump = JSON.stringify({
         ...after,
-        pseudo: undefined,
         id: undefined,
       }).toLowerCase();
 
+      expect(dump).not.toContain(user.pseudo);
       expect(dump).not.toContain('alice');
       expect(dump).not.toContain('martinleak');
       expect(dump).not.toContain('gmail');
       expect(dump).not.toContain('1990-05-17');
       expect(dump).not.toContain('791234567');
       expect(dump).not.toContain('real-hash');
+    });
+
+    it('supprime les comptes OAuth (lien 42) du user, pas ceux des autres', async () => {
+      const user = await createUser('oauth');
+      const other = await createUser('oautho');
+      await prisma.oAuthAccount.create({
+        data: {
+          userId: user.id,
+          provider: OAuthProvider.FORTY_TWO,
+          providerAccountId: `${prefix}-42-me`,
+        },
+      });
+      await prisma.oAuthAccount.create({
+        data: {
+          userId: other.id,
+          provider: OAuthProvider.FORTY_TWO,
+          providerAccountId: `${prefix}-42-other`,
+        },
+      });
+
+      await service.deleteAccount(user.id);
+
+      expect(
+        await prisma.oAuthAccount.count({ where: { userId: user.id } }),
+      ).toBe(0);
+      expect(
+        await prisma.oAuthAccount.count({ where: { userId: other.id } }),
+      ).toBe(1);
+    });
+
+    it("le pseudo d'origine redevient libre", async () => {
+      const user = await createUser('free');
+      await service.deleteAccount(user.id);
+
+      await expect(
+        prisma.user
+          .create({
+            data: {
+              email: `${prefix}-free2@gmail.com`,
+              pseudo: user.pseudo,
+              firstName: 'Bob',
+              lastName: 'Free',
+              birthDate: new Date('1990-01-01'),
+            },
+          })
+          .then((u) => userIds.push(u.id)),
+      ).resolves.not.toThrow();
     });
 
     it("deux comptes supprimés n'entrent pas en conflit (email unique)", async () => {
@@ -335,6 +394,32 @@ describe('UsersService.deleteAccount (intégration)', () => {
       expect(userDeletedEvents()).toHaveLength(0);
       expect(refundSpy).not.toHaveBeenCalled();
       expect(cancelIntentsSpy).not.toHaveBeenCalled();
+    });
+
+    it("409 s'il est assis à une table (SEATED), et rien n'est modifié", async () => {
+      const user = await createUser('seat');
+      const seated = await reserve(user.id, ReservationStatus.SEATED, dayAt(0));
+      const later = await reserve(
+        user.id,
+        ReservationStatus.CONFIRMED,
+        dayAt(12),
+      );
+
+      await expect(service.deleteAccount(user.id)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+
+      expect(
+        await prisma.user.findUniqueOrThrow({ where: { id: user.id } }),
+      ).toEqual(user);
+      const rows = await prisma.reservation.findMany({
+        where: { id: { in: [seated.id, later.id] } },
+      });
+      expect(rows.map((r) => r.status).sort()).toEqual(
+        [ReservationStatus.CONFIRMED, ReservationStatus.SEATED].sort(),
+      );
+      expect(userDeletedEvents()).toHaveLength(0);
+      expect(refundSpy).not.toHaveBeenCalled();
     });
 
     it('409 aussi quand les autres membres du casino ne sont que FLOOR', async () => {
@@ -442,27 +527,44 @@ describe('UsersService.deleteAccount (intégration)', () => {
       ).toBe(ReservationStatus.EXPIRED);
     });
 
-    it("l'historique passé n'est pas réécrit", async () => {
-      const user = await createUser('past');
-      const past = await reserve(
+    it("CONFIRMED dont l'heure d'arrivée est passée (pas de check-in) -> CANCELLED aussi", async () => {
+      const user = await createUser('late');
+      const late = await reserve(
         user.id,
         ReservationStatus.CONFIRMED,
         dayAt(-3),
       );
+
+      await service.deleteAccount(user.id);
+
+      const after = await prisma.reservation.findUniqueOrThrow({
+        where: { id: late.id },
+      });
+      expect(after.status).toBe(ReservationStatus.CANCELLED);
+      expect(after.cancelledAt).not.toBeNull();
+    });
+
+    it("l'historique terminé n'est pas réécrit", async () => {
+      const user = await createUser('past');
       const done = await reserve(
         user.id,
         ReservationStatus.CANCELLED,
         dayAt(5),
       );
+      const completed = await reserve(
+        user.id,
+        ReservationStatus.COMPLETED,
+        dayAt(-4),
+      );
 
       await service.deleteAccount(user.id);
 
       const rows = await prisma.reservation.findMany({
-        where: { id: { in: [past.id, done.id] } },
+        where: { id: { in: [done.id, completed.id] } },
       });
       const byId = Object.fromEntries(rows.map((r) => [r.id, r]));
-      expect(byId[past.id].status).toBe(ReservationStatus.CONFIRMED);
       expect(byId[done.id]).toEqual(done);
+      expect(byId[completed.id]).toEqual(completed);
     });
 
     it("ne touche pas aux réservations d'un autre utilisateur", async () => {
@@ -513,14 +615,21 @@ describe('UsersService.deleteAccount (intégration)', () => {
         ReservationStatus.PENDING_PAYMENT,
         dayAt(9),
       );
-      await reserve(user.id, ReservationStatus.CONFIRMED, dayAt(-2));
+      const late = await reserve(
+        user.id,
+        ReservationStatus.CONFIRMED,
+        dayAt(-2),
+      );
+      await reserve(user.id, ReservationStatus.COMPLETED, dayAt(-5));
 
       await service.deleteAccount(user.id);
 
       const events = userDeletedEvents();
       expect(events).toHaveLength(1);
       expect(events[0].payload.userId).toBe(user.id);
-      expect(events[0].payload.cancelledIds).toEqual([confirmed.id]);
+      expect([...events[0].payload.cancelledIds].sort()).toEqual(
+        [confirmed.id, late.id].sort(),
+      );
       expect(events[0].payload.expiredIds).toEqual([pending.id]);
     });
 

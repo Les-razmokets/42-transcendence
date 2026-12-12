@@ -2,14 +2,16 @@ import { Prisma } from '../../generated/prisma/client';
 import { ReservationStatus } from '@transcendence/shared';
 
 export interface CancelledUserReservations {
-  // CONFIRMED à venir -> CANCELLED : à rembourser (refundIfOrphan)
+  // CONFIRMED (passées ou à venir) -> CANCELLED : à rembourser (refundIfOrphan)
   cancelledIds: string[];
   // PENDING_PAYMENT -> EXPIRED : intents Stripe à annuler (cancelIntents)
   expiredIds: string[];
 }
 
-// Suppression de compte (RGPD) : annule les réservations à venir de l'utilisateur
-// et expire celles en attente de paiement. Fonction simple (pas un service) :
+// Suppression de compte (RGPD) : annule toutes les réservations CONFIRMED de
+// l'utilisateur, y compris celles dont l'heure d'arrivée est passée sans check-in,
+// et expire celles en attente de paiement. Les SEATED sont refusées avant (409
+// dans deleteAccount). Fonction simple (pas un service) :
 // elle n'utilise que le client de transaction reçu, donc UsersModule n'a pas à
 // importer ReservationsModule (sinon boucle Users -> Reservations -> Casinos
 // -> Auth -> Users). Stripe n'est PAS appelé ici : il passe après le commit.
@@ -27,7 +29,6 @@ export async function cancelUserReservations(
     where: {
       userId,
       status: ReservationStatus.CONFIRMED,
-      arrivalAt: { gt: now },
     },
     data: { status: ReservationStatus.CANCELLED, cancelledAt: now },
     select: { id: true },

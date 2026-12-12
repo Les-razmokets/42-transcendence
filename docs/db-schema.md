@@ -189,9 +189,9 @@ Les autres statuts sont terminaux et libèrent la place.
 
 - **Argent** : toujours un `Int` en centimes de **CHF** (seule devise, pas d'autre pays prévu), jamais `Float` ni `Decimal` (format natif de Stripe).
 - **Données financières** : un `Payment` n'est jamais supprimé (conservation 10 ans, Code des obligations art. 958f).
-  Un compte supprimé (RGPD) est **anonymisé** : nom, prénom, email (`deleted-<id>@example.invalid`), date de naissance et téléphone remplacés,
-  `passwordHash` à `null`, `deletedAt` renseigné. Le **pseudo est gardé**. Ses `Membership` sont supprimées par le code dans la même transaction
-  (le `Cascade` ne se déclenche pas, puisque le User n'est jamais supprimé physiquement) ; `OAuthAccount` est gardé exprès.
+  Un compte supprimé (RGPD) est **anonymisé** : nom, prénom, pseudo (`deleted-<id>`), email (`deleted-<id>@example.invalid`), date de naissance
+  et téléphone remplacés, `passwordHash` à `null`, `deletedAt` renseigné. Ses `Membership` et `OAuthAccount` sont supprimés par le code dans la même
+  transaction (le `Cascade` ne se déclenche pas, puisque le User n'est jamais supprimé physiquement).
   Détail et raisons : [`api.md`, section RGPD](api.md#rgpd).
 - **Textes traduits** : la base ne stocke jamais de texte affiché. Une notification stocke un `type` + des `params` ;
   le front choisit la phrase dans la langue de l'utilisateur (`notifications.RESERVATION_CONFIRMED` dans les fichiers i18n).

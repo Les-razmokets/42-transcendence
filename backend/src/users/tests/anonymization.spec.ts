@@ -3,17 +3,26 @@ import { plainToInstance } from 'class-transformer';
 import { isEmail, validate } from 'class-validator';
 import { UsersCreationDto } from '../dto/users.dto';
 import { Anonymize, buildAnonymizedData } from '../utils/anonymization.utils';
+import { PSEUDO_MAX_LEN } from '@transcendence/shared';
 
 // Tests "boîte noire" écrits à partir du ticket RGPD, pas du code :
 // - @Anonymize(placeholder) marque un champ, placeholder = valeur ou (userId) => valeur
 // - buildAnonymizedData(dto, userId) renvoie l'objet `data` d'un prisma.user.update
-// - champs anonymisés : firstName, lastName, email, birthDate, phone
-// - email unique par user, pseudo conservé, aucune donnée réelle ne doit fuiter
+// - champs anonymisés : firstName, lastName, email, birthDate, phone, pseudo
+//   (pour un compte 42, le pseudo est le login 42 : il identifie la personne)
+// - email et pseudo uniques par user, aucune donnée réelle ne doit fuiter
 
 const USER_A = '6f1c2b1e-0000-4000-8000-00000000000a';
 const USER_B = '6f1c2b1e-0000-4000-8000-00000000000b';
 
-const PII_FIELDS = ['firstName', 'lastName', 'email', 'birthDate', 'phone'];
+const PII_FIELDS = [
+  'firstName',
+  'lastName',
+  'email',
+  'birthDate',
+  'phone',
+  'pseudo',
+];
 
 const realUser = () =>
   plainToInstance(UsersCreationDto, {
@@ -27,14 +36,13 @@ const realUser = () =>
   });
 
 describe('buildAnonymizedData sur UsersCreationDto', () => {
-  it('anonymise exactement les 5 champs personnels', () => {
+  it('anonymise exactement les 6 champs personnels', () => {
     const data = buildAnonymizedData(UsersCreationDto, USER_A);
     expect(Object.keys(data).sort()).toEqual([...PII_FIELDS].sort());
   });
 
-  it('ne touche ni au pseudo ni au mot de passe', () => {
+  it("ne touche pas au mot de passe ni à l'id", () => {
     const data = buildAnonymizedData(UsersCreationDto, USER_A);
-    expect(data).not.toHaveProperty('pseudo');
     expect(data).not.toHaveProperty('password');
     expect(data).not.toHaveProperty('passwordHash');
     expect(data).not.toHaveProperty('id');
@@ -98,6 +106,31 @@ describe('buildAnonymizedData sur UsersCreationDto', () => {
       expect(domain).toMatch(
         /\.(invalid|local|test|example)$|^example\.(com|org|net)$/,
       );
+    });
+  });
+
+  describe('pseudo', () => {
+    it('est différent pour deux users (colonne @unique)', () => {
+      const a = buildAnonymizedData(UsersCreationDto, USER_A).pseudo;
+      const b = buildAnonymizedData(UsersCreationDto, USER_B).pseudo;
+      expect(typeof a).toBe('string');
+      expect(a).not.toEqual(b);
+    });
+
+    it('est stable pour un même user', () => {
+      const first = buildAnonymizedData(UsersCreationDto, USER_A).pseudo;
+      const second = buildAnonymizedData(UsersCreationDto, USER_A).pseudo;
+      expect(second).toEqual(first);
+    });
+
+    it("ne contient rien du pseudo d'origine", () => {
+      const { pseudo } = buildAnonymizedData(realUser(), USER_A);
+      expect(String(pseudo)).not.toContain('alice');
+    });
+
+    it("ne peut pas être pris par une inscription (plus long que la limite d'un pseudo)", () => {
+      const { pseudo } = buildAnonymizedData(UsersCreationDto, USER_A);
+      expect(String(pseudo).length).toBeGreaterThan(PSEUDO_MAX_LEN);
     });
   });
 

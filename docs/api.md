@@ -266,7 +266,7 @@ Les deux cookies OAuth sont `httpOnly` et `sameSite: lax`, comme la session. Leu
 - **Email (option A)** : on fait confiance à l'email fourni par 42, parce que c'est 42 qui l'attribue et le vérifie (`login@student.42xxx.fr`). Si un compte existe déjà avec cet email, la connexion est **refusée**. Il n'y a **aucune liaison automatique** à un compte existant. Ce choix ne vaut que pour un fournisseur qui vérifie les emails : il faudra le revoir avant d'ajouter GitHub ou Google.
 - **Préfixe `42` réservé** : un pseudo qui commence par `42` vient forcément de 42 OAuth. `register` refuse ce préfixe : sinon quelqu'un pourrait prendre `42jdoe` avant le vrai jdoe, qui ne pourrait plus jamais s'inscrire. Les constantes (`OAUTH_PSEUDO_PREFIX`, `PSEUDO_PATTERN`, `PSEUDO_MAX_LEN`) sont dans `shared/src/pseudo.ts`.
 - **Compte 42 seul** : un compte créé par 42 n'a pas de mot de passe. `POST /api/auth/login` le refuse avec le 401 générique habituel.
-- **Compte supprimé** : un compte 42 lié à un utilisateur supprimé (RGPD) ne peut plus se connecter.
+- **Compte supprimé** : la suppression (RGPD) efface le lien 42 (`OAuthAccount`). Une nouvelle connexion 42 de la même personne passe par l'inscription normale et crée un nouveau compte ; l'ancien reste anonyme.
 
 #### Configuration (`.env`)
 
@@ -311,7 +311,7 @@ Trois droits du RGPD, sur `/api/users/me` :
 - Champs modifiables : `firstName`, `lastName`, `pseudo`, `phone`. Mêmes règles qu'à l'inscription (pseudo mis en minuscules, préfixe `42` refusé…).
 - Non modifiables : `email` (identifiant de connexion), `birthDate` (sert à vérifier la majorité), `role`, mot de passe. Les envoyer donne un 400.
 - `phone: null` supprime le numéro. `null` sur un autre champ : 400.
-- Corps vide : 400. Pseudo déjà pris (y compris par un compte supprimé) : 409, et rien n'est modifié.
+- Corps vide : 400. Pseudo déjà pris : 409, et rien n'est modifié. Le pseudo d'un compte supprimé est libre (il a été anonymisé).
 
 **`GET /api/users/me/export`** (accès)
 
@@ -329,6 +329,7 @@ Corps : `{ "password": "..." }`, obligatoire si le compte a un mot de passe (`ha
 | Mauvais mot de passe | 403 `Invalid password.` |
 | Compte 42 (sans mot de passe), connexion il y a plus de 5 minutes | 403 `Session is too old, please log in again.` |
 | Seul `OWNER` d'un casino ouvert | 409 (il faut d'abord nommer un autre `OWNER`). Un casino fermé ne bloque pas |
+| Assis à une table en ce moment (réservation `SEATED`) | 409 `Please finish your session first.` |
 | Deux suppressions en même temps qui se gênent | 409 `Please retry` |
 | OK | 204, cookie de session effacé |
 
@@ -336,9 +337,11 @@ Le délai de 5 minutes (`FRESH_SESSION_SEC`) se lit dans le champ `iat` du JWT :
 
 Ce qui se passe, dans **une seule transaction** (`Serializable`) :
 
-1. Les réservations `CONFIRMED` à venir passent en `CANCELLED`, les `PENDING_PAYMENT` en `EXPIRED`.
-2. Les `Membership` sont supprimées.
-3. Le `User` est anonymisé : les champs marqués `@Anonymize` dans `UsersCreationDto` sont remplacés, `passwordHash` passe à `null`, `deletedAt` est renseigné.
+1. Toutes les réservations `CONFIRMED` passent en `CANCELLED`, y compris celles dont l'heure d'arrivée est passée sans check-in. Les `PENDING_PAYMENT` passent en `EXPIRED`.
+2. Les `Membership` et les `OAuthAccount` sont supprimés.
+3. Le `User` est anonymisé : les champs marqués `@Anonymize` dans `UsersCreationDto` sont remplacés (pseudo compris), `passwordHash` passe à `null`, `deletedAt` est renseigné.
+
+Les deux 409 (seul `OWNER`, `SEATED`) sont vérifiés avant toute écriture.
 
 Après le commit, l'événement `user.deleted` (ids seulement) déclenche :
 
@@ -354,9 +357,9 @@ Les sessions existantes tombent d'elles-mêmes : `SessionService` refuse tout ut
 | `birthDate` | `1900-01-01` | Donnée personnelle |
 | `phone` | `null` | Donnée personnelle |
 | `passwordHash` | `null` | Aucune connexion possible, même si un contrôle de `deletedAt` manque |
-| `pseudo` | **gardé**, jamais libéré | Affiché dans l'historique des casinos ; personne ne peut usurper un ancien pseudo |
-| `OAuthAccount` | **gardé** | Une connexion 42 ne peut pas recréer ou ranimer le compte (choix assumé : pas de réinscription via 42) |
-| Réservations, paiements | **gardés** | Comptabilité : un `Payment` est conservé 10 ans (Code des obligations art. 958f). Ils ne pointent plus que vers un compte anonyme |
+| `pseudo` | `deleted-<id>` | Pour un compte 42, le pseudo est le login 42 : il identifie la personne. L'ancien pseudo redevient libre ; `deleted-<id>` dépasse 20 caractères, aucune inscription ne peut le prendre |
+| `OAuthAccount` | supprimé | `providerAccountId` est l'identifiant 42 de la personne. Une nouvelle connexion 42 crée un nouveau compte |
+| Réservations, paiements | **gardés** (les `CONFIRMED` annulées et remboursées) | Comptabilité : un `Payment` est conservé 10 ans (Code des obligations art. 958f). Ils ne pointent plus que vers un compte anonyme |
 | `Membership` | supprimées | Plus de rôle dans aucun casino |
 | Notifications | gardées, inaccessibles | Plus personne ne peut se connecter pour les lire |
 

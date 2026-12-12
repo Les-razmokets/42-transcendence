@@ -20,7 +20,8 @@ import { Role } from '../src/generated/prisma/client';
  *  - modifiables : firstName, lastName, pseudo, phone ; rien d'autre (400) ;
  *  - mêmes règles de validation qu'à l'inscription ;
  *  - corps vide : 400 ; null refusé sauf phone (null = supprimer son numéro) ;
- *  - pseudo déjà pris : 409, et rien n'est modifié ;
+ *  - pseudo déjà pris : 409, et rien n'est modifié ; celui d'un compte supprimé
+ *    redevient libre (il est anonymisé) ;
  *  - réponse : même forme que GET /users/me ;
  *  - 401 sans cookie ou si le compte est supprimé ;
  *  - ne touche jamais aux autres utilisateurs.
@@ -280,12 +281,29 @@ describe('PATCH /api/users/me (e2e)', () => {
       expect(db.pseudo).toBe(people.me.pseudo);
     });
 
-    it('409 for the pseudo of a deleted account (pseudos are kept on deletion)', async () => {
-      await prisma.user.update({
-        where: { id: ids.other },
-        data: { deletedAt: new Date() },
-      });
-      await patch({ pseudo: people.other.pseudo }).expect(409);
+    it('the pseudo of a really deleted account is free again (it is anonymized)', async () => {
+      const gone = {
+        pseudo: `${prefix}-gn`,
+        email: `${prefix}-gn@example.com`,
+      };
+      const goneId = (await register(gone)).body.id as string;
+      const agent = request.agent(server());
+      await agent
+        .post('/api/auth/login')
+        .send({ email: gone.email, password: PASSWORD })
+        .expect(200);
+      await agent
+        .delete('/api/users/me')
+        .send({ password: PASSWORD })
+        .expect(204);
+
+      try {
+        const res = await patch({ pseudo: gone.pseudo }).expect(200);
+        expect(res.body.pseudo).toBe(gone.pseudo);
+      } finally {
+        // anonymized pseudo (deleted-<id>): the prefix cleanup can't find it
+        await prisma.user.delete({ where: { id: goneId } });
+      }
     });
 
     it('the other user is untouched', async () => {

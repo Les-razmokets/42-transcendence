@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { User, Prisma } from '../generated/prisma/client';
+import { User, Prisma, ReservationStatus } from '../generated/prisma/client';
 import { FRESH_SESSION_SEC, UserInfo } from './utils/users.struct';
 import {
   ExportMyProfileCompleteInput,
@@ -173,12 +173,28 @@ export class UsersService {
             throw new ConflictException(
               'Sole owner of a casino. Appoint an other owner before deleting this account.',
             );
-          // Future CONFIRMED -> CANCELLED, PENDING_PAYMENT -> EXPIRED. Stripe is handled after the commit.
+
+          // A player at a table right now: refuse rather than free the seat behind the floor's back.
+          // Checked before any write, like the sole-owner check.
+          const seated = await tx.reservation.findFirst({
+            where: { userId, status: ReservationStatus.SEATED },
+            select: { id: true },
+          });
+          if (seated)
+            throw new ConflictException('Please finish your session first.');
+          // All CONFIRMED -> CANCELLED (even past arrival, not checked in), PENDING_PAYMENT -> EXPIRED.
+          // Stripe is handled after the commit.
           ids = await cancelUserReservations(tx, userId);
           await tx.membership.deleteMany({
             where: { userId },
           });
-          // Placeholders from the @Anonymize fields of UsersCreationDto; pseudo is not decorated, so it is kept.
+          // The 42 link (providerAccountId) identifies the person: removed.
+          // A returning 42 login goes through the normal signup again.
+          await tx.oAuthAccount.deleteMany({
+            where: { userId },
+          });
+          // Placeholders from the @Anonymize fields of UsersCreationDto, pseudo included
+          // (deleted-<id>: for a 42 account the pseudo is the 42 login, so it identifies the person).
           // passwordHash: null makes a password login impossible even if a deletedAt check is missed.
           await tx.user.update({
             where: { id: userId },
