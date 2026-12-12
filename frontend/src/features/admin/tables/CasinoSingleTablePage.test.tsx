@@ -9,6 +9,7 @@ import { currentUserMock } from '@/lib/mocks/session';
 import { WS_EVENTS } from '@transcendence/shared';
 import { CasinoSingleTablePage } from './CasinoSingleTablePage';
 import { deleteTable, getTable, updateSeat, updateTable, updateTableState } from './api';
+import { roomStaff } from '../useStaffRoom';
 
 vi.mock('./api', () => ({
   getTable: vi.fn(),
@@ -324,14 +325,14 @@ describe('CasinoSingleTablePage', () => {
       expect(await screen.findByRole('button', { name: 'Marquer la place 2 occupée' })).toBeInTheDocument();
     });
 
-    it('apres une reconnexion, une table disparue (404) est signalee', async () => {
-      renderPage();
-      await screen.findByRole('heading', { name: 'Table 1' });
-      vi.mocked(getTable).mockRejectedValue(new ApiError(404, 'Not Found'));
+    it('quand la room est rejointe, une table disparue (404) est signalee', async () => {
+		renderPage();
+		await screen.findByRole('heading', { name: 'Table 1' });
+		vi.mocked(getTable).mockRejectedValue(new ApiError(404, 'Not Found'));
 
-      await recevoir('connect');
+		await act(async () => { roomStaff.dispatchEvent(new Event('rejointe')); });
 
-      expect(await screen.findByText('Cette table a été supprimée.')).toBeInTheDocument();
-    });
+		expect(await screen.findByText('Cette table a été supprimée.')).toBeInTheDocument();
+	  });
   });
 });

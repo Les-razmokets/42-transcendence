@@ -9,6 +9,7 @@ import { WS_EVENTS } from '@transcendence/shared';
 import { currentUserMock } from '@/lib/mocks/session';
 import { CasinoReservationsPage } from './CasinoReservationsPage';
 import { changerReservation, getReservations } from './api';
+import { roomStaff } from '../useStaffRoom';
 
 vi.mock('./api', () => ({
   getReservations: vi.fn(),
@@ -294,11 +295,11 @@ describe('CasinoReservationsPage', () => {
       expect(getReservations).toHaveBeenCalledTimes(1);
     });
 
-    it('une reconnexion recharge la liste', async () => {
+    it('recharge la liste quand la room est rejointe', async () => {
       renderPage();
       await screen.findByText('leo');
 
-      await recevoir('connect');
+      await act(async () => { roomStaff.dispatchEvent(new Event('rejointe')); });
 
       await waitFor(() => expect(getReservations).toHaveBeenCalledTimes(2));
     });

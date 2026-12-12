@@ -15,6 +15,7 @@ import { FormulaireTable } from './FormulaireTable';
 import { PlacesTable, type Place } from './PlacesTable';
 import { ModaleConfirmation } from '../ModaleConfirmation';
 import styles from './Tables.module.css';
+import { roomStaff } from '../useStaffRoom';
 
 export function CasinoSingleTablePage() {
 	const {t} = useTranslation();
@@ -111,14 +112,14 @@ export function CasinoSingleTablePage() {
 		socket.on(WS_EVENTS.TABLE_STATE, miseAJour);
 		socket.on(WS_EVENTS.TABLE_REMOVED, suppression);
 		socket.on(WS_EVENTS.CASINO_DAY_RESET, rattraper);
-		socket.on('connect', rattraper);
+		roomStaff.addEventListener('rejointe', rattraper);
 
 		return () => {
 			annule = true;
 			socket.off(WS_EVENTS.TABLE_STATE, miseAJour);
 			socket.off(WS_EVENTS.TABLE_REMOVED, suppression);
 			socket.off(WS_EVENTS.CASINO_DAY_RESET, rattraper);
-			socket.off('connect', rattraper);
+			roomStaff.removeEventListener('rejointe', rattraper);
 		};
 	}, [casinoId, tableId]);
 

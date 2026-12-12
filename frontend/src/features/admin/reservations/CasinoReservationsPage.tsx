@@ -10,6 +10,7 @@ import { arriveePassee, formaterHeure, jourCasino } from './dates';
 import { cleErreurReservation } from './errors';
 import styles from './Reservations.module.css';
 import { ModaleConfirmation } from '../ModaleConfirmation';
+import { roomStaff } from '../useStaffRoom';
 
 function variante(status: ReservationStatus): 'neutre' | 'info' | 'alerte' {
 	if (status === 'CONFIRMED')
@@ -82,7 +83,7 @@ export function CasinoReservationsPage() {
 		const minuteur = setInterval(rafraichir, 60 * 1000);
 		socket.on(WS_EVENTS.TABLE_STATE, tableChangee);
 		socket.on(WS_EVENTS.CASINO_DAY_RESET, rafraichir);
-		socket.on('connect', rafraichir);
+		roomStaff.addEventListener('rejointe', rafraichir);
 
 		return () => {
 			annule = true;
@@ -90,7 +91,7 @@ export function CasinoReservationsPage() {
 			clearTimeout(regroup);
 			socket.off(WS_EVENTS.TABLE_STATE, tableChangee);
 			socket.off(WS_EVENTS.CASINO_DAY_RESET, rafraichir);
-			socket.off('connect', rafraichir);
+			roomStaff.removeEventListener('rejointe', rafraichir);
 		};
 	},[casinoId, jour]);
 

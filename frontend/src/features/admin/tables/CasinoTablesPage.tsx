@@ -13,6 +13,7 @@ import { cleErreurTable } from './errors';
 import { CarteTableAdmin } from './CarteTableAdmin';
 import { FormulaireTable } from './FormulaireTable';
 import { TABLE_VIDE } from './formulaire';
+import { roomStaff } from '../useStaffRoom';
 import styles from './Tables.module.css';
 
 export function CasinoTablesPage() {
@@ -84,14 +85,14 @@ export function CasinoTablesPage() {
 		socket.on(WS_EVENTS.TABLE_STATE, miseAJour);
 		socket.on(WS_EVENTS.TABLE_REMOVED, suppression);
 		socket.on(WS_EVENTS.CASINO_DAY_RESET, rattraper);
-		socket.on('connect', rattraper);
+		roomStaff.addEventListener('rejointe', rattraper);
 
 		return () => {
 			annule = true;
 			socket.off(WS_EVENTS.TABLE_STATE, miseAJour);
 			socket.off(WS_EVENTS.TABLE_REMOVED, suppression);
 			socket.off(WS_EVENTS.CASINO_DAY_RESET, rattraper);
-			socket.off('connect', rattraper);
+			roomStaff.removeEventListener('rejointe', rattraper);
 		};
 	}, [casinoId]);
 
