@@ -199,8 +199,16 @@ services:
         condition: service_started
     volumes:
       - key-vault:/vault/file
+      - approle-grafana:/vault/approle/grafana
+      - approle-backend:/vault/approle/backend
+      - approle-backup:/vault/approle/backup
+      - approle-create-monitoring-role:/vault/approle/create-monitoring-role
+      - approle-db:/vault/approle/db
+      - approle-postgres-exporter:/vault/approle/postgres-exporter
+      - approle-stripe-cli:/vault/approle/stripe-cli
       - ./scripts/vault-init.sh:/vault/script/vault-init.sh:ro
       - ./infra/vault/policies:/vault/policies:ro
+    user: "0:0"
     environment:
       - VAULT_ADDR=http://vault:8200
     command: [ "sh", "/vault/script/vault-init.sh" ]
@@ -213,3 +221,10 @@ volumes:
   grafana-data:
   vault-data:
   key-vault:
+  approle-grafana:
+  approle-backend:
+  approle-backup:
+  approle-create-monitoring-role:
+  approle-db:
+  approle-postgres-exporter:
+  approle-stripe-cli:

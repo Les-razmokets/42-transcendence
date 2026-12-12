@@ -20,6 +20,14 @@ if [ "$code" -eq 1 ]; then
 	exit 1
 fi
 
+if [ "$code" -eq 0 ]; then
+	if [ ! -f /vault/file/cookie_file ]; then
+		echo "Error: vault init failed, use <make re>" >&2
+		exit 1
+	fi
+fi
+
+
 if [ "$code" -eq 2 ]; then
 	INIT=$(vault operator init -key-shares=1 \
 		 -key-threshold=1)
@@ -31,7 +39,7 @@ if [ "$code" -eq 2 ]; then
 	fi
 	echo "$UNSEAL_KEY" > /vault/file/.key_unseal || { echo "Error: can't write key" >&2; exit 1; }
 	if [ -z "$TOKEN_ROOT" ]; then
-		echo "Root Token is empty" >&2
+		echo "ROOT_TOKEN is empty" >&2
 		exit 1
 	fi
 	if [ ! -s "/vault/file/.key_unseal" ]; then
@@ -39,17 +47,30 @@ if [ "$code" -eq 2 ]; then
 		exit 1
 	fi
 	export VAULT_TOKEN="$TOKEN_ROOT"
-	vault operator unseal "$(cat /vault/file/.key_unseal)"
-	vault secrets enable -path=secret kv-v2
-	code=$?
-	if [ "$code" -ne 0 ]; then
-		echo "Error impossible to create secret path" >&2
-		exit 1
-	fi
+	vault operator unseal "$(cat /vault/file/.key_unseal)" || { echo "Error: can't unseal by this key" >&2 ; exit 1; }
+	vault secrets enable -path=secret kv-v2 || { echo "Error: can't enable secret path" >&2 ; exit 1; }
+	vault auth enable approle || { echo "Error: can't enable approle" >&2 ; exit 1; }
 	for f in /vault/policies/*.hcl; do
 		NAME_POLICY=$(basename "$f" .hcl)
 		vault policy write "$NAME_POLICY" "$f" || { echo "Error: policy $NAME_POLICY" >&2; exit 1; }
+		vault write auth/approle/role/"$NAME_POLICY" \
+		token_policies="$NAME_POLICY" || { echo "Error: can't administer role $NAME_POLICY" >&2; exit 1; }
+		ROLE_ID=$(vault read -field=role_id auth/approle/role/"$NAME_POLICY"/role-id)
+		if [ -z "$ROLE_ID" ]; then
+			echo "ROLE_ID is empty" >&2
+			exit 1
+		fi
+		SECRET_ID=$(vault write -f -field=secret_id auth/approle/role/"$NAME_POLICY"/secret-id)
+		if [ -z "$SECRET_ID" ]; then
+			echo "SECRET_ID is empty" >&2
+			exit 1
+		fi
+		echo "$ROLE_ID" > /vault/approle/"$NAME_POLICY"/role_id || { echo "Error: Unable to write role_id" >&2; exit 1; }
+		echo "$SECRET_ID" > /vault/approle/"$NAME_POLICY"/secret_id || { echo "Error: Unable to write secret_id" >&2; exit 1; }
 	done
+	vault token revoke -self || { echo "Error: impossible to revoke token root" >&2; exit 1; }
+	unset VAULT_TOKEN
+	echo "INIT_STATUS: OK" > /vault/file/cookie_file
 fi
 
 while true; do
