@@ -13,6 +13,7 @@ export const currentUserMock: MyProfileWithMemberships = {
   role: 'USER',
   createdAt: '2026-09-01T10:00:00.000Z',
   updatedAt: '2026-09-01T10:00:00.000Z',
+  hasPassword: true,
   memberships: [
     { casinoId: 'casino-1', casinoName: 'Casino du Lac', role: 'OWNER' },
     { casinoId: 'casino-2', casinoName: 'Casino des Alpes', role: 'FLOOR' },

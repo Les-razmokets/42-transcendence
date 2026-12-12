@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { isoDate } from './dates.js';
 import { CasinoRole } from './enums.js';
+import { reservationWithPaymentSchema } from './reservations.js';
 
 // response schema when someone wants to GET a user.
 export const publicUserSchema = z.object({
@@ -39,6 +40,7 @@ export type MyProfileUser = z.infer<typeof myProfileUserSchema>;
 export type MyProfileUserInput = z.input<typeof myProfileUserSchema>;
 
 export const myProfileWithMembershipsSchema = myProfileUserSchema.extend({
+  hasPassword: z.boolean(),
   memberships: z.array(
     z.object({
       casinoId: z.string(),
@@ -66,3 +68,9 @@ export const adminUserSchema = z.object({
 });
 export type AdminUser = z.infer<typeof adminUserSchema>;
 export type AdminUserInput = z.input<typeof adminUserSchema>;
+
+export const exportMyProfileCompleteSchema = myProfileWithMembershipsSchema.extend({
+  reservations: z.array(reservationWithPaymentSchema),
+});
+export type ExportMyProfileComplete = z.infer<typeof exportMyProfileCompleteSchema>;
+export type ExportMyProfileCompleteInput = z.input<typeof exportMyProfileCompleteSchema>;

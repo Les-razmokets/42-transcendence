@@ -108,6 +108,7 @@ describe('WebsocketsGateway', () => {
     role: Role.USER,
     exp: nowSeconds() + expInSeconds,
     sessionId: 'sess-1',
+    iat: nowSeconds(),
   });
 
   // every argument of every log call, flattened to text

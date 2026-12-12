@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { isoDate } from './dates.js';
 import { ReservationStatus } from './enums.js';
+import { paymentSchema } from './payments.js';
 
 // response schema for a reservation
 // not exposed:
@@ -33,3 +34,9 @@ export const floorReservationSchema = reservationSchema.extend({
 });
 export type FloorReservation = z.infer<typeof floorReservationSchema>;
 export type FloorReservationInput = z.input<typeof floorReservationSchema>;
+
+export const reservationWithPaymentSchema = reservationSchema.extend({
+  payment: paymentSchema.nullable(),
+});
+export type ReservationWithPayments = z.infer<typeof reservationWithPaymentSchema>;
+export type ReservationWithPaymentsInput = z.input<typeof reservationWithPaymentSchema>;

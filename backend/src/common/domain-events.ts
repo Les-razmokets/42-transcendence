@@ -5,7 +5,9 @@
  * lui-même la base avant d'envoyer quoi que ce soit.
  *  - TablesService / ReservationsService : table.changed, casino.day-reset (issue 5) ;
  *  - CasinosMembersService : membership.changed (issue 7) ;
- *  - AuthController (logout) : session.ended (issue 7).
+ *  - AuthController (logout) : session.ended (issue 7) ;
+ *  - UsersService.deleteAccount : user.deleted (RGPD), écouté aussi par
+ *    PaymentsListener (remboursements / intents, après le commit).
  */
 export const DOMAIN_EVENTS = {
   // Un simple signal : le listener relit la table lui-même.
@@ -18,6 +20,9 @@ export const DOMAIN_EVENTS = {
   // Logout : le listener déconnecte les sockets de CETTE session (jti) de cet
   // utilisateur, pas ses autres appareils.
   SESSION_ENDED: 'session.ended',
+  // Suppression de compte : déconnecte TOUS les sockets de l'utilisateur, et
+  // rembourse / annule les paiements des réservations touchées.
+  USER_DELETED: 'user.deleted',
 } as const;
 
 export interface TableChangedEvent {
@@ -34,4 +39,12 @@ export interface SessionEndedEvent {
   userId: string;
   // le jti du JWT de la session qui se termine
   sessionId: string;
+}
+
+export interface UserDeletedEvent {
+  userId: string;
+  // réservations CONFIRMED annulées par la suppression : à rembourser
+  cancelledIds: string[];
+  // réservations PENDING_PAYMENT expirées : intents Stripe à annuler
+  expiredIds: string[];
 }

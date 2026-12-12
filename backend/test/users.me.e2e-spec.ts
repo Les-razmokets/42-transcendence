@@ -130,7 +130,7 @@ describe('GET /api/users/me (e2e): the whole auth chain', () => {
       const res = await agent.get('/api/users/me').expect(200);
 
       expect(Object.keys(res.body).sort()).toEqual(
-        [...MY_PROFILE_KEYS, 'memberships'].sort(),
+        [...MY_PROFILE_KEYS, 'hasPassword', 'memberships'].sort(),
       );
       expect(res.body).not.toHaveProperty('passwordHash');
       expect(res.body).not.toHaveProperty('deletedAt');
@@ -156,9 +156,11 @@ describe('GET /api/users/me (e2e): the whole auth chain', () => {
       const token = raw[0].split(';')[0].slice(COOKIE_NAME.length + 1);
 
       const meRes = await meWithToken(token).expect(200);
-      const { memberships, ...profile } = meRes.body;
+      // /me adds hasPassword and memberships on top of the login view.
+      const { memberships, hasPassword, ...profile } = meRes.body;
 
       expect(profile).toEqual(loginRes.body);
+      expect(hasPassword).toBe(true); // registered with a password
       expect(memberships).toEqual([]); // this user belongs to no casino
     });
   });
