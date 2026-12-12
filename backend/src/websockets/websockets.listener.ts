@@ -7,10 +7,16 @@ import {
   type MembershipChangedEvent,
   type TableChangedEvent,
   type UserDeletedEvent,
+  type UserRoleChangedEvent,
 } from '../common/domain-events';
 import { TablesService } from '../tables/tables.service';
 import { tableSchema, WS_EVENTS } from '@transcendence/shared';
-import { casinoStaffRoom, tableRoom, userRoom } from './utils/rooms';
+import {
+  casinoIdOfStaffRoom,
+  casinoStaffRoom,
+  tableRoom,
+  userRoom,
+} from './utils/rooms';
 import { WsStaffAccessService } from './websockets.staff-access.service';
 
 @Injectable()
@@ -78,6 +84,31 @@ export class WebsocketsListener {
         `Event on user=${event.userId} in casino=${event.casinoId} failed.`,
         error,
       );
+    }
+  }
+
+  // The global role changed (PATCH /api/admin/users/:id). An ADMIN may be in the staff
+  // room of any casino: re-check each staff room his sockets are in, with the same
+  // rule as a membership change. A demoted ADMIN who is still a member of a casino
+  // keeps that room. The Set avoids checking a casino once per tab.
+  @OnEvent(DOMAIN_EVENTS.USER_ROLE_CHANGED)
+  async onUserRoleChanged(event: UserRoleChangedEvent): Promise<void> {
+    try {
+      const sockets = await this.gateway.server
+        .in(userRoom(event.userId))
+        .fetchSockets();
+      const casinoIds = new Set<string>();
+      for (const socket of sockets) {
+        for (const room of socket.rooms) {
+          const casinoId = casinoIdOfStaffRoom(room);
+          if (casinoId) casinoIds.add(casinoId);
+        }
+      }
+      for (const casinoId of casinoIds) {
+        await this.onMembershipChanged({ casinoId, userId: event.userId });
+      }
+    } catch (error) {
+      this.logger.error(`Role change of user=${event.userId} failed.`, error);
     }
   }
 
