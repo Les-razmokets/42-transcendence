@@ -29,7 +29,7 @@ if [ "$code" -eq 2 ]; then
 		echo "Unseal Key 1 is empty" >&2
 		exit 1
 	fi
-	echo "$UNSEAL_KEY" > /vault/key/.key_unseal
+	echo "$UNSEAL_KEY" > /vault/file/.key_unseal || { echo "Error: can't write key" >&2; exit 1; }
 	if [ -z "$TOKEN_ROOT" ]; then
 		echo "Root Token is empty" >&2
 		exit 1
@@ -40,11 +40,11 @@ while true; do
 	vault status >/dev/null 2>&1
 	code=$?
 	if [ "$code" -eq 2 ]; then
-		if [ ! -s "/vault/key/.key_unseal" ]; then
+		if [ ! -s "/vault/file/.key_unseal" ]; then
 			echo "Error key lost remove volume and restart vault contener" >&2
 			exit 1
 		fi
-		vault operator unseal "$(cat /vault/key/.key_unseal)"
+		vault operator unseal "$(cat /vault/file/.key_unseal)"
 	fi
 	sleep 10
 done

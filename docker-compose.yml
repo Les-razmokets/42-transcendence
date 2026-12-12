@@ -184,19 +184,11 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
-    depends_on:
-      vault-init:
-        condition:
-          service_completed_successfully
     volumes:
       - vault-data:/vault/file
-      - key-vault:/vault/key
       - ./infra/vault/config.hcl:/vault/config/config.hcl:ro
     environment:
       - VAULT_ADDR=http://vault:8200
-      # - ./infra/vault/certs:/vault/config/certs:ro
-    # expose:
-    #   - 8200:8200
     command: [ "server" ]
     restart: unless-stopped
 
@@ -206,7 +198,7 @@ services:
       vault:
         condition: service_started
     volumes:
-      - key-vault:/vault/key
+      - key-vault:/vault/file
       - ./scripts/vault-init.sh:/vault/script/vault-init.sh:ro
     environment:
       - VAULT_ADDR=http://vault:8200
