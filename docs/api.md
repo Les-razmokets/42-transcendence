@@ -296,6 +296,49 @@ Profil complet (`myProfileWithMembershipsSchema`) : `id`, `email`, `pseudo`, `fi
 
 `hasPassword` vaut `false` pour un compte créé par 42 : le front s'en sert pour choisir le formulaire de suppression (mot de passe ou non).
 
+#### Administration des utilisateurs
+
+Quatre routes réservées au rôle global `ADMIN` (401 sans session, 403 pour tout autre compte, même `OWNER` d'un casino).
+
+| Méthode | Route | Corps | Réponse |
+|---|---|---|---|
+| GET | `/api/admin/users?page=&limit=&search=` | – | 200 + `{ items, total, page, limit }` |
+| GET | `/api/admin/users/:id` | – | 200 + utilisateur |
+| PATCH | `/api/admin/users/:id` | `firstName?`, `lastName?`, `phone?`, `role?`, au moins un des quatre | 200 + utilisateur modifié |
+| DELETE | `/api/admin/users/:id` | – | 204 |
+
+Utilisateur (`adminUserSchema`) : `id`, `email`, `pseudo`, `firstName`, `lastName`, `phone` (ou `null`), `birthDate`, `role`, `createdAt`, `updatedAt`, `deletedAt`. Jamais de `passwordHash`.
+
+Un compte supprimé est invisible ici : absent de la liste et du `total`, et 404 sur les trois autres routes, comme un id inconnu. `deletedAt` vaut donc toujours `null` dans ces réponses.
+
+**Liste**
+
+- `page` commence à 1 ; `limit` vaut 20 par défaut, 100 au maximum. Hors limites : 400.
+- `search` cherche dans le pseudo **et** l'email, sans tenir compte des majuscules.
+- Tri : du compte le plus récent au plus ancien.
+
+**Modification**
+
+| Cas | Réponse |
+|---|---|
+| Corps vide, champ non modifiable (`email`, `pseudo`, `birthDate`…), rôle inconnu | 400 |
+| `null` sur `firstName`, `lastName` ou `role` (`phone: null` supprime le numéro) | 400 |
+| Un admin envoie `role` pour son propre compte | 409 `You cannot change your own role.` |
+
+- Un admin ne peut pas changer son propre rôle : il ne peut pas se retirer ses droits par erreur. Il peut modifier ses autres champs.
+- Un changement de rôle s'applique **dès la requête HTTP suivante**, sans reconnexion : `AuthGuard` relit le rôle en base. Pour les websockets déjà ouvertes, voir la limite connue dans [`websockets.md`](websockets.md#issue-7--révocation-terminée).
+
+**Suppression**
+
+Même effacement que `DELETE /api/users/me` (voir [RGPD](#rgpd)) : anonymisation, réservations annulées et remboursées, sessions coupées. Seule différence : pas de mot de passe à confirmer.
+
+| Cas | Réponse |
+|---|---|
+| Son propre compte | 409 `You cannot delete your own account here.` (passer par `DELETE /api/users/me`) |
+| Seul `OWNER` d'un casino ouvert | 409, il faut d'abord nommer un autre `OWNER` |
+| Assis à une table (réservation `SEATED`) | 409 `Please finish your session first.` |
+| Deux suppressions en même temps qui se gênent | 409 `Please retry` |
+
 #### RGPD
 
 Trois droits du RGPD, sur `/api/users/me` :
@@ -367,7 +410,7 @@ Les sessions existantes tombent d'elles-mêmes : `SessionService` refuse tout ut
 
 ### Casinos
 
-Liste des routes seulement (casinos et membres, TSK-43). Leurs règles détaillées ne sont pas encore décrites ici.
+Casinos et membres (TSK-43, TSK-88). Seule la suppression d'un casino est détaillée ici, sous le tableau.
 
 | Méthode | Route | Accès | Réponse |
 |---|---|---|---|
@@ -375,10 +418,18 @@ Liste des routes seulement (casinos et membres, TSK-43). Leurs règles détaill�
 | GET | `/api/casinos?page=&limit=` | Privé | Casinos actifs, paginés |
 | GET | `/api/casinos/:casinoId` | Privé | Un casino actif |
 | PATCH | `/api/casinos/:casinoId` | `OWNER` | Casino modifié |
+| DELETE | `/api/casinos/:casinoId` | `ADMIN` (rôle global) | 204 (suppression logique) |
 | GET | `/api/casinos/:casinoId/members?page=&limit=` | `FLOOR` | Membres du casino, paginés |
 | POST | `/api/casinos/:casinoId/members` | `OWNER` | 201 + membre ajouté |
 | PATCH | `/api/casinos/:casinoId/members/:pseudo` | `ADMIN` (rôle global) | Rôle du membre modifié |
 | DELETE | `/api/casinos/:casinoId/members/:pseudo` | `OWNER` | 204 |
+
+**Suppression d'un casino**
+
+- Le casino et ses tables reçoivent un `deletedAt`. Réservations passées, paiements et membres restent en base.
+- **409** si une place est occupée (walk-in compris) ou s'il reste une réservation active (`PENDING_PAYMENT`, `CONFIRMED`, `SEATED`). Rien n'est annulé automatiquement : il faut d'abord traiter ces réservations.
+- **404** si le casino est inconnu ou déjà supprimé.
+- **Le nom et l'adresse restent pris** : les deux colonnes sont uniques en base, casinos supprimés compris. Recréer un casino avec le même nom ou la même adresse donne un 409.
 
 ### Tables
 
