@@ -37,6 +37,7 @@ describe('AuthGuard', () => {
     role: Role.USER,
     exp: Math.floor(Date.now() / 1000) + 60,
     sessionId: 'sess-1',
+    iat: Math.floor(Date.now() / 1000),
   };
 
   // fake request with an optional cookie value (anything: string, object, undefined...)
@@ -189,6 +190,27 @@ describe('AuthGuard', () => {
 
       await expect(promise).resolves.toBe(true);
       expect(req.user).toEqual({ id: 'u1', role: Role.USER });
+    });
+
+    it('also keeps the whole verified session (with iat) apart from req.user', async () => {
+      const { req, promise } = run('some.jwt.token');
+
+      await expect(promise).resolves.toBe(true);
+      expect((req as { verifiedSession?: unknown }).verifiedSession).toEqual(
+        SESSION,
+      );
+    });
+
+    it('a @Public() route gets no verified session', async () => {
+      const req = makeReq(undefined);
+      jest
+        .spyOn(Reflector.prototype, 'getAllAndOverride')
+        .mockReturnValue(true);
+
+      await expect(guard.canActivate(makeContext(req))).resolves.toBe(true);
+      expect(
+        (req as { verifiedSession?: unknown }).verifiedSession,
+      ).toBeUndefined();
     });
   });
 });

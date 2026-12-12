@@ -28,6 +28,9 @@ Toutes les routes sont préfixées par `/api`. La colonne Conditions dit qui peu
 | GET | `/api/auth/42/callback` | Public, 5/min | Retour OAuth, redirige front |
 | POST | `/api/auth/42/complete` | Public, 5/min, cookie `pending_token` | Finalise inscription via 42 |
 | GET | `/api/users/me` | Privé | Profil complet connecté |
+| PATCH | `/api/users/me` | Privé | Modifie son profil (RGPD) |
+| DELETE | `/api/users/me` | Privé | Supprime son compte par anonymisation (RGPD) |
+| GET | `/api/users/me/export` | Privé | Export JSON de ses données (RGPD) |
 | GET | `/api/users/:id` | Public | Pseudo d'un utilisateur |
 | POST | `/api/casinos` | ADMIN | Crée un casino |
 | GET | `/api/casinos` | Privé | Liste casinos actifs paginée |
