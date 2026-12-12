@@ -70,7 +70,7 @@ if [ "$code" -eq 2 ]; then
 	done
 	vault token revoke -self || { echo "Error: impossible to revoke token root" >&2; exit 1; }
 	unset VAULT_TOKEN
-	echo "INIT_STATUS: OK" > /vault/file/cookie_file
+	echo "INIT_STATUS: OK" > /vault/file/cookie_file || { echo "Error: impossible to create cookie_file" >&2; exit 1; }
 fi
 
 while true; do
