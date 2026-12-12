@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useLoaderData, useNavigate } from 'react-router';
+import { useLoaderData, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Bouton, Notification } from '@/design-system';
 import { EnTeteTable } from '@/design-system/composites/EnTete';
@@ -12,6 +12,7 @@ import { createPayment, createReservation } from './api';
 import { LegendePlaces } from './LegendePlaces';
 import { BuyIn } from './BuyIn';
 import { PayementModal } from './PayementModal';
+import { useTableEnDirect } from './useTableEnDirect';
 import type { loadTable } from './loader';
 import styles from './TablePage.module.css';
 import { ApiError } from '@/lib/api';
@@ -41,14 +42,20 @@ export function TablePage() {
     const [ouverte, setOuverte] = useState(false);
     const [envoi, setEnvoi] = useState(false);
     const [erreur, setErreur] = useState<string | null>(null);
+	const [placePerdue, setPlacePerdue] = useState(false);
+
+	const {casinoId = '', tableId = ''} = useParams();
+	const direct = useTableEnDirect(casinoId, tableId, donnees?.table ?? null);
 
     if (!user)
         return null;
     if (!donnees)
         return <Notification variante="erreur">{t('table.erreurChargement')}</Notification>;
 
-    const { table, casino } = donnees;
-    const libres = table.seats.filter((s) => s.status === 'FREE').length;
+    const { casino } = donnees;
+    const table = direct.table ?? donnees.table;
+
+	if (direct.supprimee)
 
     function confirmer() {
         setAssise(true);
