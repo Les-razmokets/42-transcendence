@@ -36,3 +36,9 @@ export function tableRoom(id: string): string {
 export function casinoStaffRoom(id: string): string {
   return `casino:${id}:staff`;
 }
+
+// Inverse of casinoStaffRoom: the casino id of a staff room, or null for any other
+// room (user, table, the socket's own id). Keep it in sync with casinoStaffRoom.
+export function casinoIdOfStaffRoom(room: string): string | null {
+  return /^casino:(.+):staff$/.exec(room)?.[1] ?? null;
+}

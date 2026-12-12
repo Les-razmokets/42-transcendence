@@ -4,7 +4,9 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
+import { DOMAIN_EVENTS } from '../../../common/domain-events';
 import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { AdminUserUpdateDto } from '../../dto/admin-users.dto';
@@ -37,6 +39,7 @@ describe('AdminUsersService', () => {
   let findFirst: Stub;
   let update: Stub;
   let deleteAccount: Stub;
+  let emit: jest.Mock;
 
   const row = { id: USER_ID, pseudo: 'jdoe', email: 'jdoe@test.local' };
 
@@ -46,6 +49,7 @@ describe('AdminUsersService', () => {
     findFirst = stub(row);
     update = stub(row);
     deleteAccount = stub(undefined);
+    emit = jest.fn();
     // Array form of $transaction: the queries are already started, wait for all
     const $transaction = jest.fn((ops: Promise<unknown>[]) => Promise.all(ops));
 
@@ -60,6 +64,7 @@ describe('AdminUsersService', () => {
           },
         },
         { provide: UsersService, useValue: { deleteAccount } },
+        { provide: EventEmitter2, useValue: { emit } },
       ],
     }).compile();
 
@@ -224,6 +229,37 @@ describe('AdminUsersService', () => {
       await expect(
         service.update(ADMIN_ID, USER_ID, dto({ firstName: 'Jane' })),
       ).rejects.toBe(error);
+    });
+  });
+
+  describe('update, user.role-changed', () => {
+    it('is emitted once, with the user id only, AFTER the write', async () => {
+      emit.mockImplementation(() => {
+        expect(update).toHaveBeenCalledTimes(1);
+      });
+      await service.update(ADMIN_ID, USER_ID, dto({ role: 'USER' }));
+
+      expect(emit.mock.calls).toEqual([
+        [DOMAIN_EVENTS.USER_ROLE_CHANGED, { userId: USER_ID }],
+      ]);
+    });
+
+    it('is not emitted when the role is not part of the update', async () => {
+      await service.update(ADMIN_ID, USER_ID, dto({ firstName: 'Jane' }));
+
+      expect(emit).not.toHaveBeenCalled();
+    });
+
+    it('is not emitted when the change is refused or fails', async () => {
+      await expect(
+        service.update(ADMIN_ID, ADMIN_ID, dto({ role: 'USER' })),
+      ).rejects.toBeInstanceOf(ConflictException);
+      update.mockRejectedValue(prismaError('P2025'));
+      await expect(
+        service.update(ADMIN_ID, USER_ID, dto({ role: 'USER' })),
+      ).rejects.toBeInstanceOf(NotFoundException);
+
+      expect(emit).not.toHaveBeenCalled();
     });
   });
 

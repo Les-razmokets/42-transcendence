@@ -4,7 +4,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { AdminUsersPageInput } from '@transcendence/shared';
+import {
+  DOMAIN_EVENTS,
+  type UserRoleChangedEvent,
+} from '../../common/domain-events';
 import { Prisma, User } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AdminUserUpdateDto } from '../dto/admin-users.dto';
@@ -17,6 +22,7 @@ export class AdminUsersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly usersService: UsersService,
+    private readonly events: EventEmitter2,
   ) {}
 
   async list(
@@ -92,8 +98,9 @@ export class AdminUsersService {
       throw new ConflictException('You cannot change your own role.');
     }
 
+    let user: AdminUserRow;
     try {
-      return await this.prisma.user.update({
+      user = await this.prisma.user.update({
         where: { id, deletedAt: null },
         data: {
           firstName: dto.firstName,
@@ -112,6 +119,14 @@ export class AdminUsersService {
       }
       throw error;
     }
+
+    // After the write: the listener re-reads the role from the database.
+    if (dto.role !== undefined) {
+      this.events.emit(DOMAIN_EVENTS.USER_ROLE_CHANGED, {
+        userId: id,
+      } satisfies UserRoleChangedEvent);
+    }
+    return user;
   }
 
   async remove(adminId: string, id: string): Promise<void> {

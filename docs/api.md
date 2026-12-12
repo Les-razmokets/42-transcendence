@@ -326,7 +326,7 @@ Un compte supprimé est invisible ici : absent de la liste et du `total`, et 404
 | Un admin envoie `role` pour son propre compte | 409 `You cannot change your own role.` |
 
 - Un admin ne peut pas changer son propre rôle : il ne peut pas se retirer ses droits par erreur. Il peut modifier ses autres champs.
-- Un changement de rôle s'applique **dès la requête HTTP suivante**, sans reconnexion : `AuthGuard` relit le rôle en base. Pour les websockets déjà ouvertes, voir la limite connue dans [`websockets.md`](websockets.md#issue-7--révocation-terminée).
+- Un changement de rôle s'applique **dès la requête HTTP suivante**, sans reconnexion : `AuthGuard` relit le rôle en base. Les websockets déjà ouvertes sont revérifiées aussi : un ADMIN rétrogradé sort des rooms staff des casinos dont il n'est pas membre (`staff:revoked`), voir [`websockets.md`](websockets.md#issue-7--révocation-terminée).
 
 **Suppression**
 
