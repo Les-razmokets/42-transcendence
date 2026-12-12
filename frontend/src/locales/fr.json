@@ -236,9 +236,37 @@
     "qr": "QR code de ta réservation",
     "reference": "Réf. {{ref}}",
     "consigne": "Présente ce QR code à l'accueil poker pour récupérer tes jetons.",
+    "date": "Date",
     "place": "Place",
     "buyIn": "Buy-in payé",
-    "mesReservations": "Voir mes réservations"
+    "mesReservations": "Voir mes réservations",
+    "retourTables": "Retour aux tables",
+    "etats": {
+        "enCours": {
+            "titre": "Validation du paiement…",
+            "texte": "Ça ne prend que quelques secondes, ne ferme pas cette page."
+        },
+        "lent": {
+            "titre": "Paiement en cours de validation",
+            "texte": "La validation prend plus de temps que prévu. Ta réservation apparaîtra dans « Mes réservations » dès qu'elle sera confirmée."
+        },
+        "echec": {
+            "titre": "Le paiement n'a pas abouti",
+            "texte": "Ta réservation n'a pas été confirmée. Tu peux réessayer depuis la table."
+        },
+        "annulee": {
+            "titre": "Réservation annulée",
+            "texte": "Cette réservation a été annulée et ton buy-in remboursé."
+        },
+        "introuvable": {
+            "titre": "Réservation introuvable",
+            "texte": "Cette réservation n'existe pas ou n'est pas liée à ton compte."
+        },
+        "erreur": {
+            "titre": "Impossible de charger ta réservation",
+            "texte": "Réessaie dans un instant ou consulte « Mes réservations »."
+        }
+    }
   },
   "compte": {
     "menu": {
