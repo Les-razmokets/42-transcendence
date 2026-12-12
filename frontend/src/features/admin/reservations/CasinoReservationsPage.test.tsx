@@ -1,24 +1,40 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import '@/lib/i18n';
 import { ApiError } from '@/lib/api';
 import type { FloorReservation, MyProfileWithMemberships } from '@transcendence/shared';
+import { WS_EVENTS } from '@transcendence/shared';
 import { currentUserMock } from '@/lib/mocks/session';
 import { CasinoReservationsPage } from './CasinoReservationsPage';
 import { changerReservation, getReservations } from './api';
+import { roomStaff } from '../useStaffRoom';
 
 vi.mock('./api', () => ({
   getReservations: vi.fn(),
   changerReservation: vi.fn(),
 }));
 
-// faux utilisateur connecte
+// faux utilisateur connecte, modifiable test par test
 let utilisateur: MyProfileWithMemberships = currentUserMock;
 vi.mock('@/lib/session/contexte', () => ({
   useSession: () => ({ user: utilisateur, load: false, connect: vi.fn(), disconnect: vi.fn() }),
 }));
+
+// fausse socket : on retient les fonctions posees avec on(), pour pouvoir les declencher
+const ecouteurs = vi.hoisted(() => new Map<string, (...args: unknown[]) => void>());
+vi.mock('@/lib/socket', () => ({
+  socket: {
+    on: vi.fn((nom: string, f: (...args: unknown[]) => void) => { ecouteurs.set(nom, f); }),
+    off: vi.fn((nom: string) => { ecouteurs.delete(nom); }),
+  },
+}));
+
+// comme si le serveur envoyait cet evenement
+async function recevoir(nom: string, ...args: unknown[]) {
+  await act(async () => { ecouteurs.get(nom)?.(...args); });
+}
 
 // jsdom ne connait pas showModal() / close() de <dialog> : on les imite
 HTMLDialogElement.prototype.showModal = function () {
@@ -234,5 +250,58 @@ describe('CasinoReservationsPage', () => {
     expect(await screen.findByText('Impossible de charger les réservations. Nouvel essai dans une minute.')).toBeInTheDocument();
     // l'ancienne liste reste affichee
     expect(screen.getByText('leo')).toBeInTheDocument();
+  });
+
+
+  describe('temps reel', () => {
+    it('casino:day-reset recharge la liste', async () => {
+      renderPage();
+      await screen.findByText('leo');
+      vi.mocked(getReservations).mockResolvedValue([]);
+
+      await recevoir(WS_EVENTS.CASINO_DAY_RESET);
+
+      expect(await screen.findByText('Aucune réservation pour ce jour.')).toBeInTheDocument();
+    });
+
+    it("un changement de table du casino recharge la liste (apres un court delai)", async () => {
+      renderPage();
+      await screen.findByText('leo');
+
+      await recevoir(WS_EVENTS.TABLE_STATE, { id: 't2', casinoId: 'casino-1' });
+
+      await waitFor(() => expect(getReservations).toHaveBeenCalledTimes(2), { timeout: 3000 });
+    });
+
+    it('regroupe plusieurs changements en un seul rechargement', async () => {
+      renderPage();
+      await screen.findByText('leo');
+
+      await recevoir(WS_EVENTS.TABLE_STATE, { id: 't1', casinoId: 'casino-1' });
+      await recevoir(WS_EVENTS.TABLE_STATE, { id: 't2', casinoId: 'casino-1' });
+      await recevoir(WS_EVENTS.TABLE_STATE, { id: 't3', casinoId: 'casino-1' });
+
+      await waitFor(() => expect(getReservations).toHaveBeenCalledTimes(2), { timeout: 3000 });
+      await new Promise((r) => setTimeout(r, 200));
+      expect(getReservations).toHaveBeenCalledTimes(2);   // 3 changements, 1 seul GET
+    });
+
+    it("ignore un changement de table d'un autre casino", async () => {
+      renderPage();
+      await screen.findByText('leo');
+
+      await recevoir(WS_EVENTS.TABLE_STATE, { id: 't9', casinoId: 'casino-2' });
+
+      expect(getReservations).toHaveBeenCalledTimes(1);
+    });
+
+    it('recharge la liste quand la room est rejointe', async () => {
+      renderPage();
+      await screen.findByText('leo');
+
+      await act(async () => { roomStaff.dispatchEvent(new Event('rejointe')); });
+
+      await waitFor(() => expect(getReservations).toHaveBeenCalledTimes(2));
+    });
   });
 });

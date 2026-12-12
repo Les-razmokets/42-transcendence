@@ -1,13 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import '@/lib/i18n';
 import { ApiError } from '@/lib/api';
 import type { MyProfileWithMemberships, Table } from '@transcendence/shared';
 import { currentUserMock } from '@/lib/mocks/session';
+import { WS_EVENTS } from '@transcendence/shared';
 import { CasinoSingleTablePage } from './CasinoSingleTablePage';
 import { deleteTable, getTable, updateSeat, updateTable, updateTableState } from './api';
+import { roomStaff } from '../useStaffRoom';
 
 vi.mock('./api', () => ({
   getTable: vi.fn(),
@@ -22,6 +24,20 @@ let utilisateur: MyProfileWithMemberships = currentUserMock;
 vi.mock('@/lib/session/contexte', () => ({
   useSession: () => ({ user: utilisateur, load: false, connect: vi.fn(), disconnect: vi.fn() }),
 }));
+
+// fausse socket : on retient les fonctions posees avec on(), pour pouvoir les declencher
+const ecouteurs = vi.hoisted(() => new Map<string, (...args: unknown[]) => void>());
+vi.mock('@/lib/socket', () => ({
+  socket: {
+    on: vi.fn((nom: string, f: (...args: unknown[]) => void) => { ecouteurs.set(nom, f); }),
+    off: vi.fn((nom: string) => { ecouteurs.delete(nom); }),
+  },
+}));
+
+// comme si le serveur envoyait cet evenement
+async function recevoir(nom: string, ...args: unknown[]) {
+  await act(async () => { ecouteurs.get(nom)?.(...args); });
+}
 
 // jsdom ne connait pas showModal() / close() de <dialog> : on les imite
 HTMLDialogElement.prototype.showModal = function () {
@@ -235,5 +251,88 @@ describe('CasinoSingleTablePage', () => {
     expect(
       await screen.findByText('Impossible de supprimer la table : des places sont occupées ou réservées.'),
     ).toBeInTheDocument();
+  });
+
+  describe('temps reel', () => {
+    it('table:state met a jour les places', async () => {
+      renderPage();
+      await screen.findByRole('heading', { name: 'Table 1' });
+      const apres = table();
+      apres.seats[0] = { id: 's1', seatNumber: 1, status: 'OCCUPIED' };
+
+      await recevoir(WS_EVENTS.TABLE_STATE, apres);
+
+      expect(await screen.findByRole('button', { name: 'Libérer la place 1' })).toBeInTheDocument();
+    });
+
+    it("ignore l'etat d'une autre table", async () => {
+      renderPage();
+      await screen.findByRole('heading', { name: 'Table 1' });
+
+      await recevoir(WS_EVENTS.TABLE_STATE, table({ id: 't2', status: 'PAUSED' }));
+
+      expect(screen.getByText('Ouverte')).toBeInTheDocument();
+      expect(screen.queryByText('En pause')).not.toBeInTheDocument();
+    });
+
+    it("met a jour le champ argent quand l'argent change", async () => {
+      renderPage();
+      const champ = await screen.findByLabelText('Argent sur la table (CHF)');
+
+      await recevoir(WS_EVENTS.TABLE_STATE, table({ moneyOnTable: 5000 }));
+
+      await waitFor(() => expect(champ).toHaveValue('50'));
+    });
+
+    it("garde la saisie en cours si seule une place change", async () => {
+      renderPage();
+      const user = userEvent.setup();
+      const champ = await screen.findByLabelText('Argent sur la table (CHF)');
+      await user.clear(champ);
+      await user.type(champ, '12');
+      const apres = table();
+      apres.seats[0] = { id: 's1', seatNumber: 1, status: 'OCCUPIED' };
+
+      await recevoir(WS_EVENTS.TABLE_STATE, apres);
+
+      expect(await screen.findByRole('button', { name: 'Libérer la place 1' })).toBeInTheDocument();
+      expect(champ).toHaveValue('12');
+    });
+
+    it('table:removed cache la table et previent', async () => {
+      renderPage();
+      await screen.findByRole('heading', { name: 'Table 1' });
+
+      await recevoir(WS_EVENTS.TABLE_REMOVED, { tableId: 't1' });
+
+      expect(await screen.findByText('Cette table a été supprimée.')).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Table 1' })).not.toBeInTheDocument();
+    });
+
+    it('casino:day-reset recharge la table', async () => {
+      renderPage();
+      await screen.findByRole('heading', { name: 'Table 1' });
+      vi.mocked(getTable).mockResolvedValue(table({
+        seats: [
+          { id: 's1', seatNumber: 1, status: 'FREE' },
+          { id: 's2', seatNumber: 2, status: 'FREE' },
+          { id: 's3', seatNumber: 3, status: 'FREE' },
+        ],
+      }));
+
+      await recevoir(WS_EVENTS.CASINO_DAY_RESET);
+
+      expect(await screen.findByRole('button', { name: 'Marquer la place 2 occupée' })).toBeInTheDocument();
+    });
+
+    it('quand la room est rejointe, une table disparue (404) est signalee', async () => {
+		renderPage();
+		await screen.findByRole('heading', { name: 'Table 1' });
+		vi.mocked(getTable).mockRejectedValue(new ApiError(404, 'Not Found'));
+
+		await act(async () => { roomStaff.dispatchEvent(new Event('rejointe')); });
+
+		expect(await screen.findByText('Cette table a été supprimée.')).toBeInTheDocument();
+	  });
   });
 });
