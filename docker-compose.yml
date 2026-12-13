@@ -30,6 +30,8 @@ services:
       - .env
     environment:
       - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      - SMTP_HOST=mailpit
+      - SMTP_PORT=1025
     restart: unless-stopped
   stripe-cli:
     image: stripe/stripe-cli:v1.55.17
@@ -169,6 +171,17 @@ services:
       - ./backups:/backups
       - ./scripts/backup.sh:/backup.sh:ro
     command: [ "sh", "/backup.sh" ]
+    restart: unless-stopped
+  mailpit:
+    image: axllent/mailpit:v1.35.0
+    ports:
+      - 127.0.0.1:8025:8025
+      - 127.0.0.1:1025:1025
+    healthcheck:
+      test: [ "CMD", "/mailpit", "readyz" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
     restart: unless-stopped
 
 volumes:
