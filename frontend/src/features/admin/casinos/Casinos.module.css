@@ -46,3 +46,17 @@
 .nom:hover {
 	text-decoration-thickness: 2px;
 }
+
+.formulaire {
+	display: flex;
+	flex-direction: column;
+	gap: var(--espace-16);
+	padding: var(--espace-24);
+	background: var(--fond-surface);
+	border: 1px solid var(--bordure-subtile);
+	border-radius: var(--rayon-l);
+}
+
+.bouton {
+	align-self: flex-start;
+}

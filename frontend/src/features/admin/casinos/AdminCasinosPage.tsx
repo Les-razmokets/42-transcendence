@@ -1,12 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type SubmitEvent } from "react";
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { PublicCasino } from '@transcendence/shared';
-import { Bouton, Notification } from '@/design-system';
+import { Bouton, Notification, ChampSaisie } from '@/design-system';
 import { ApiError } from '@/lib/api';
 import { useCurrentUser } from '../useCurrentUser';
 import { ModaleConfirmation } from '../ModaleConfirmation';
-import { deleteCasino, getCasinos } from './api';
+import { deleteCasino, getCasinos, createCasino } from './api';
 import { cleErreurCasino } from './errors';
 import styles from './Casinos.module.css';
 
@@ -20,6 +20,13 @@ export function AdminCasinosPage() {
 	const [erreurAction, setErreurAction] = useState<string | null>(null);
 	const [enCours, setEnCours] = useState<string | null>(null);
 	const [aSupprimer, setASupprimer] = useState<PublicCasino | null>(null);
+
+	const [nom, setNom] = useState('');
+	const [ville, setVille] = useState('');
+	const [adresse, setAdresse] = useState('');
+	const [erreurCreation, setErreurCreation] = useState('');
+	const [envoi, setEnvoi] = useState(false);
+	const [cree, setCree] = useState<PublicCasino | null>(null);
 
 	const estAdmin = user?.role === 'ADMIN';
 
@@ -59,6 +66,35 @@ export function AdminCasinosPage() {
 		}
 	}
 
+	async function creer(ev: SubmitEvent<HTMLFormElement>) {
+		ev.preventDefault();
+		setErreurAction(null);
+		setErreurCreation(null);
+		setCree(null);
+
+		const casino = {name: nom.trim(), city: ville.trim(), address: adresse.trim()};
+		if (!casino.name || !casino.address || !casino.city) {
+			setErreurCreation(t('admin.ecranCasinos.erreurChampsVides'));
+			return;
+		}
+
+		setEnvoi(true);
+		try {
+			const nouveau = await createCasino(casino);
+			setCasinos((liste) => [...liste ?? [], nouveau]);
+			setCree(nouveau);
+			setNom('');
+			setVille('');
+			setAdresse('');
+		}
+		catch(err) {
+			setErreurCreation(t(cleErreurCasino(err, 'creation')));
+		}
+		finally {
+			setEnvoi(false);
+		}
+	}
+
 	async function supprimer(casino: PublicCasino) {
 		setASupprimer(null);
 		setErreurAction(null);
@@ -80,6 +116,48 @@ export function AdminCasinosPage() {
 	return (
 		<section className={styles.page}>
 			<h1 className="typo-titre-1">{t('admin.casinos')}</h1>
+
+			<form className={styles.formulaire} onSubmit={creer} noValidate>
+				<h2 className="typo-titre-3">{t('admin.ecranCasinos.nouveau')}</h2>
+				<ChampSaisie
+					libelle={t('admin.ecranCasinos.nom')}
+					autoComplete="off"
+					maxLength={50}
+					value={nom}
+					onChange={(e) => setNom(e.target.value)}
+				/>
+				<ChampSaisie
+					libelle={t('admin.ecranCasinos.ville')}
+					autoComplete="off"
+					maxLength={50}
+					value={ville}
+					onChange={(e) => setVille(e.target.value)}
+				/>
+				<ChampSaisie
+					libelle={t('admin.ecranCasinos.adresse')}
+					autoComplete="off"
+					maxLength={50}
+					value={adresse}
+					onChange={(e) => setAdresse(e.target.value)}
+				/>
+				{erreurCreation && <Notification variante="erreur">{erreurCreation}</Notification>}
+				<Bouton
+					type="submit"
+					disabled={envoi}
+					className={styles.bouton}
+				>
+					{envoi ? t('admin.ecranCasinos.creation') : t('admin.ecranCasinos.creer')}
+				</Bouton>
+			</form>
+
+			{cree && (
+				<Notification>
+					{t('admin.ecranCasinos.cree', {nom: cree.name})}{' '}
+					<Link to={`/admin/casinos/${cree.id}/members`} className={styles.nom}>
+						{t('admin.ecranCasinos.ajouterProprietaire')}
+					</Link>
+				</Notification>
+			)}
 
 			{erreurAction && <Notification variante="erreur">{erreurAction}</Notification>}
 			{erreurChargement && (
