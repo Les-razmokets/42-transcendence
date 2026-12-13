@@ -1,0 +1,46 @@
+.groupe {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--espace-4);
+    padding: var(--espace-4);
+    border: 1.5px solid var(--bordure-defaut);
+    border-radius: var(--rayon-pastille);
+}
+
+.option {
+    display: inline-flex;
+    align-items: center;
+    height: calc(var(--hauteur-filtre) - 2 * var(--espace-4));
+    padding: 0 var(--espace-12);
+    border-radius: var(--rayon-pastille);
+    color: var(--texte-principal);
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+        background-color var(--duree-survol) var(--courbe-sortie),
+        color var(--duree-survol) var(--courbe-sortie);
+}
+
+/* Même rendu que le Filtre actif. Pas d'effet au survol (choix de design). */
+.option:has(.radio:checked) {
+    background-color: var(--action-principal);
+    color: var(--texte-inverse);
+}
+
+.option:has(.radio:focus-visible) {
+    box-shadow: var(--anneau-focus);
+}
+
+/* Caché à l'œil mais toujours là pour le clavier et les lecteurs d'écran
+   (display: none le retirerait aussi pour eux). */
+.radio {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+}

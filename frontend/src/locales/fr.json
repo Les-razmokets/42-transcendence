@@ -46,7 +46,8 @@
     "erreurPseudoUtilise": "Ce pseudo est déjà utilisé",
     "erreurPseudo42": "Les pseudos qui commencent par « 42 » sont réservés aux comptes 42.",
     "confirmation": "Confirmer le mot de passe",
-    "erreurConfirmation": "Les mots de passe ne correspondent pas."
+    "erreurConfirmation": "Les mots de passe ne correspondent pas.",
+    "erreurDonnees" : "Les informations envoyées sont invalides."
   },
   "inscription42": {
     "titre": "Finaliser ton inscription",
@@ -290,6 +291,16 @@
     "ok": "opérationnel",
     "panne": "en panne",
     "inconnu": "inconnu"
+  },
+  "commun": {
+    "langue": "Langue"
+  },
+  "introuvable": {
+    "titre": "Page introuvable."
+  },
+  "erreur": {
+    "message": "Un problème est survenu.",
+    "lien": "Retour à l'accueil."
   },
   "confirmation": {
     "surtitre": "Réservation confirmée",

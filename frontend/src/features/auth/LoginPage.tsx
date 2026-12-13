@@ -7,7 +7,6 @@ import { login } from "./api";
 import styles from "./LoginPage.module.css";
 import { useSession } from "@/lib/session/contexte";
 
-
 export function LoginPage() {
 	const { t } = useTranslation();
 	const navigate = useNavigate();

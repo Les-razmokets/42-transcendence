@@ -8,7 +8,7 @@ import { AccountPage } from './features/account/AccountPage';
 import { CompteLayout } from './features/account/CompteLayout';
 import { InformationsPage } from './features/account/InformationsPage';
 import { ParametresPage } from './features/account/ParametresPage';
-import { NotFoundPage } from './features/NotFoundPage';
+import { NotFoundPage } from './features/erreur/NotFoundPage';
 import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage';
 import { SafeRoute } from './SafeRoute';
 import { loadTable } from './features/table/loader';
@@ -26,10 +26,12 @@ import {
   AdminHomePage,
   CasinosPage,
 } from './features/admin/AdminPages';
+import { ErreurPage } from './features/erreur/ErreurPage';
 
 export const router = createBrowserRouter([
   {
     path: '/',
+    errorElement: <ErreurPage />,
     children: [
       // publiques
       { path: 'login', element: <LoginPage /> },
@@ -67,6 +69,7 @@ export const router = createBrowserRouter([
   },
   {
     path: '/admin',
+    errorElement: <ErreurPage />,
     element: <SafeRoute />,
     children: [
       {
