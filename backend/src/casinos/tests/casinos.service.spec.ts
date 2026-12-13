@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import { NotFoundException } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
 import { CasinosService } from '../casinos.service'; // adjust paths / names to your project
 import { PrismaService } from '../../prisma/prisma.service';
@@ -57,6 +58,7 @@ describe('CasinosService', () => {
           provide: PrismaService,
           useValue: { casino: { create, findMany, findFirst, update } },
         },
+        { provide: EventEmitter2, useValue: { emit: jest.fn() } },
       ],
     }).compile();
 

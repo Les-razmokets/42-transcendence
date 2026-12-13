@@ -33,8 +33,10 @@ export class AuthGuard implements CanActivate {
     const token = req.cookies?.[COOKIE_NAME];
     if (typeof token !== 'string' || token === '')
       throw new UnauthorizedException(); // Reject if the token is missing or not a valid string
-    const { id, role } = await this.session.verify(token);
-    req.user = { id, role };
+    const verified = await this.session.verify(token);
+    req.user = { id: verified.id, role: verified.role };
+    // Kept whole for the few routes that need more (see @CurrentSession()).
+    req.verifiedSession = verified;
     return true; // Allow the request to proceed
   }
 }

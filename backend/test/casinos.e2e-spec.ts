@@ -22,6 +22,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
  *   GET    /api/casinos               any logged-in user         -> public view, active casinos only
  *   GET    /api/casinos/:casinoId     any logged-in user         -> public view
  *   PATCH  /api/casinos/:casinoId     OWNER of that casino/ADMIN -> public view
+ *   DELETE /api/casinos/:casinoId     ADMIN only                 -> 204, soft delete
  */
 
 const MALFORMED_ID_STATUS = 404;
@@ -48,7 +49,7 @@ const PATCH_BODY = { city: 'Neuchatel' };
 type Actor = 'anonymous' | 'plain' | 'floorA' | 'ownerA' | 'ownerB' | 'admin';
 type LoggedActor = Exclude<Actor, 'anonymous'>;
 type CasinoKey = 'A' | 'B' | 'DELETED' | 'UNKNOWN' | 'MALFORMED';
-type Method = 'get' | 'post' | 'patch';
+type Method = 'get' | 'post' | 'patch' | 'delete';
 type Caller = Record<Method, (path: string) => request.Test>;
 
 describe('Casino routes (e2e)', () => {
@@ -315,6 +316,16 @@ describe('Casino routes (e2e)', () => {
       PATCH_BODY,
       404,
     ],
+
+    // delete: ADMIN only, like create. Even the owner cannot delete their casino.
+    ['delete A: anonymous', 'anonymous', 'delete', 'A', undefined, 401],
+    ['delete A: plain user', 'plain', 'delete', 'A', undefined, 403],
+    ['delete A: FLOOR of A', 'floorA', 'delete', 'A', undefined, 403],
+    ['delete A: OWNER of A', 'ownerA', 'delete', 'A', undefined, 403],
+    ['delete A: admin', 'admin', 'delete', 'A', undefined, 204],
+    ['delete DELETED: admin', 'admin', 'delete', 'DELETED', undefined, 404],
+    ['delete UNKNOWN: admin', 'admin', 'delete', 'UNKNOWN', undefined, 404],
+    ['delete MALFORMED: admin', 'admin', 'delete', 'MALFORMED', undefined, 404],
   ];
 
   it.each(matrix)(
@@ -606,6 +617,33 @@ describe('Casino routes (e2e)', () => {
   });
 
   // ------------------------------------------------------ nothing is revealed
+  describe('DELETE /api/casinos/:casinoId', () => {
+    it('the casino disappears from the list, the read route and the memberships of its owner', async () => {
+      await send('admin', 'delete', pathFor('A')).expect(204);
+
+      await send('plain', 'get', pathFor('A')).expect(404);
+      const list = await send('plain', 'get', pathFor(null)).expect(200);
+      expect(list.body.map((c: { id: string }) => c.id)).toEqual([casinoIds.B]);
+      const me = await send('ownerA', 'get', '/api/users/me').expect(200);
+      expect(me.body.memberships).toEqual([]);
+    });
+
+    it('a refused caller deletes nothing', async () => {
+      await send('ownerA', 'delete', pathFor('A')).expect(403);
+
+      expect((await row(casinoIds.A)).deletedAt).toBeNull();
+    });
+
+    it('its name stays taken: creating a casino with the same name is a 409', async () => {
+      await send('admin', 'delete', pathFor('A')).expect(204);
+
+      await send('admin', 'post', pathFor(null), {
+        ...NEW_CASINO,
+        name: 'Casino A',
+      }).expect(409);
+    });
+  });
+
   describe('404s reveal nothing', () => {
     it('every "not found" has the SAME bare body, whatever the reason', async () => {
       const responses = await Promise.all([

@@ -30,7 +30,7 @@ const MY_PROFILE_KEYS = [
   'role',
   'updatedAt',
 ];
-const ME_KEYS = [...MY_PROFILE_KEYS, 'memberships'].sort();
+const ME_KEYS = [...MY_PROFILE_KEYS, 'hasPassword', 'memberships'].sort();
 const MEMBERSHIP_KEYS = ['casinoId', 'casinoName', 'role'];
 
 type Person = 'client' | 'floorA' | 'multi' | 'admin';
@@ -364,7 +364,11 @@ describe('GET /api/users/me with memberships (e2e)', () => {
         .expect(200);
 
       const meRes = await me('multi').expect(200);
-      const { memberships: _memberships, ...profile } = meRes.body;
+      const {
+        memberships: _memberships,
+        hasPassword: _hasPassword,
+        ...profile
+      } = meRes.body;
 
       expect(profile).toEqual(login.body);
     });
