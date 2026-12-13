@@ -5,10 +5,12 @@ import { Bouton, Notification } from '@/design-system';
 import { useSession } from '@/lib/session/contexte';
 import { exportMe } from './api';
 import { FenetreSuppression } from './FenetreSuppression';
+import { LANGUES } from '@/lib/langues';
+import { Option } from '@/design-system/composites/Option';
 import styles from './ParametresPage.module.css';
 
 export function ParametresPage() {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const navigate = useNavigate();
     const {user, disconnect} = useSession();
     const [exportEnCours, setExportEnCours] = useState(false);
@@ -17,6 +19,8 @@ export function ParametresPage() {
 
     if (!user)
         return null;
+
+    const langueActuelle = i18n.resolvedLanguage ?? 'en';
 
     async function telecharger() {
         setExportEnCours(true);
@@ -46,6 +50,26 @@ export function ParametresPage() {
 		<section className={styles.contenu}>
 			<h1 className="typo-titre-1">{t('compte.parametres.titre')}</h1>
 
+
+            <div className={styles.bloc}>
+				<h2 className="typo-titre-3">{t('commun.langue')}</h2>
+				<p className={`${styles.secondaire} typo-texte-petit`}>{t('compte.parametres.langue.texte')}</p>
+				<div role="radiogroup" aria-label={t('commun.langue')} className={styles.langues}>
+					{LANGUES.map((langue) => (
+						<Option
+							key={langue.valeur}
+							name="langue"
+							value={langue.valeur}
+							libelle={langue.libelle}
+							description={langue.valeur === langueActuelle ? t('compte.parametres.langue.actuelle') : undefined}
+							checked={langue.valeur === langueActuelle}
+							onChange={() => void i18n.changeLanguage(langue.valeur)}
+						/>
+					))}
+				</div>
+			</div>
+
+            
 			<div className={styles.bloc}>
 				<h2 className="typo-titre-3">{t('compte.parametres.donnees.titre')}</h2>
 				<p className={`${styles.secondaire} typo-texte-petit`}>{t('compte.parametres.donnees.texte')}</p>

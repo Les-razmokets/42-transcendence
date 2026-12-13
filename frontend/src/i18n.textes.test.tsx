@@ -101,6 +101,7 @@ describe("inscription : erreur 400 du backend", () => {
     await user.type(screen.getByLabelText(valeur('fr', 'inscription.pseudo')), 'dusan');
     await user.type(screen.getByLabelText(valeur('fr', 'inscription.email')), 'dusan@exemple.ch');
     await user.type(screen.getByLabelText(valeur('fr', 'inscription.motDePasse')), 'MotDePasse1!');
+    await user.type(screen.getByLabelText(valeur('fr', 'inscription.confirmation')), 'MotDePasse1!');
     fireEvent.change(screen.getByLabelText(valeur('fr', 'inscription.dateNaissance')), {
       target: { value: '2000-01-01' },
     });
@@ -132,6 +133,7 @@ describe('admin : rôle dans la liste des casinos', () => {
       role: 'USER',
       createdAt: '2026-11-01T10:00:00.000Z',
       updatedAt: '2026-11-01T10:00:00.000Z',
+      hasPassword: true,
       memberships: [{ casinoId: 'casino-1', casinoName: 'Casino du lac', role: 'FLOOR' }],
     };
     render(

@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation, Navigate, useSearchParams } from "react
 import { useTranslation } from "react-i18next";
 import { Bandes, Bouton, ChampSaisie, Logo, Notification } from "../../design-system";
 import { ApiError } from "../../lib/api";
+import { SelecteurLangue } from "@/lib/SelecteurLangue";
 import { login } from "./api";
 import styles from "./LoginPage.module.css";
 import { useSession } from "@/lib/session/contexte";
@@ -59,6 +60,9 @@ export function LoginPage() {
 
 	return (
 		<div className={styles.page}>
+			<div className={styles.langue}>
+				<SelecteurLangue/>
+			</div>
 			<form className={styles.formulaire} onSubmit={envoyer} noValidate>
 				<Logo variante="xl"/>
 				<Bandes variante="epaisse"/>

@@ -393,6 +393,10 @@
     },
         "parametres": {
         "titre": "Paramètres",
+        "langue": {
+          "texte": "Choisis la langue du site. Ton choix est gardé sur cet appareil.",
+          "actuelle": "Langue actuelle"
+        },
         "donnees": {
             "titre": "Mes données",
             "texte": "Télécharge une copie de toutes les données que Floor garde sur toi (profil, réservations, paiements), au format JSON.",

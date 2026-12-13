@@ -456,6 +456,7 @@ export const Actif: StoryObj<typeof Onglet> = { args: { actif: true } };
 - **Les clés sont en français** et rangées par page (`connexion`, `lobby`, `admin`…). Un texte utilisé sur plusieurs pages va dans la section partagée `commun`.
 - **Ton** : tutoiement en français, *du* en allemand.
 - **Langue choisie** : détectée au premier chargement (langue du navigateur), sinon anglais. Le choix de l'utilisateur est gardé dans `localStorage` (clé `i18nextLng`). `<html lang>` suit la langue courante.
+- **Où changer de langue** : sur la connexion et l'inscription, le petit sélecteur `lib/SelecteurLangue.tsx` (en haut à droite) ; une fois connecté, dans **Mon compte → Paramètres** (une `Option` par langue). La liste des langues est dans `lib/langues.ts`. Le choix est propre à l'appareil : rien n'est enregistré dans le compte côté backend.
 - **Le design system ne traduit pas** : ses composants reçoivent leur texte en props, c'est la page qui appelle `t()`.
 - **Messages du backend** : jamais affichés tels quels. La page choisit un message traduit selon le statut HTTP.
 - **Tests** : `vitest.setup.ts` remet le français avant chaque test, les tests existants cherchent donc du texte français. Les tests i18n lisent le texte attendu dans les JSON (`src/test/i18n-outils.ts`).

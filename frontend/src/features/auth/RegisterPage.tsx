@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Logo, Bandes, ChampSaisie, Bouton, Notification } from "@/design-system";
 import { ApiError } from "@/lib/api";
+import { SelecteurLangue } from "@/lib/SelecteurLangue";
 import { inscription, type DonneeInscription } from "./api";
 import { estMajeur } from "./validation";
 import { OAUTH_PSEUDO_PREFIX, PSEUDO_MAX_LEN, PSEUDO_PATTERN } from "@transcendence/shared";
@@ -87,6 +88,9 @@ export function RegisterPage() {
 
     return (
         <div className={styles.page}>
+            <div className={styles.langue}>
+                <SelecteurLangue/>
+            </div>
             <form className={styles.formulaire} onSubmit={envoyer} noValidate>
                 <Logo variante="xl"/>
                 <Bandes variante="epaisse"/>

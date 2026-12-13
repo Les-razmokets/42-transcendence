@@ -45,6 +45,8 @@
     "erreurServeur": "Ein Fehler ist aufgetreten, versuch es später erneut.",
     "erreurPseudoUtilise": "Dieser Benutzername ist bereits vergeben",
     "erreurPseudo42": "Benutzernamen, die mit „42“ beginnen, sind 42-Konten vorbehalten.",
+    "confirmation": "Passwort bestätigen",
+    "erreurConfirmation": "Die Passwörter stimmen nicht überein.",
     "erreurDonnees": "Die übermittelten Informationen sind ungültig."
   },
   "inscription42": {
@@ -72,6 +74,7 @@
     "personnel": "Personal",
     "reglages": "Einstellungen",
     "accesRefuse": "Du hast keinen Zugriff auf diese Seite.",
+    "tempsReel": "Live-Aktualisierungen nicht verfügbar.",
     "aucunCasino": "Du verwaltest kein Casino.",
     "retourSite": "Zurück zur Website",
     "reservationsCasino": {
@@ -171,7 +174,8 @@
       "confirmerSupprimer": "Löschen",
       "erreurPlace": "Dieser Platz kann nicht geändert werden: Der Tisch ist pausiert, eine Reservierung steht bald an, oder ein Spieler mit Reservierung sitzt dort (über die Seite Reservierungen verwalten).",
       "erreurModification": "Plätze können nicht entfernt werden: Einige sind besetzt oder reserviert.",
-      "erreurSuppression": "Tisch kann nicht gelöscht werden: Es sind Plätze besetzt oder reserviert."
+      "erreurSuppression": "Tisch kann nicht gelöscht werden: Es sind Plätze besetzt oder reserviert.",
+      "supprimee": "Dieser Tisch wurde gelöscht."
     },
     "membres": {
       "ajouterTitre": "Mitglied hinzufügen",
@@ -304,8 +308,132 @@
     "qr": "QR-Code deiner Reservierung",
     "reference": "Ref. {{ref}}",
     "consigne": "Zeig diesen QR-Code am Pokerempfang, um deine Chips abzuholen.",
+    "date": "Datum",
     "place": "Platz",
     "buyIn": "Bezahlter Buy-in",
-    "mesReservations": "Meine Reservierungen ansehen"
+    "mesReservations": "Meine Reservierungen ansehen",
+    "retourTables": "Zurück zu den Tischen",
+    "etats": {
+      "enCours": {
+        "titre": "Zahlung wird bestätigt…",
+        "texte": "Das dauert nur ein paar Sekunden, schliess diese Seite nicht."
+      },
+      "lent": {
+        "titre": "Zahlung wird geprüft",
+        "texte": "Die Bestätigung dauert länger als erwartet. Deine Reservierung erscheint unter «Meine Reservierungen», sobald sie bestätigt ist."
+      },
+      "echec": {
+        "titre": "Die Zahlung ist fehlgeschlagen",
+        "texte": "Deine Reservierung wurde nicht bestätigt. Du kannst es am Tisch erneut versuchen."
+      },
+      "annulee": {
+        "titre": "Reservierung storniert",
+        "texte": "Diese Reservierung wurde storniert und dein Buy-in erstattet."
+      },
+      "introuvable": {
+        "titre": "Reservierung nicht gefunden",
+        "texte": "Diese Reservierung existiert nicht oder gehört nicht zu deinem Konto."
+      },
+      "erreur": {
+        "titre": "Deine Reservierung konnte nicht geladen werden",
+        "texte": "Versuch es gleich noch einmal oder schau unter «Meine Reservierungen» nach."
+      }
+    }
+  },
+  "compte": {
+    "menu": {
+      "reservations": "Meine Reservierungen",
+      "informations": "Meine Daten",
+      "parametres": "Einstellungen",
+      "deconnexion": "Abmelden"
+    },
+    "reservations": {
+      "titre": "Meine Reservierungen",
+      "aVenir": "Bevorstehend",
+      "passees": "Vergangen",
+      "vide": {
+        "aVenir": "Keine bevorstehenden Reservierungen.",
+        "passees": "Keine vergangenen Reservierungen."
+      },
+      "chargement": "Deine Reservierungen werden geladen…",
+      "erreur": "Deine Reservierungen konnten nicht geladen werden, versuch es später noch einmal.",
+      "place": "{{table}} · Platz {{place}}",
+      "paye": "Bezahlter Buy-in: {{montant}}",
+      "rembourse": "Erstattet: {{montant}}",
+      "qr": "QR-Code der Reservierung",
+      "afficherQr": "QR-Code anzeigen",
+      "annuler": "Stornieren"
+    },
+    "qr": {
+      "titre": "Deine Reservierung",
+      "consigne": "Zeig diesen QR-Code am Pokerempfang, um deine Chips abzuholen.",
+      "fermer": "Schliessen"
+    },
+    "annulation": {
+      "titre": "Reservierung stornieren?",
+      "remboursement": "Dein Buy-in von {{montant}} wird vollständig erstattet. Die Erstattung erscheint innerhalb weniger Tage auf deinem Zahlungsmittel.",
+      "garder": "Reservierung behalten",
+      "confirmer": "Stornierung bestätigen",
+      "envoi": "Wird storniert…",
+      "succes": "Reservierung storniert. Die Erstattung von {{montant}} ist unterwegs.",
+      "erreurImpossible": "Diese Reservierung kann nicht mehr storniert werden (die Ankunftszeit ist vorbei oder sie hat sich geändert).",
+      "erreur": "Die Stornierung ist fehlgeschlagen, versuch es später noch einmal."
+    },
+    "informations": {
+      "titre": "Meine Daten",
+      "telephone": "Telefon (optional)",
+      "telephoneAide": "Schweizer Nummer, zum Beispiel 079 123 45 67.",
+      "enregistrer": "Speichern",
+      "envoi": "Wird gespeichert…",
+      "succes": "Deine Daten wurden aktualisiert.",
+      "aucunChangement": "Keine Änderungen zu speichern.",
+      "nonModifiable": "E-Mail-Adresse und Geburtsdatum können nicht geändert werden.",
+      "erreurTelephone": "Ungültige Schweizer Telefonnummer.",
+      "erreur": "Das Speichern ist fehlgeschlagen, versuch es später noch einmal."
+    },
+    "parametres": {
+      "titre": "Einstellungen",
+      "langue": {
+        "texte": "Wähle die Sprache der Website. Deine Wahl wird auf diesem Gerät gespeichert.",
+        "actuelle": "Aktuelle Sprache"
+      },
+      "donnees": {
+        "titre": "Meine Daten",
+        "texte": "Lade eine Kopie aller Daten herunter, die Floor über dich speichert (Profil, Reservierungen, Zahlungen), im JSON-Format.",
+        "telecharger": "Meine Daten herunterladen",
+        "envoi": "Wird vorbereitet…",
+        "erreur": "Der Download ist fehlgeschlagen, versuch es später noch einmal."
+      },
+      "suppression": {
+        "titre": "Mein Konto löschen",
+        "texte": "Dein Konto wird anonymisiert und du wirst abgemeldet. Das kann nicht rückgängig gemacht werden.",
+        "bouton": "Mein Konto löschen"
+      }
+    },
+    "suppression": {
+      "titre": "Dein Konto löschen?",
+      "consequences": "Deine persönlichen Daten werden gelöscht und deine bevorstehenden Reservierungen storniert und erstattet. Das kann nicht rückgängig gemacht werden.",
+      "motDePasse": "Bestätige mit deinem Passwort",
+      "compte42": "42-Konto: Zur Bestätigung darf deine Anmeldung höchstens 5 Minuten zurückliegen.",
+      "garder": "Konto behalten",
+      "confirmer": "Endgültig löschen",
+      "envoi": "Wird gelöscht…",
+      "erreurMotDePasseVide": "Gib dein Passwort ein, um zu bestätigen.",
+      "erreurMotDePasse": "Falsches Passwort.",
+      "erreurSession": "Deine Anmeldung liegt mehr als 5 Minuten zurück: Melde dich ab, melde dich mit 42 wieder an und versuch es dann noch einmal.",
+      "erreurProprietaire": "Du bist der einzige Inhaber eines Casinos: Ernenne einen anderen Inhaber, bevor du dein Konto löschst.",
+      "erreurAssis": "Du sitzt gerade an einem Tisch: Beende deine Session, bevor du dein Konto löschst.",
+      "erreur": "Das Löschen ist fehlgeschlagen, versuch es später noch einmal."
+    }
+  },
+  "ws": {
+    "erreurs": {
+      "NOT_FOUND": "Nicht gefunden, oder du hast keinen Zugriff.",
+      "INVALID": "Ungültige Anfrage.",
+      "INTERNAL": "Auf dem Server ist ein Fehler aufgetreten, versuch es noch einmal.",
+      "RATE_LIMITED": "Zu viele Anfragen, versuch es in ein paar Sekunden noch einmal.",
+      "TIMEOUT": "Der Server antwortet nicht, versuch es noch einmal.",
+      "DECONNECTE": "Verbindung verloren, neuer Verbindungsversuch…"
+    }
   }
 }

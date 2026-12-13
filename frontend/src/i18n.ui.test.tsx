@@ -9,6 +9,8 @@ import { SessionContext, type Session } from '@/lib/session/contexte';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { NotFoundPage } from '@/features/erreur/NotFoundPage';
 import { AccountPage } from '@/features/account/AccountPage';
+import { ParametresPage } from '@/features/account/ParametresPage';
+import { RegisterPage } from '@/features/auth/RegisterPage';
 import {
   LANGUES,
   NOMS_LANGUES,
@@ -35,6 +37,7 @@ const joueur: MyProfileWithMemberships = {
   role: 'USER',
   createdAt: '2026-11-01T10:00:00.000Z',
   updatedAt: '2026-11-01T10:00:00.000Z',
+  hasPassword: true,
   memberships: [],
 };
 
@@ -80,9 +83,7 @@ afterAll(async () => {
   await i18n.changeLanguage('fr');
 });
 
-// SKIP temporaire : le sélecteur de langue sera placé sur LoginPage et AccountPage en tout dernier
-// (décision d'équipe). Retirer le .skip au moment du placement.
-describe.skip('9. changement de langue sur la page de connexion', () => {
+describe('9. changement de langue sur la page de connexion', () => {
   it('passer en allemand traduit titre, champs et bouton, sans rechargement', async () => {
     const user = userEvent.setup();
     afficher('/login', <LoginPage />);
@@ -123,12 +124,7 @@ describe('12. plus de texte en dur', () => {
     ['compte', '/account', () => <AccountPage />],
   ];
 
-  // SKIP temporaire pour la page compte : elle est refaite dans une autre PR.
-  // Quand elle est mergée, remettre PAGES ici à la place de PAGES_PRETES.
-  const PAGES_PRETES = PAGES.filter(([nom]) => nom !== 'compte');
-  it.skip('page compte : un texte différent dans chacune des 3 langues', () => {});
-
-  it.each(PAGES_PRETES)('page %s : un texte différent dans chacune des 3 langues', async (_nom, chemin, page) => {
+  it.each(PAGES)('page %s : un texte différent dans chacune des 3 langues', async (_nom, chemin, page) => {
     utilisateur = joueur;
     const rendus: Record<Langue, string> = { fr: '', en: '', de: '' };
     for (const lng of LANGUES) {
@@ -152,9 +148,8 @@ describe('12. plus de texte en dur', () => {
   });
 });
 
-// SKIP temporaire : le sélecteur de langue sera placé sur LoginPage et AccountPage en tout dernier
-// (décision d'équipe). Retirer le .skip au moment du placement.
-describe.skip('13. sélecteur de langue', () => {
+// Décision d'équipe : le sélecteur est sur la connexion, la création de compte et les paramètres du compte.
+describe('13. sélecteur de langue', () => {
   it('présent et utilisable sans être connecté (page de connexion)', async () => {
     const user = userEvent.setup();
     afficher('/login', <LoginPage />);
@@ -163,11 +158,18 @@ describe.skip('13. sélecteur de langue', () => {
     expect(i18n.resolvedLanguage).toBe('de');
   });
 
-  // Décision d'équipe : le sélecteur n'est que sur la page de connexion et sur la page compte.
-  it('présent une fois connecté (page compte)', async () => {
+  it('présent et utilisable sans être connecté (page de création de compte)', async () => {
+    const user = userEvent.setup();
+    afficher('/register', <RegisterPage />);
+    expect(trouverSelecteur()).toBeInTheDocument();
+    await choisirLangue(user, 'en');
+    expect(i18n.resolvedLanguage).toBe('en');
+  });
+
+  it('présent une fois connecté (paramètres du compte)', async () => {
     utilisateur = joueur;
     const user = userEvent.setup();
-    afficher('/account', <AccountPage />);
+    afficher('/account/parametres', <ParametresPage />);
     expect(trouverSelecteur()).toBeInTheDocument();
     await choisirLangue(user, 'en');
     expect(i18n.resolvedLanguage).toBe('en');

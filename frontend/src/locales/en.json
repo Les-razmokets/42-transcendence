@@ -45,6 +45,8 @@
     "erreurServeur": "Something went wrong, try again later.",
     "erreurPseudoUtilise": "This username is already taken",
     "erreurPseudo42": "Usernames starting with “42” are reserved for 42 accounts.",
+    "confirmation": "Confirm password",
+    "erreurConfirmation": "Passwords don't match.",
     "erreurDonnees": "The information sent is invalid."
   },
   "inscription42": {
@@ -72,6 +74,7 @@
     "personnel": "Staff",
     "reglages": "Settings",
     "accesRefuse": "You don't have access to this page.",
+    "tempsReel": "Live updates unavailable.",
     "aucunCasino": "You don't manage any casino.",
     "retourSite": "Back to site",
     "reservationsCasino": {
@@ -171,7 +174,8 @@
       "confirmerSupprimer": "Delete",
       "erreurPlace": "Couldn't change this seat: the table is paused, a booking is coming up soon, or a player with a booking is sitting there (handle it from the Bookings screen).",
       "erreurModification": "Couldn't remove seats: some are taken or booked.",
-      "erreurSuppression": "Couldn't delete the table: some seats are taken or booked."
+      "erreurSuppression": "Couldn't delete the table: some seats are taken or booked.",
+      "supprimee": "This table has been deleted."
     },
     "membres": {
       "ajouterTitre": "Add a member",
@@ -304,8 +308,132 @@
     "qr": "Your booking QR code",
     "reference": "Ref. {{ref}}",
     "consigne": "Show this QR code at the poker desk to collect your chips.",
+    "date": "Date",
     "place": "Seat",
     "buyIn": "Buy-in paid",
-    "mesReservations": "See my bookings"
+    "mesReservations": "See my bookings",
+    "retourTables": "Back to tables",
+    "etats": {
+      "enCours": {
+        "titre": "Confirming payment…",
+        "texte": "This only takes a few seconds, please keep this page open."
+      },
+      "lent": {
+        "titre": "Payment being confirmed",
+        "texte": "Confirmation is taking longer than expected. Your booking will appear in \"My bookings\" as soon as it is confirmed."
+      },
+      "echec": {
+        "titre": "The payment didn't go through",
+        "texte": "Your booking was not confirmed. You can try again from the table."
+      },
+      "annulee": {
+        "titre": "Booking cancelled",
+        "texte": "This booking was cancelled and your buy-in refunded."
+      },
+      "introuvable": {
+        "titre": "Booking not found",
+        "texte": "This booking doesn't exist or isn't linked to your account."
+      },
+      "erreur": {
+        "titre": "Couldn't load your booking",
+        "texte": "Try again in a moment or check \"My bookings\"."
+      }
+    }
+  },
+  "compte": {
+    "menu": {
+      "reservations": "My bookings",
+      "informations": "My details",
+      "parametres": "Settings",
+      "deconnexion": "Log out"
+    },
+    "reservations": {
+      "titre": "My bookings",
+      "aVenir": "Upcoming",
+      "passees": "Past",
+      "vide": {
+        "aVenir": "No upcoming bookings.",
+        "passees": "No past bookings."
+      },
+      "chargement": "Loading your bookings…",
+      "erreur": "Couldn't load your bookings, please try again later.",
+      "place": "{{table}} · Seat {{place}}",
+      "paye": "Buy-in paid: {{montant}}",
+      "rembourse": "Refunded: {{montant}}",
+      "qr": "Booking QR code",
+      "afficherQr": "Show QR code",
+      "annuler": "Cancel"
+    },
+    "qr": {
+      "titre": "Your booking",
+      "consigne": "Show this QR code at the poker desk to collect your chips.",
+      "fermer": "Close"
+    },
+    "annulation": {
+      "titre": "Cancel this booking?",
+      "remboursement": "Your {{montant}} buy-in will be refunded in full. The refund will appear on your payment method within a few days.",
+      "garder": "Keep my booking",
+      "confirmer": "Confirm cancellation",
+      "envoi": "Cancelling…",
+      "succes": "Booking cancelled. Your {{montant}} refund is on its way.",
+      "erreurImpossible": "This booking can no longer be cancelled (the arrival time has passed or it has changed).",
+      "erreur": "Cancellation failed, please try again later."
+    },
+    "informations": {
+      "titre": "My details",
+      "telephone": "Phone (optional)",
+      "telephoneAide": "Swiss number, for example 079 123 45 67.",
+      "enregistrer": "Save",
+      "envoi": "Saving…",
+      "succes": "Your details have been updated.",
+      "aucunChangement": "No changes to save.",
+      "nonModifiable": "Your email and date of birth can't be changed.",
+      "erreurTelephone": "Invalid Swiss phone number.",
+      "erreur": "Couldn't save your changes, please try again later."
+    },
+    "parametres": {
+      "titre": "Settings",
+      "langue": {
+        "texte": "Choose the language of the site. Your choice is saved on this device.",
+        "actuelle": "Current language"
+      },
+      "donnees": {
+        "titre": "My data",
+        "texte": "Download a copy of all the data Floor keeps about you (profile, bookings, payments) as a JSON file.",
+        "telecharger": "Download my data",
+        "envoi": "Preparing…",
+        "erreur": "Download failed, please try again later."
+      },
+      "suppression": {
+        "titre": "Delete my account",
+        "texte": "Your account will be anonymised and you will be logged out. This cannot be undone.",
+        "bouton": "Delete my account"
+      }
+    },
+    "suppression": {
+      "titre": "Delete your account?",
+      "consequences": "Your personal details will be erased and your upcoming bookings cancelled and refunded. You cannot undo this.",
+      "motDePasse": "Confirm with your password",
+      "compte42": "42 account: to confirm, you must have logged in within the last 5 minutes.",
+      "garder": "Keep my account",
+      "confirmer": "Delete permanently",
+      "envoi": "Deleting…",
+      "erreurMotDePasseVide": "Enter your password to confirm.",
+      "erreurMotDePasse": "Incorrect password.",
+      "erreurSession": "You logged in more than 5 minutes ago: log out, log back in with 42, then try again.",
+      "erreurProprietaire": "You are the only owner of a casino: appoint another owner before deleting your account.",
+      "erreurAssis": "You are seated at a table right now: finish your session before deleting your account.",
+      "erreur": "Deletion failed, please try again later."
+    }
+  },
+  "ws": {
+    "erreurs": {
+      "NOT_FOUND": "Not found, or you don't have access.",
+      "INVALID": "Invalid request.",
+      "INTERNAL": "The server ran into an error, please try again.",
+      "RATE_LIMITED": "Too many requests, try again in a few seconds.",
+      "TIMEOUT": "The server is not responding, please try again.",
+      "DECONNECTE": "Connection lost, reconnecting…"
+    }
   }
 }
