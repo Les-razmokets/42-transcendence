@@ -1,9 +1,14 @@
 import {
+  Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
   NotFoundException,
   Param,
   ParseUUIDPipe,
+  Patch,
+  Res,
   SerializeOptions,
 } from '@nestjs/common';
 import { UsersService } from './users.service';
@@ -14,11 +19,21 @@ import {
   publicUserSchema,
   myProfileWithMembershipsSchema,
   PublicUser,
+  exportMyProfileCompleteSchema,
 } from '@transcendence/shared';
+import type { Response } from 'express';
+import { COOKIE_NAME, cookieOptions } from '../auth/utils/cookie';
+import { ConfigService } from '@nestjs/config';
+import { UpdateMeDto, UsersDeleteDto } from './dto/users.dto';
+import { CurrentSession } from '../auth/utils/current-session.decorator';
+import type { VerifiedSession } from '../auth/utils/verified.session';
 
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly config: ConfigService,
+  ) {}
 
   @SerializeOptions({ schema: myProfileWithMembershipsSchema })
   @Get('me')
@@ -37,5 +52,39 @@ export class UsersController {
     const user = await this.usersService.findById(id);
     if (user.deletedAt) throw new NotFoundException();
     return user;
+  }
+
+  // GDPR erasure: confirm (password or fresh login), anonymize, then log the user out.
+  @Delete('me')
+  @HttpCode(204)
+  async delete(
+    @CurrentUser() user: AuthenticatedUser,
+    @CurrentSession() session: VerifiedSession,
+    @Res({ passthrough: true }) res: Response,
+    @Body() dto: UsersDeleteDto,
+  ) {
+    await this.usersService.verifyDeletion(user.id, session, dto);
+    await this.usersService.deleteAccount(user.id);
+    // clearCookie needs the same options as when the cookie was set (path, sameSite...),
+    // minus maxAge, which would turn it back into a cookie that expires later.
+    const { maxAge: _maxAge, ...clearOptions } = cookieOptions(this.config);
+    res.clearCookie(COOKIE_NAME, clearOptions);
+  }
+
+  // GDPR access: everything we store about the user, as JSON. The schema strips secrets.
+  @SerializeOptions({ schema: exportMyProfileCompleteSchema })
+  @Get('me/export')
+  async exportMe(@CurrentUser() user: AuthenticatedUser) {
+    return await this.usersService.exportMe(user.id);
+  }
+
+  // GDPR rectification. Same response as GET /users/me, so the frontend can reuse it as is.
+  @SerializeOptions({ schema: myProfileWithMembershipsSchema })
+  @Patch('me')
+  async updateMe(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: UpdateMeDto,
+  ) {
+    return await this.usersService.updateMe(user.id, dto);
   }
 }

@@ -2,7 +2,7 @@ import { ConflictException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AppModule } from '../../app.module';
 import { PrismaService } from '../../prisma/prisma.service';
-import { UserInfo } from '../users.struct';
+import { UserInfo } from '../utils/users.struct';
 import { UsersService } from '../users.service';
 
 // Test d'intégration : utilise la vraie base de dev (DATABASE_URL), jamais la prod.
@@ -92,5 +92,31 @@ describe('UsersService.create (doublons)', () => {
     await expect(
       service.findByEmail(`${prefix}-inconnu@test.local`),
     ).resolves.toBeNull();
+  });
+  // GET /users/me : hasPassword dit si le compte a un mot de passe (la page de
+  // suppression demande le mot de passe, ou une reconnexion 42 s'il n'y en a pas).
+  describe('me() : hasPassword', () => {
+    it('true pour un compte avec mot de passe, sans jamais renvoyer le hash', async () => {
+      const created = await service.create(makeUser('mepwd'));
+      await service.updatePasswordHash(created.id, '$argon2id$v=19$secret');
+
+      const me = (await service.me(created.id)) as Record<string, unknown>;
+
+      expect(me.hasPassword).toBe(true);
+      expect(me).not.toHaveProperty('passwordHash');
+      expect(JSON.stringify(me)).not.toContain('argon2');
+    });
+
+    it('false pour un compte sans mot de passe (42 uniquement)', async () => {
+      const created = await service.create(makeUser('me42'));
+      await prisma.user.update({
+        where: { id: created.id },
+        data: { passwordHash: null },
+      });
+
+      const me = await service.me(created.id);
+
+      expect(me.hasPassword).toBe(false);
+    });
   });
 });
