@@ -68,6 +68,11 @@ if [ "$code" -eq 2 ]; then
 		echo "$ROLE_ID" > /vault/approle/"$NAME_POLICY"/role_id || { echo "Error: Unable to write role_id" >&2; exit 1; }
 		echo "$SECRET_ID" > /vault/approle/"$NAME_POLICY"/secret_id || { echo "Error: Unable to write secret_id" >&2; exit 1; }
 	done
+	gen() { head -c 32 /dev/urandom | base64 | tr -d '/+=\n'; }
+	vault kv put secret/db POSTGRES_PASSWORD="$(gen)" || { echo "Error : impossible to write in secret/db" >&2; exit 1; }
+	vault kv put secret/backup BACKUP_DB_PASSWORD="$(gen)" || { echo "Error : impossible to write in secret/backup" >&2; exit 1; }
+	vault kv put secret/metrics-db METRICS_DB_PASSWORD="$(gen)" || { echo "Error : impossible to write in secret/metrics-db" >&2; exit 1; }
+	vault kv put secret/backend JWT_SECRET="$(gen)" OAUTH_PENDING_SECRET="$(gen)" || { echo "Error : impossible to write in secret/backend" >&2; exit 1; }
 	vault token revoke -self || { echo "Error: impossible to revoke token root" >&2; exit 1; }
 	unset VAULT_TOKEN
 	echo "INIT_STATUS: OK" > /vault/file/cookie_file || { echo "Error: impossible to create cookie_file" >&2; exit 1; }

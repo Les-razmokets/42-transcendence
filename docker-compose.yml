@@ -206,7 +206,9 @@ services:
       - approle-db:/vault/approle/db
       - approle-postgres-exporter:/vault/approle/postgres-exporter
       - approle-stripe-cli:/vault/approle/stripe-cli
+      - approle-admin:/vault/approle/admin
       - ./scripts/vault-init.sh:/vault/script/vault-init.sh:ro
+      - ./scripts/vault-secrets.sh:/vault/script/vault-secrets.sh:ro
       - ./infra/vault/policies:/vault/policies:ro
     user: "0:0"
     environment:
@@ -228,3 +230,5 @@ volumes:
   approle-db:
   approle-postgres-exporter:
   approle-stripe-cli:
+  approle-admin:
+
