@@ -1,11 +1,8 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { MyPayment } from "@transcendence/shared";
 import { Notification, Onglet } from "@/design-system";
-import { NavigationCompte } from "@/design-system/composites/NavigationCompte";
 import { CarteReservation } from "@/design-system/composites/CarteReservation";
-import { useSession } from "@/lib/session/contexte";
 import { formaterHeure, formaterJour, formaterPrix } from "@/lib/format";
 import { getMyPayment } from "./api";
 import { referenceReservation, trierReservations, type ResumeReservation } from "./format";
@@ -17,9 +14,7 @@ type OngletCompte = 'aVenir' | 'passees';
 type Reservations = { aVenir: MyPayment[]; passees: MyPayment[]};
 
 export function AccountPage() {
-	const { t} = useTranslation();
-	const navigate = useNavigate();
-	const { user, disconnect } = useSession();
+	const { t } = useTranslation();
 	const [onglet, setOnglet] = useState<OngletCompte>('aVenir');
 	const [reservations, setReservations] = useState<Reservations | null>(null);
 	const [erreur, setErreur] = useState(false);
@@ -44,13 +39,6 @@ export function AccountPage() {
 		return () => { actif = false; };
 	}, [version]);
 
-	if (!user)
-		return null;
-
-	async function deconnexion() {
-		await disconnect();
-		navigate('/login');
-	}
 
 	function resumer(p: MyPayment): ResumeReservation {
 		const { reservation } = p;
@@ -79,67 +67,55 @@ export function AccountPage() {
 	const liste = reservations === null ? [] : reservations[onglet];
 
 	return (
-		<div className={styles.page}>
-			<aside className={styles.colonne}>
-				<NavigationCompte
-					nom={`${user.firstName} ${user.lastName}`}
-					email={user.email}
-					liens={[{ libelle: t('compte.menu.reservations'), icone: 'ticket', link: '/account' }]}
-                    libelleDeconnexion={t('compte.menu.deconnexion')}
-                    onDeconnexion={() => void deconnexion()}
-				/>
-			</aside>
+		<section className={styles.contenu}>
+			<h1 className="typo-titre-1">{t('compte.reservations.titre')}</h1>
 
-			<section className={styles.contenu}>
-				<h1 className="typo-titre-1">{t('compte.reservations.titre')}</h1>
+			<div role="tablist" aria-label={t('compte.reservations.titre')} className={styles.onglets}>
+				<Onglet actif={onglet === 'aVenir'} onClick={() => setOnglet('aVenir')}>
+					{t('compte.reservations.aVenir')}
+				</Onglet>
+				<Onglet actif={onglet === 'passees'} onClick={() => setOnglet('passees')}>
+					{t('compte.reservations.passees')}
+				</Onglet>
+			</div>
 
-				<div role="tablist" aria-label={t('compte.reservations.titre')} className={styles.onglets}>
-					<Onglet actif={onglet === 'aVenir'} onClick={() => setOnglet('aVenir')}>
-						{t('compte.reservations.aVenir')}
-					</Onglet>
-					<Onglet actif={onglet === 'passees'} onClick={() => setOnglet('passees')}>
-						{t('compte.reservations.passees')}
-					</Onglet>
-				</div>
+			{succes && <Notification>{succes}</Notification>}
+			{erreur && <Notification variante="erreur">{t('compte.reservations.erreur')}</Notification>}
 
-				{succes && <Notification>{succes}</Notification>}
-				{erreur && <Notification variante="erreur">{t('compte.reservations.erreur')}</Notification>}
+			{chargement && (
+				<p className={`${styles.secondaire} typo-texte-base`}>{t('compte.reservations.chargement')}</p>
+			)}
 
-				{chargement && (
-					<p className={`${styles.secondaire} typo-texte-base`}>{t('compte.reservations.chargement')}</p>
-				)}
+			{reservations !== null && liste.length === 0 && (
+				<p className={`${styles.secondaire} typo-texte-base`}>
+					{t(`compte.reservations.vide.${onglet}`)}
+				</p>
+			)}
 
-				{reservations !== null && liste.length === 0 && (
-					<p className={`${styles.secondaire} typo-texte-base`}>
-						{t(`compte.reservations.vide.${onglet}`)}
-					</p>
-				)}
-
-				<ul className={styles.liste}>
-					{liste.map((p) => {
-						const resume = resumer(p);
-						return (
-							<li key={p.id}>
-								<CarteReservation
-									casino={resume.casino}
-									date={resume.date}
-									table={resume.place}
-									buyIn={t(p.status === 'REFUNDED' ? 'compte.reservations.rembourse' : 'compte.reservations.paye', {
-										montant: resume.montant,
-									})}
-									reference={resume.reference}
-									libelleQr={t('compte.reservations.qr')}
-									status={onglet === 'aVenir' ? 'a-venir' : 'passee'}
-									libelleAfficheQr={t('compte.reservations.afficherQr')}
-									libelleAnnuler={t('compte.reservations.annuler')}
-									onAfficherQr={() => setQr(resume)}
-									onAnnuler={() => { setSucces(null); setAAnnuler(resume); }}
-								/>
-							</li>
-						);
-					})}
-				</ul>
-			</section>
+			<ul className={styles.liste}>
+				{liste.map((p) => {
+					const resume = resumer(p);
+					return (
+						<li key={p.id}>
+							<CarteReservation
+								casino={resume.casino}
+								date={resume.date}
+								table={resume.place}
+								buyIn={t(p.status === 'REFUNDED' ? 'compte.reservations.rembourse' : 'compte.reservations.paye', {
+									montant: resume.montant,
+								})}
+								reference={resume.reference}
+								libelleQr={t('compte.reservations.qr')}
+								status={onglet === 'aVenir' ? 'a-venir' : 'passee'}
+								libelleAfficheQr={t('compte.reservations.afficherQr')}
+								libelleAnnuler={t('compte.reservations.annuler')}
+								onAfficherQr={() => setQr(resume)}
+								onAnnuler={() => { setSucces(null); setAAnnuler(resume); }}
+							/>
+						</li>
+					);
+				})}
+			</ul>
 
 			{qr !== null && <FenetreQr reservation={qr} onFermer={() => setQr(null)} />}
 			{aAnnuler !== null && (
@@ -150,6 +126,6 @@ export function AccountPage() {
 					onAnnulee={annulee}
 				/>
 			)}
-		</div>
-	)
+		</section>
+	);
 }

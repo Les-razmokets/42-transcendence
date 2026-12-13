@@ -1,14 +1,3 @@
-.page {
-    display: grid;
-    grid-template-columns: 296px 1fr;
-    align-items: start;
-    gap: var(--espace-40);
-    box-sizing: border-box;
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: var(--espace-40) var(--espace-24);
-}
-
 .contenu {
     display: flex;
     flex-direction: column;
@@ -20,7 +9,7 @@
     margin: 0;
 }
 
-.onglet {
+.onglets {
     display: flex;
     gap: var(--espace-24);
 }
@@ -37,11 +26,4 @@
 .secondaire {
     margin: 0;
     color: var(--texte-secondaire);
-}
-
-@media (max-width: 768px) {
-    .page {
-        grid-template-columns: 1fr;
-        padding: var(--espace-24) var(--espace-16);
-    }
 }

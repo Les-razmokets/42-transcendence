@@ -5,6 +5,9 @@ import { TablePage } from './features/table/TablePage';
 import { LoginPage } from './features/auth/LoginPage';
 import { RegisterPage } from './features/auth/RegisterPage';
 import { AccountPage } from './features/account/AccountPage';
+import { CompteLayout } from './features/account/CompteLayout';
+import { InformationsPage } from './features/account/InformationsPage';
+import { ParametresPage } from './features/account/ParametresPage';
 import { NotFoundPage } from './features/NotFoundPage';
 import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage';
 import { SafeRoute } from './SafeRoute';
@@ -43,7 +46,15 @@ export const router = createBrowserRouter([
             element: <Layout />,
             children: [
               { index: true, element: <LobbyPage /> },
-              { path: 'account', element: <AccountPage /> },
+              {
+                path: 'account',
+                element: <CompteLayout />,
+                children: [
+                  { index: true, element: <AccountPage /> },
+                  { path: 'informations', element: <InformationsPage /> },
+                  { path: 'parametres', element: <ParametresPage />},
+                ],
+              },
               { path: 'reservations/:reservationId', element: <ConfirmationPage />},
             ],
           },

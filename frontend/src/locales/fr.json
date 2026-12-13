@@ -332,6 +332,8 @@
   "compte": {
     "menu": {
         "reservations": "Mes réservations",
+        "informations": "Mes informations",
+        "parametres": "Paramètres",
         "deconnexion": "Se déconnecter"
     },
     "reservations": {
@@ -365,6 +367,48 @@
         "succes": "Réservation annulée. Le remboursement de {{montant}} est en cours.",
         "erreurImpossible": "Cette réservation ne peut plus être annulée (l'heure d'arrivée est passée ou elle a changé).",
         "erreur": "L'annulation a échoué, réessaie plus tard."
+    },
+    "informations": {
+        "titre": "Mes informations",
+        "telephone": "Téléphone (facultatif)",
+        "telephoneAide": "Numéro suisse, par exemple 079 123 45 67.",
+        "enregistrer": "Enregistrer",
+        "envoi": "Enregistrement…",
+        "succes": "Tes informations ont été mises à jour.",
+        "aucunChangement": "Aucune modification à enregistrer.",
+        "nonModifiable": "L'e-mail et la date de naissance ne peuvent pas être modifiés.",
+        "erreurTelephone": "Numéro de téléphone suisse invalide.",
+        "erreur": "L'enregistrement a échoué, réessaie plus tard."
+    },
+        "parametres": {
+        "titre": "Paramètres",
+        "donnees": {
+            "titre": "Mes données",
+            "texte": "Télécharge une copie de toutes les données que Floor garde sur toi (profil, réservations, paiements), au format JSON.",
+            "telecharger": "Télécharger mes données",
+            "envoi": "Préparation…",
+            "erreur": "Le téléchargement a échoué, réessaie plus tard."
+        },
+        "suppression": {
+            "titre": "Supprimer mon compte",
+            "texte": "Ton compte sera anonymisé et tu seras déconnecté. Cette action est définitive.",
+            "bouton": "Supprimer mon compte"
+        }
+    },
+    "suppression": {
+        "titre": "Supprimer ton compte ?",
+        "consequences": "Tes informations personnelles seront effacées et tes réservations à venir annulées et remboursées. Tu ne pourras pas revenir en arrière.",
+        "motDePasse": "Confirme avec ton mot de passe",
+        "compte42": "Compte 42 : pour confirmer, ta connexion doit dater de moins de 5 minutes.",
+        "garder": "Garder mon compte",
+        "confirmer": "Supprimer définitivement",
+        "envoi": "Suppression…",
+        "erreurMotDePasseVide": "Saisis ton mot de passe pour confirmer.",
+        "erreurMotDePasse": "Mot de passe incorrect.",
+        "erreurSession": "Ta connexion date de plus de 5 minutes : déconnecte-toi, reconnecte-toi avec 42, puis réessaie.",
+        "erreurProprietaire": "Tu es le seul propriétaire d'un casino : nomme un autre propriétaire avant de supprimer ton compte.",
+        "erreurAssis": "Tu es assis à une table en ce moment : termine ta session avant de supprimer ton compte.",
+        "erreur": "La suppression a échoué, réessaie plus tard."
     }
   },
   "ws": {

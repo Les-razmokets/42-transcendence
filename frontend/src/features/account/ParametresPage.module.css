@@ -1,0 +1,39 @@
+.contenu {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-24);
+    min-width: 0;
+    max-width: 640px;
+}
+
+.contenu > h1 {
+    margin: 0;
+}
+
+.bloc {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-12);
+    padding: var(--espace-24);
+    border-radius: var(--rayon-l);
+    background: var(--fond-surface);
+}
+
+.bloc > h2 {
+    margin: 0;
+}
+
+.action {
+    align-self: flex-start;
+}
+
+.secondaire {
+    margin: 0;
+    color: var(--texte-secondaire);
+}
+
+@media (max-width: 767px) {
+    .action {
+        align-self: stretch;
+    }
+}
