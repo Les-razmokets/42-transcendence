@@ -13,7 +13,7 @@ Toutes les routes sont préfixées par `/api`. La colonne Conditions dit qui peu
 
 ## Routes
 
-34 routes, relevées dans les contrôleurs NestJS de `backend/src`.
+46 routes, relevées dans les contrôleurs NestJS de `backend/src`.
 
 | Méthode | Route | Conditions | Ce qu'elle fait |
 |---|---|---|---|
@@ -28,11 +28,19 @@ Toutes les routes sont préfixées par `/api`. La colonne Conditions dit qui peu
 | GET | `/api/auth/42/callback` | Public, 5/min | Retour OAuth, redirige front |
 | POST | `/api/auth/42/complete` | Public, 5/min, cookie `pending_token` | Finalise inscription via 42 |
 | GET | `/api/users/me` | Privé | Profil complet connecté |
+| PATCH | `/api/users/me` | Privé | Modifie son profil (RGPD) |
+| DELETE | `/api/users/me` | Privé | Supprime son compte par anonymisation (RGPD) |
+| GET | `/api/users/me/export` | Privé | Export JSON de ses données (RGPD) |
 | GET | `/api/users/:id` | Public | Pseudo d'un utilisateur |
+| GET | `/api/admin/users` | ADMIN | Liste utilisateurs actifs, paginée, recherche |
+| GET | `/api/admin/users/:id` | ADMIN | Détail d'un utilisateur actif |
+| PATCH | `/api/admin/users/:id` | ADMIN, 409 sur son propre rôle | Modifie nom, téléphone ou rôle global |
+| DELETE | `/api/admin/users/:id` | ADMIN, 409 sur son propre compte | Supprime le compte par anonymisation (RGPD) |
 | POST | `/api/casinos` | ADMIN | Crée un casino |
 | GET | `/api/casinos` | Privé | Liste casinos actifs paginée |
 | GET | `/api/casinos/:casinoId` | Privé | Détail d'un casino |
 | PATCH | `/api/casinos/:casinoId` | OWNER | Modifie les infos casino |
+| DELETE | `/api/casinos/:casinoId` | ADMIN, 409 si place occupée ou réservation active | Supprime le casino et ses tables (logique) |
 | GET | `/api/casinos/:casinoId/members` | FLOOR | Liste membres du casino |
 | POST | `/api/casinos/:casinoId/members` | OWNER | Ajoute un membre |
 | PATCH | `/api/casinos/:casinoId/members/:pseudo` | ADMIN | Change rôle d'un membre |

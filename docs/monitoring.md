@@ -11,12 +11,15 @@ flowchart LR
     backend[backend<br/>/api/metrics] -->|scrape 15 s| prometheus[prometheus<br/>stocke + évalue les alertes]
     exporter[postgres-exporter<br/>:9187] -->|scrape 15 s| prometheus
     exporter -->|lit l'état| db[(db)]
+    node[node-exporter<br/>:9100] -->|scrape 15 s| prometheus
+    node -->|lit en lecture seule| host[(machine<br/>/proc, /sys, disques)]
     prometheus --> grafana[grafana<br/>dashboards]
 ```
 
 - **backend** expose ses métriques sur `/api/metrics` : mémoire, CPU, event loop, durée des requêtes HTTP, connexions WebSocket.
 - **postgres-exporter** se connecte à la base et expose ses métriques (`pg_up`, etc.). Il utilise un compte dédié `metrics_reader`, qui n'a que le rôle `pg_monitor` (lecture des statistiques, pas des données). Ce compte est créé au démarrage par le service `create-monitoring-role`, avec le mot de passe `METRICS_DB_PASSWORD` du `.env`.
-- **prometheus** va lire ces deux sources toutes les 15 s (pull), garde l'historique dans le volume `prometheus-data` et évalue les alertes.
+- **node-exporter** lit l'état de la machine (CPU, RAM, disques, réseau) et l'expose sur le port 9100. Il n'a que des accès en lecture seule (voir [node-exporter : la machine](#node-exporter--la-machine)).
+- **prometheus** va lire ces trois sources toutes les 15 s (pull), garde l'historique dans le volume `prometheus-data` et évalue les alertes.
 - **grafana** interroge Prometheus et affiche les dashboards.
 
 Prometheus parle au backend directement sur le réseau Docker, sans passer par nginx. C'est pour ça que nginx peut bloquer `/api/metrics` depuis l'extérieur (403) sans casser le monitoring.
@@ -35,11 +38,12 @@ Les deux ne sont publiés que sur `127.0.0.1` de la machine. Si une des deux var
 | `infra/prometheus/prometheus.yml` | Quoi scraper, et où sont les règles d'alerte (`rule_files`) |
 | `infra/prometheus/alerts.yml` | Les règles d'alerte |
 | `infra/grafana/provisioning/datasources/datasource.yml` | Branche Grafana sur Prometheus au démarrage |
-| `infra/grafana/provisioning/dashboards/` | Le dashboard « Backend overview », chargé automatiquement |
+| `infra/grafana/provisioning/dashboards/` | Les dashboards « Backend overview » et « Machine overview », chargés automatiquement |
+| `docker-compose.yml` (service `node-exporter`) | Les montages en lecture seule et les filtres des disques |
 | `backend/src/metrics/` | Définition des métriques côté backend |
 | `scripts/create-monitoring-role.sh` | Crée (ou met à jour) le compte `metrics_reader` utilisé par postgres-exporter |
 
-Rien n'est à configurer à la main dans Grafana : la source de données et le dashboard sont créés au démarrage.
+Rien n'est à configurer à la main dans Grafana : la source de données et les dashboards sont créés au démarrage.
 
 ## Le dashboard « Backend overview »
 
@@ -51,11 +55,79 @@ Il affiche les 15 dernières minutes et se rafraîchit toutes les 10 s.
 | CPU | Taux d'utilisation CPU du backend |
 | Event loop lag | Retard de la boucle d'événements Node. S'il monte, le backend est bloqué par du code synchrone |
 | Taux de requêtes HTTP | Requêtes par seconde, par route et par code |
-| Taux d'erreur HTTP | Part des réponses 5xx et 4xx |
+| Taux d'erreur HTTP | Part des réponses 5xx (rouge) et 4xx (orange) dans le temps. La ligne rouge horizontale à 5 % est le seuil de l'alerte `HighErrorRate` |
 | Connexions WebSocket actives | Nombre de clients connectés en temps réel |
 | Latence HTTP p95 | 95 % des requêtes répondent en moins de ce temps |
 
 Les panneaux HTTP **excluent `/api/health` et `/api/metrics`**. Ces deux routes sont appelées en continu par les healthchecks et par Prometheus, elles noieraient le vrai trafic.
+
+## node-exporter : la machine
+
+Le backend et la base peuvent aller bien alors que la machine, elle, ne va pas bien. Un disque plein, par exemple, bloquerait la base et les backups sans prévenir. node-exporter surveille donc la machine elle-même.
+
+### Accès en lecture seule
+
+| Réglage | Effet |
+|---|---|
+| `/:/host:ro` | La racine de la machine est visible dans `/host`, en lecture seule |
+| `--path.rootfs=/host` | node-exporter sait que la machine est dans `/host`. Il retire ce préfixe, donc les chemins affichés sont les vrais (`/`, `/goinfre`...) |
+| `read_only: true` | Le système de fichiers du conteneur lui-même est aussi en lecture seule |
+
+Aucun port n'est publié : seul Prometheus le lit, par le réseau Docker (`node-exporter:9100`).
+
+### Fonctionne en root et en rootless
+
+L'exemple de la documentation officielle utilise `network_mode: host`, `pid: host` et `/:/host:ro,rslave`. On ne les utilise pas :
+
+- **`network_mode: host`** : le port 9100 serait ouvert sur toutes les interfaces de la machine, donc lisible depuis le réseau de l'école. En rootless, ce « host » n'est de toute façon pas le vrai réseau du PC, mais celui de rootlesskit. Et Prometheus ne pourrait plus le joindre par son nom de service.
+- **`rslave`** : la propagation des montages échoue souvent en rootless.
+
+Ce qu'on perd : les métriques **réseau** sont celles du conteneur node-exporter, pas de la machine (voir [Limites](#limites)). Le reste n'est pas touché :
+
+| Métrique | Source | Valeur de la machine ? |
+|---|---|---|
+| CPU | `/proc/stat` | Oui : ce fichier n'est pas isolé par conteneur |
+| RAM | `/proc/meminfo` | Oui : idem |
+| Disques | montage `/host` | Oui |
+| Réseau | `/proc/net/dev` | Non : il dépend du réseau du conteneur |
+
+### Ne garder que les vrais disques
+
+Sans filtre, node-exporter liste tout ce qui est monté, et beaucoup de ces montages ne sont pas des disques. Deux flags les excluent avant même que Prometheus les reçoive, ce qui garde l'alerte et le dashboard simples (pas de filtre à répéter dans chaque requête) :
+
+| Flag | Ce qu'on ajoute aux valeurs par défaut | Pourquoi |
+|---|---|---|
+| `--collector.filesystem.fs-types-exclude` | `tmpfs`, `ramfs` | C'est de la RAM, pas du disque |
+| `--collector.filesystem.mount-points-exclude` | `etc`, `run` | Sans `pid: host`, node-exporter voit aussi les montages de son propre conteneur (`/etc/hosts`, `/etc/resolv.conf`, et en rootless `/etc/.ro…`, `/run/.ro…`). Ils pointent vers les mêmes disques que `/` ou `/goinfre`, ce qui donnerait des alertes en double |
+
+> [!IMPORTANT]
+> Passer un de ces flags **remplace** sa valeur par défaut, il ne s'y ajoute pas. On a donc recopié la valeur par défaut, puis ajouté nos exclusions. Pour voir les valeurs par défaut :
+>
+> ```bash
+> docker run --rm prom/node-exporter:v1.13.1 --help 2>&1 | grep -A1 exclude
+> ```
+
+Les images des snaps (`/snap/...`) sont déjà exclues par défaut (type `squashfs`). C'est mieux ainsi : elles sont toujours pleines à 100 % et déclencheraient l'alerte en permanence.
+
+Résultat sur un PC de l'école (rootless) : `/`, `/boot`, `/boot/efi`, `/goinfre` et `/home/<login>`, c'est-à-dire exactement ce qu'affiche `lsblk`.
+
+## Le dashboard « Machine overview »
+
+Il affiche les 15 dernières minutes et se rafraîchit toutes les 10 s.
+
+| Panneau | Requête | Ce qu'il montre |
+|---|---|---|
+| Disk | `100 - ((node_filesystem_avail_bytes * 100) / node_filesystem_size_bytes)` | % utilisé, une barre par disque. Rouge à partir de 80 % |
+| CPU | `100 - (avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)` | % de CPU utilisé, tous cœurs confondus. Zone rouge au-dessus de 80 % |
+| RAM | `100 - ((node_memory_MemAvailable_bytes * 100) / node_memory_MemTotal_bytes)` | % de RAM utilisée. Zone rouge au-dessus de 80 % |
+| Réseau | `rate(node_network_receive_bytes_total{device!="lo"}[5m])` et `..._transmit_...` | Octets/s reçus (`in`) et envoyés (`out`) par **le conteneur** node-exporter |
+
+Explications :
+- **CPU** : `node_cpu_seconds_total` compte le temps passé par chaque cœur dans chaque mode. On prend le temps `idle` (le CPU ne fait rien), `avg` fait la moyenne des cœurs, et `100 -` donne le temps de travail.
+- **RAM** : `MemAvailable` et pas `MemFree`. Linux utilise la RAM libre comme cache disque, qu'il rend dès qu'un programme en a besoin. `MemFree` ne compte pas ce cache et ferait croire que la RAM est presque pleine.
+- **Réseau** : `lo` est exclu, c'est le conteneur qui se parle à lui-même.
+
+**Pourquoi 80 % sur le dashboard et 90 % pour l'alerte** : le dashboard prévient plus tôt. Une barre rouge à 80 % laisse le temps de faire de la place avant que l'alerte parte. C'est une deuxième sécurité.
 
 ## Les alertes
 
@@ -64,8 +136,10 @@ Les panneaux HTTP **excluent `/api/health` et `/api/metrics`**. Ces deux routes 
 | `BackendDown` | Prometheus n'arrive plus à lire `/api/metrics` (`up{job="backend"} == 0`) | critical |
 | `DatabaseDown` | postgres-exporter n'arrive plus à joindre la base (`pg_up == 0`) | critical |
 | `PostgresExporterDown` | Prometheus n'arrive plus à lire postgres-exporter (`up{job="postgres"} == 0`) | critical |
+| `NodeExporterDown` | Prometheus n'arrive plus à lire node-exporter (`up{job="node-exporter"} == 0`) | critical |
 | `HighErrorRate` | Plus de 5 % des réponses sont des 5xx | warning |
 | `HighRequestLatency` | La latence p95 dépasse 0,5 s | warning |
+| `DiskUsage` | Un disque est utilisé à plus de 90 %. L'alerte part **par disque**, et le message dit lequel (`{{ $labels.mountpoint }}`) | warning |
 
 Toutes ont `for: 5m` : la condition doit rester vraie 5 minutes avant que l'alerte se déclenche. Ça évite d'alerter sur un redémarrage ou un pic de quelques secondes.
 
@@ -76,11 +150,12 @@ Pourquoi deux alertes pour la base : `pg_up` est produite **par postgres-exporte
 | La base est arrêtée, l'exporter tourne | se déclenche | rien (l'exporter répond) |
 | L'exporter est arrêté | rien (`pg_up` absente) | se déclenche |
 
-C'est la même raison pour laquelle `BackendDown` utilise `up` et pas une métrique du backend : un service arrêté ne peut plus dire qu'il est arrêté.
+C'est la même raison pour laquelle `BackendDown` et `NodeExporterDown` utilisent `up` : un service arrêté ne peut plus dire qu'il est arrêté. Sans `NodeExporterDown`, un node-exporter tombé ferait disparaître les métriques disque, et `DiskUsage` ne verrait plus rien.
 
 Pourquoi ces seuils :
 - **5 % d'erreurs 5xx** : une 5xx est une erreur du serveur, pas de l'utilisateur. Au-delà de 5 % pendant 5 minutes, ce n'est plus un incident isolé. Les 4xx (mauvais mot de passe, route inconnue...) ne comptent pas : elles sont normales.
 - **0,5 s en p95** : l'application est interactive (réservations, tables en temps réel). Au-delà d'une demi-seconde, l'attente devient visible pour l'utilisateur. Le p95 plutôt que la moyenne permet de voir les requêtes lentes, qu'une moyenne cache.
+- **90 % de disque** : il reste assez de place pour réagir (supprimer de vieux backups, des images Docker) avant que la base ne puisse plus écrire. L'alerte est par disque, pas sur la somme : avec un disque plein et un disque vide, une somme donnerait 50 % et rien ne partirait.
 
 Une alerte passe par trois états, visibles sur http://localhost:9090/alerts :
 
@@ -98,7 +173,7 @@ Une alerte passe par trois états, visibles sur http://localhost:9090/alerts :
 docker compose exec prometheus promtool check config /etc/prometheus/prometheus.yml
 ```
 
-**Vérification :** `SUCCESS` pour `prometheus.yml` et pour `alerts.yml`. Sur http://localhost:9090/alerts, les 5 alertes apparaissent en `inactive`.
+**Vérification :** `SUCCESS` pour `prometheus.yml` et pour `alerts.yml`. Sur http://localhost:9090/alerts, les 7 alertes apparaissent en `inactive`. Sur http://localhost:9090/targets, les 3 jobs (`backend`, `postgres`, `node-exporter`) sont `UP`.
 
 > [!NOTE]
 > `inactive` ne prouve pas qu'une alerte marche : une expression qui ne trouve aucune donnée (mauvais nom de label par exemple) est aussi `inactive`. Les tests suivants le vérifient.
@@ -108,10 +183,15 @@ docker compose exec prometheus promtool check config /etc/prometheus/prometheus.
 Générer du trafic sur des routes **non exclues** (adapter le port si `HTTPS_PORT` est différent dans le `.env`, 8443 par défaut) :
 
 ```bash
-for i in $(seq 100); do curl -sk https://localhost:8443/api/users/me > /dev/null; curl -sk https://localhost:8443/api/nonnono > /dev/null; done
+for i in $(seq 100); do curl -sk https://localhost:8443/api/users/me > /dev/null; curl -sk https://localhost:8443/api/nonnono > /dev/null; sleep 1; done
 ```
 
-**Vérification :** dans la minute qui suit, sur Grafana, « Taux de requêtes HTTP » monte (une courbe pour la 401 de `/api/users/me`, une pour la 404) et la part de 4xx monte dans « Taux d'erreur HTTP ».
+Pendant que la boucle tourne (environ 100 s), se connecter à l'application dans le navigateur et naviguer (casinos, tables...) pour produire des réponses 200.
+
+**Vérification :** dans la minute qui suit, sur Grafana, « Taux de requêtes HTTP » monte (une courbe pour la 401 de `/api/users/me`, une pour la 404) et la courbe orange (4xx) de « Taux d'erreur HTTP » monte, entre 0 et 100 %.
+
+> [!NOTE]
+> « Taux d'erreur HTTP » montre une **part** du trafic. Si la boucle tourne seule, sans navigation, presque toutes les requêtes sont des erreurs : la courbe 4xx reste collée à 100 % pendant le test, puis s'arrête (sans trafic, 0 ÷ 0 ne donne aucune valeur). Ce n'est pas un bug d'affichage. Sans connexion, `curl` ne peut pas produire de 200 : même `/api/casinos` répond 401.
 
 Pour lire les métriques brutes, il faut passer par l'intérieur du conteneur (nginx bloque `/api/metrics`) :
 
@@ -163,9 +243,37 @@ Remettre en route :
 docker compose start postgres-exporter
 ```
 
+### 6. node-exporter voit bien la machine
+
+Comparer une valeur de Prometheus avec la même valeur lue directement sur la machine. Sur http://localhost:9090/query :
+
+| Requête Prometheus | Commande sur la machine | Ce qui doit correspondre |
+|---|---|---|
+| `node_memory_MemTotal_bytes` | `free -b` | Colonne `total` de la ligne `Mem:`, au chiffre près |
+| `node_filesystem_size_bytes{mountpoint="/"}` | `df -B1 /` | Colonne `1B-blocks` |
+| `node_filesystem_size_bytes` | `lsblk` | Les mêmes disques, sans `tmpfs`, sans `/etc/...`, sans `/run/...` |
+
+**Vérification :** les valeurs sont identiques. Si la RAM ne correspond pas, node-exporter lit celle du conteneur et pas celle de la machine.
+
+### 7. `NodeExporterDown` se déclenche
+
+```bash
+docker compose stop node-exporter
+```
+
+**Vérification :** `NodeExporterDown` passe en `pending`, puis en `firing` après 5 minutes. Le dashboard « Machine overview » affiche « No data ».
+
+Remettre en route :
+
+```bash
+docker compose start node-exporter
+```
+
+`DiskUsage` n'a pas été testée en remplissant vraiment un disque (voir [Limites](#limites)). Pour vérifier qu'elle trouve bien ses données, lancer son expression sans le `> 90` sur http://localhost:9090/query : on doit avoir un pourcentage par disque, proche de la colonne `Use%` de `df -h`.
+
 ## Modifier le dashboard
 
-Le dashboard est **provisionné** : la référence, c'est le fichier `infra/grafana/provisioning/dashboards/backend-overview.json`, pas Grafana. Grafana refuse donc d'enregistrer une modification faite dans l'interface (« Cannot save provisioned dashboard »), et le bouton Export demande d'enregistrer d'abord.
+Les dashboards sont **provisionnés** : la référence, ce sont les fichiers de `infra/grafana/provisioning/dashboards/` (`backend-overview.json`, `machine-overview.json`), pas Grafana. Grafana refuse donc d'enregistrer une modification faite dans l'interface (« Cannot save provisioned dashboard »), et le bouton Export demande d'enregistrer d'abord.
 
 Méthode :
 
@@ -246,11 +354,18 @@ Le mot de passe de `metrics_reader` (`METRICS_DB_PASSWORD`) n'a pas ce problème
 - **`rate()` seulement sur les compteurs** : `rate` sert aux métriques qui ne font que monter (`_total`, `_count`, `_bucket`). Sur une gauge comme `websockets_connections_active`, il prendrait chaque baisse pour un redémarrage et afficherait n'importe quoi.
 - **Connexions WebSocket refusées en local** : le backend compare l'`Origin` du navigateur à `FRONTEND_URL`. Si le `.env` contient `http://` au lieu de `https://`, toutes les connexions sont refusées (`WS refused (bad origin)` dans les logs) et le panneau reste à 0.
 - **Prometheus ne voit pas un changement** : après avoir ajouté un volume dans `docker-compose.yml`, `restart` relance l'ancien conteneur. Vérifier sur http://localhost:9090/alerts que le nombre de règles est le bon, sinon `docker compose up -d prometheus`.
+- **node-exporter ignore les nouveaux flags** : même cause. Après un changement de `command:`, il faut `docker compose up -d node-exporter`. Pour voir les arguments avec lesquels il tourne vraiment : `docker inspect -f '{{json .Args}}' transcendence-node-exporter-1`.
+- **`$` dans `docker-compose.yml`** : compose prend `$` pour le début d'une variable. Dans les regex des flags node-exporter, il s'écrit `$$`.
+- **Pas de guillemets dans les regex de `command:`** : dans `--help`, les `"` servent au shell. Dans la liste YAML, ils feraient partie de la regex, qui ne correspondrait plus à rien (même les exclusions par défaut seraient perdues).
+- **`avg()` supprime les labels** : dans le panneau CPU, `{{instance}}` dans la légende ne donnerait rien. On y met donc un texte fixe.
+- **`process_*` n'est pas la machine** : `process_cpu_seconds_total` et `process_resident_memory_bytes` existent aussi pour `job="node-exporter"`, mais ils mesurent le programme node-exporter lui-même. Pour la machine, ce sont les métriques `node_*`.
 
 ## Limites
 
 - Personne n'est prévenu quand une alerte se déclenche : il n'y a pas d'Alertmanager. Les alertes ne sont visibles que sur http://localhost:9090/alerts.
 - `HighErrorRate` et `HighRequestLatency` n'ont été vérifiées que sur leurs données, pas en provoquant une vraie panne (il faudrait un backend qui renvoie des 5xx ou qui répond lentement).
 - L'historique des métriques est dans le volume `prometheus-data`, sur la même machine. `make fclean` le supprime, comme tous les volumes.
-- Pas de métriques machine ni par conteneur (CPU, disque, mémoire de l'hôte) : ni node-exporter ni cAdvisor ne sont installés. Seuls le backend et la base sont surveillés.
+- Pas de métriques **par conteneur** (CPU ou mémoire de chaque service) : cAdvisor n'est pas installé. node-exporter donne la machine entière, pas le détail par service.
+- Le panneau réseau montre le trafic **du conteneur** node-exporter, pas celui de la machine. Il faudrait `network_mode: host`, qu'on a écarté (port ouvert sur le réseau, et inutile en rootless, voir [Fonctionne en root et en rootless](#fonctionne-en-root-et-en-rootless)).
+- `DiskUsage` n'a été vérifiée que sur ses données, pas en remplissant vraiment un disque au-delà de 90 %.
 - Le compteur de connexions WebSocket est en mémoire dans le backend : il repart à 0 à chaque redémarrage, ce qui est juste puisque les connexions sont coupées aussi.

@@ -27,7 +27,7 @@
     },
     {
       "id": 2,
-      "title": "CPU (taux d'utilisation)",
+      "title": "CPU (taux d'utilisation backend)",
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
       "targets": [
@@ -67,7 +67,7 @@
       "id": 4,
       "title": "Taux de requêtes HTTP",
       "type": "timeseries",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 16 },
       "targets": [
         {
           "expr": "rate(http_request_duration_seconds_count{route!~\"/api/(health|metrics)\"}[1m])",
@@ -90,8 +90,8 @@
     {
       "id": 5,
       "title": "Taux d'erreur HTTP",
-      "type": "bargauge",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 24 },
       "targets": [
         {
           "expr": "(sum(rate(http_request_duration_seconds_count{route!~\"/api/(health|metrics)\", status_code=~\"5..\"}[1m])) or vector(0)) / sum(rate(http_request_duration_seconds_count{route!~\"/api/(health|metrics)\"}[1m]))",
@@ -104,34 +104,36 @@
           "refId": "B"
         }
       ],
-      "options": {
-        "reduceOptions": { "calcs": ["lastNotNull"] },
-        "orientation": "horizontal",
-        "displayMode": "lcd",
-        "valueMode": "color",
-        "showUnfilled": true
-      },
       "fieldConfig": {
         "defaults": {
           "unit": "percentunit",
           "min": 0,
-          "max": 1,
-          "color": { "mode": "thresholds" },
           "thresholds": {
             "mode": "absolute",
             "steps": [
               { "color": "green", "value": null },
               { "color": "red", "value": 0.05 }
             ]
+          },
+          "custom": { "thresholdsStyle": { "mode": "line" } }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "5xx" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "4xx" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "orange" } }]
           }
-        }
+        ]
       }
     },
     {
       "id": 6,
       "title": "Connexions WebSocket actives",
       "type": "timeseries",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
       "targets": [
         {
           "expr": "websockets_connections_active",
@@ -151,7 +153,7 @@
       "id": 7,
       "title": "Latence HTTP p95",
       "type": "timeseries",
-      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 24 },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 32 },
       "targets": [
         {
           "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{route!~\"/api/(health|metrics)\"}[5m])))",

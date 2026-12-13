@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import type { Table } from '@transcendence/shared';
+import { WS_EVENTS, type Table, type TableRemovedPayload } from '@transcendence/shared';
 import { Bouton, Notification } from '@/design-system';
 import { ApiError } from '@/lib/api';
+import { socket } from '@/lib/socket';
 import { formaterPrix } from '@/lib/format';
 import { useCurrentUser } from '../useCurrentUser';
 import { canManageCasino, getCasinoAccess } from '../access';
-import { getTables, updateTableState } from './api';
+import { getTables, updateTableState, createTable } from './api';
 import { cleErreurTable } from './errors';
 import { CarteTableAdmin } from './CarteTableAdmin';
-import { NouvelleTable } from './NouvelleTable';
+import { FormulaireTable } from './FormulaireTable';
+import { TABLE_VIDE } from './formulaire';
+import { roomStaff } from '../useStaffRoom';
 import styles from './Tables.module.css';
 
 export function CasinoTablesPage() {
@@ -46,6 +49,53 @@ export function CasinoTablesPage() {
 		return () => {annule = true;};
 	}, [casinoId]);
 
+	useEffect(() => {
+		let annule = false;
+
+		function miseAJour(table: Table) {
+			if (table.casinoId !== casinoId)
+				return;
+			setTables((liste) => {
+				if (!liste)
+					return liste;
+				if (liste.some((x) => x.id === table.id))
+					return liste.map((x) => (x.id === table.id ? table : x));
+				return [...liste, table].sort((a, b) => a.name.localeCompare(b.name));
+			});
+		}
+
+		function suppression({tableId}: TableRemovedPayload) {
+			setTables((liste) => liste?.filter((x) => x.id !== tableId) ?? null);
+		}
+
+		async function rattraper() {
+			try {
+				const liste = await getTables(casinoId);
+				if (!annule) {
+					setTables(liste);
+					setErreurChargement(false);
+				}
+			}
+			catch {
+				if (!annule)
+					setErreurChargement(true);
+			}
+		}
+
+		socket.on(WS_EVENTS.TABLE_STATE, miseAJour);
+		socket.on(WS_EVENTS.TABLE_REMOVED, suppression);
+		socket.on(WS_EVENTS.CASINO_DAY_RESET, rattraper);
+		roomStaff.addEventListener('rejointe', rattraper);
+
+		return () => {
+			annule = true;
+			socket.off(WS_EVENTS.TABLE_STATE, miseAJour);
+			socket.off(WS_EVENTS.TABLE_REMOVED, suppression);
+			socket.off(WS_EVENTS.CASINO_DAY_RESET, rattraper);
+			roomStaff.removeEventListener('rejointe', rattraper);
+		};
+	}, [casinoId]);
+
 	if (!user)
 		return null;
 
@@ -54,9 +104,11 @@ export function CasinoTablesPage() {
 	async function recharger() {
 		try {
 			setTables(await getTables(casinoId));
+			setErreurChargement(false);
 		}
 		catch {
 			// garde l'ancienne liste
+			setErreurChargement(true);
 		}
 	}
 
@@ -70,7 +122,7 @@ export function CasinoTablesPage() {
 			setTables((liste) => liste?.map((x) => (x.id === modifiee.id ? modifiee : x)) ?? null);
 		}
 		catch (err) {
-			setErreurAction(t(cleErreurTable(err)));
+			setErreurAction(t(cleErreurTable(err, 'etat')));
 			if (err instanceof ApiError && (err.status === 404 || err.status === 409))
 				await recharger();
 		}
@@ -146,12 +198,18 @@ export function CasinoTablesPage() {
 				</>
 			)}
 
-			{canManageCasino(access) && (
-				<NouvelleTable
-					open={formulaireOuvert}
-					casinoId={casinoId}
+			{canManageCasino(access) && formulaireOuvert && (
+				<FormulaireTable
+					titre={t('admin.ecranTables.titreFormulaire')}
+					libelleValider={t('admin.ecranTables.creer')}
+					libelleEnCours={t('admin.ecranTables.creation')}
+					initial={TABLE_VIDE}
+					action="creation"
 					onClose={() => setFormulaireOuvert(false)}
-					onCree={ajouterTable}
+					onValider={async (config) => {
+						const table = await createTable(casinoId, config);
+						ajouterTable(table);
+					}}
 				/>
 			)}
 		</section>

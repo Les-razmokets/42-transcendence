@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import '@/lib/i18n';
@@ -21,6 +21,17 @@ let utilisateur: MyProfileWithMemberships = currentUserMock;
 vi.mock('@/lib/session/contexte', () => ({
   useSession: () => ({ user: utilisateur, load: false, connect: vi.fn(), disconnect: vi.fn() }),
 }));
+
+// jsdom ne connait pas showModal() / close() de <dialog> : on les imite
+HTMLDialogElement.prototype.showModal = function () {
+	this.setAttribute('open', '');
+  };
+  HTMLDialogElement.prototype.close = function () {
+	if (!this.hasAttribute('open'))
+	  return;
+	this.removeAttribute('open');
+	this.dispatchEvent(new Event('close'));
+  };
 
 // currentUserMock: OWNER de casino-1, FLOOR de casino-2
 const membres: PublicMember[] = [
@@ -45,7 +56,6 @@ describe('CasinoMembersPage', () => {
     vi.mocked(removeMember).mockReset();
     vi.mocked(changeMemberRole).mockReset();
     utilisateur = currentUserMock;
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
   });
 
   it('affiche les membres du casino', async () => {
@@ -107,19 +117,23 @@ describe('CasinoMembersPage', () => {
     expect(screen.queryByRole('button', { name: /^Passer/ })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Retirer lea' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Retirer' }));
 
     expect(removeMember).toHaveBeenCalledWith('casino-1', 'lea');
     await waitFor(() => expect(screen.queryByText('lea')).not.toBeInTheDocument());
   });
 
   it('ne retire rien si on annule la confirmation', async () => {
-    vi.mocked(window.confirm).mockReturnValue(false);
     renderPage();
     await screen.findByText('lea');
 
     await userEvent.click(screen.getByRole('button', { name: 'Retirer lea' }));
+    const fenetre = screen.getByRole('dialog');
+    expect(within(fenetre).getByText('Retirer lea du personnel ?')).toBeInTheDocument();
+    await userEvent.click(within(fenetre).getByRole('button', { name: 'Annuler' }));
 
     expect(removeMember).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByText('lea')).toBeInTheDocument();
   });
 
@@ -143,6 +157,7 @@ describe('CasinoMembersPage', () => {
     await screen.findByText('lea');
     vi.mocked(getMembers).mockResolvedValue([{ pseudo: 'owner_demo', role: 'OWNER' }]);
     await userEvent.click(screen.getByRole('button', { name: 'Retirer lea' }));
+	await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Retirer' }));
     expect(
       await screen.findByText('lea ne fait plus partie du personnel. La liste a été mise à jour.'),
     ).toBeInTheDocument();
@@ -180,5 +195,20 @@ describe('CasinoMembersPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Passer lea en Owner' }));
 
     expect(await screen.findByText("Tu n'as pas le droit de faire ça.")).toBeInTheDocument();
+  });
+  
+  it('previent si la liste ne peut pas etre rechargee', async () => {
+    vi.mocked(removeMember).mockRejectedValue(new ApiError(404, 'Not Found'));
+    renderPage();
+    await screen.findByText('lea');
+
+    // le rechargement qui suit le 404 echoue
+    vi.mocked(getMembers).mockRejectedValue(new ApiError(500, 'boom'));
+    await userEvent.click(screen.getByRole('button', { name: 'Retirer lea' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Retirer' }));
+
+    expect(await screen.findByText('Impossible de charger le personnel.')).toBeInTheDocument();
+    // l'ancienne liste reste affichee
+    expect(screen.getByText('lea')).toBeInTheDocument();
   });
 });

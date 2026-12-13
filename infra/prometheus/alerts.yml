@@ -36,3 +36,17 @@ groups:
       severity: critical
     annotations:
       summary: "Database down"
+  - alert: DiskUsage
+    expr: 100 - ((node_filesystem_avail_bytes * 100)/node_filesystem_size_bytes) > 90
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Disk {{ $labels.mountpoint }} is more than 90%"
+  - alert: NodeExporterDown
+    expr: up{job="node-exporter"} == 0
+    for: 5m
+    labels:
+      severity: critical
+    annotations:
+      summary: "Node exporter has stopped responding"

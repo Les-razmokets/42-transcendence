@@ -8,6 +8,8 @@ import { CasinoRole } from '../../generated/prisma/client';
 /*
  * The schema used ONLY by GET /users/me: the usual "my profile" fields + an always-present
  * list of memberships. Register and login keep myProfileUserSchema (no memberships).
+ * It also carries hasPassword (a boolean, never the hash): the account deletion page
+ * uses it to ask for the password, or for a fresh 42 login when there is none.
  */
 
 const profile = {
@@ -21,6 +23,7 @@ const profile = {
   role: 'USER',
   createdAt: new Date('2026-01-01'),
   updatedAt: new Date('2026-02-01'),
+  hasPassword: true,
 };
 
 const membership = {
@@ -32,13 +35,70 @@ const membership = {
 const MEMBERSHIP_KEYS = ['casinoId', 'casinoName', 'role'];
 
 describe('myProfileWithMembershipsSchema', () => {
-  it('keeps every field of the usual profile PLUS memberships', () => {
+  it('keeps every field of the usual profile PLUS hasPassword and memberships', () => {
     const base = Object.keys(myProfileUserSchema.parse(profile)).sort();
     const out = Object.keys(
       myProfileWithMembershipsSchema.parse({ ...profile, memberships: [] }),
     ).sort();
 
-    expect(out).toEqual([...base, 'memberships'].sort());
+    expect(out).toEqual([...base, 'hasPassword', 'memberships'].sort());
+  });
+
+  describe('hasPassword', () => {
+    it.each([true, false])('keeps hasPassword = %s as is', (hasPassword) => {
+      const out = myProfileWithMembershipsSchema.parse({
+        ...profile,
+        hasPassword,
+        memberships: [],
+      });
+
+      expect(out.hasPassword).toBe(hasPassword);
+    });
+
+    it('is required: a profile without it is rejected', () => {
+      const { hasPassword: _drop, ...withoutFlag } = profile;
+
+      expect(
+        myProfileWithMembershipsSchema.safeParse({
+          ...withoutFlag,
+          memberships: [],
+        }).success,
+      ).toBe(false);
+    });
+
+    it.each([
+      ['null', null],
+      ['a string', 'true'],
+      ['a number', 1],
+      ['the hash itself', '$argon2id$v=19$secret'],
+    ])('rejects hasPassword that is %s (a boolean only)', (_label, value) => {
+      expect(
+        myProfileWithMembershipsSchema.safeParse({
+          ...profile,
+          hasPassword: value,
+          memberships: [],
+        }).success,
+      ).toBe(false);
+    });
+
+    it('keeps hasPassword while still dropping passwordHash', () => {
+      const out = myProfileWithMembershipsSchema.parse({
+        ...profile,
+        hasPassword: true,
+        passwordHash: '$argon2id$should-never-be-here',
+        memberships: [],
+      }) as Record<string, unknown>;
+
+      expect(out.hasPassword).toBe(true);
+      expect(out).not.toHaveProperty('passwordHash');
+      expect(JSON.stringify(out)).not.toContain('argon2');
+    });
+
+    it('is NOT added to register / login responses (myProfileUserSchema)', () => {
+      expect(myProfileUserSchema.parse(profile)).not.toHaveProperty(
+        'hasPassword',
+      );
+    });
   });
 
   it('memberships is ALWAYS present: an empty list is valid, a missing key is not', () => {

@@ -1,5 +1,15 @@
 import { describe, it, expect } from 'vitest';
-import { enCentimes, placesMax, validerTable, versNouvelleTable, type ChampsTable } from './formulaire';
+import {
+  enCentimes,
+  enFrancs,
+  placesMax,
+  validerTable,
+  versConfigTable,
+  versChamps,
+  type ChampsTable,
+} from './formulaire';
+import type { Table } from '@transcendence/shared';
+
 
 const valide: ChampsTable = {
   nom: 'Table 1',
@@ -8,6 +18,21 @@ const valide: ChampsTable = {
   grosseBlinde: '2',
   places: '9',
 };
+
+describe('enFrancs', () => {
+  it('accepte un nombre entier de francs, espaces autour compris', () => {
+    expect(enFrancs('5')).toBe(5);
+    expect(enFrancs(' 10 ')).toBe(10);
+  });
+
+  it('refuse les decimales et ce qui n est pas un nombre entier', () => {
+    expect(enFrancs('')).toBeNull();
+    expect(enFrancs('abc')).toBeNull();
+    expect(enFrancs('-1')).toBeNull();
+    expect(enFrancs('0.5')).toBeNull();
+    expect(enFrancs('1,5')).toBeNull();
+  });
+});
 
 describe('enCentimes', () => {
   it('convertit des francs en centimes', () => {
@@ -50,6 +75,12 @@ describe('validerTable', () => {
     expect(e.grosseBlinde).toBe('admin.ecranTables.erreurBlinde');
   });
 
+  it('refuse des blinds avec decimales', () => {
+    const e = validerTable({ ...valide, petiteBlinde: '0.5', grosseBlinde: '1,5' });
+    expect(e.petiteBlinde).toBe('admin.ecranTables.erreurBlinde');
+    expect(e.grosseBlinde).toBe('admin.ecranTables.erreurBlinde');
+  });
+
   it('refuse une grosse blinde plus petite que la petite', () => {
     const e = validerTable({ ...valide, petiteBlinde: '5', grosseBlinde: '2' });
     expect(e.grosseBlinde).toBe('admin.ecranTables.erreurGrosseBlinde');
@@ -65,14 +96,51 @@ describe('validerTable', () => {
   });
 });
 
-describe('versNouvelleTable', () => {
-  it('prepare le corps de la requete, blinds en centimes', () => {
-    expect(versNouvelleTable({ ...valide, nom: ' Table 1 ', petiteBlinde: '0,50' })).toEqual({
+describe('versConfigTable', () => {
+  it('prepare le corps de la requete, blinds en francs', () => {
+    expect(versConfigTable({ ...valide, nom: ' Table 1 ', petiteBlinde: ' 1 ' })).toEqual({
       name: 'Table 1',
       variant: 'TEXAS_HOLDEM',
-      smallBlind: 50,
-      bigBlind: 200,
+      smallBlind: 1,
+      bigBlind: 2,
       maxSeats: 9,
     });
   });
 });
+
+describe('versChamps', () => {
+	const table: Table = {
+	  id: 't1',
+	  casinoId: 'c1',
+	  name: 'Omaha High',
+	  variant: 'OMAHA',
+	  smallBlind: 5,
+	  bigBlind: 10,
+	  maxSeats: 8,
+	  status: 'OPEN',
+	  moneyOnTable: 0,
+	  seats: [],
+	};
+
+	it('convertit une table en valeurs de formulaire, blinds en francs', () => {
+	  expect(versChamps(table)).toEqual({
+		nom: 'Omaha High',
+		variante: 'OMAHA',
+		petiteBlinde: '5',
+		grosseBlinde: '10',
+		places: '8',
+	  });
+	});
+
+	it('aller-retour: le formulaire pre-rempli est valide et redonne la meme configuration', () => {
+	  const champs = versChamps(table);
+	  expect(validerTable(champs)).toEqual({});
+	  expect(versConfigTable(champs)).toEqual({
+		name: 'Omaha High',
+		variant: 'OMAHA',
+		smallBlind: 5,
+		bigBlind: 10,
+		maxSeats: 8,
+	  });
+	});
+  });

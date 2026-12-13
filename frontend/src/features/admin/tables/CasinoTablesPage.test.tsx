@@ -1,14 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import '@/lib/i18n';
 import { ApiError } from '@/lib/api';
 import { formaterPrix } from '@/lib/format';
 import type { MyProfileWithMemberships, Table } from '@transcendence/shared';
+import { WS_EVENTS } from '@transcendence/shared';
 import { currentUserMock } from '@/lib/mocks/session';
 import { CasinoTablesPage } from './CasinoTablesPage';
 import { createTable, getTables, updateTableState } from './api';
+import { roomStaff } from '../useStaffRoom';
 
 vi.mock('./api', () => ({
   getTables: vi.fn(),
@@ -21,6 +23,20 @@ let utilisateur: MyProfileWithMemberships = currentUserMock;
 vi.mock('@/lib/session/contexte', () => ({
   useSession: () => ({ user: utilisateur, load: false, connect: vi.fn(), disconnect: vi.fn() }),
 }));
+
+// fausse socket : on retient les fonctions posees avec on(), pour pouvoir les declencher
+const ecouteurs = vi.hoisted(() => new Map<string, (...args: unknown[]) => void>());
+vi.mock('@/lib/socket', () => ({
+  socket: {
+    on: vi.fn((nom: string, f: (...args: unknown[]) => void) => { ecouteurs.set(nom, f); }),
+    off: vi.fn((nom: string) => { ecouteurs.delete(nom); }),
+  },
+}));
+
+// comme si le serveur envoyait cet evenement
+async function recevoir(nom: string, ...args: unknown[]) {
+  await act(async () => { ecouteurs.get(nom)?.(...args); });
+}
 
 // jsdom ne connait pas showModal() / close() de <dialog> : on les imite,
 // comme dans Modale.test.tsx
@@ -41,8 +57,8 @@ function table(partiel: Partial<Table>): Table {
     casinoId: 'casino-1',
     name: 'Table 1',
     variant: 'TEXAS_HOLDEM',
-    smallBlind: 100,
-    bigBlind: 200,
+    smallBlind: 1,
+    bigBlind: 2,
     maxSeats: 3,
     status: 'OPEN',
     moneyOnTable: 450000,
@@ -148,7 +164,7 @@ describe('CasinoTablesPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Mettre en pause Table 1' }));
 
     expect(
-      await screen.findByText("Cette table n'existe plus. La liste a été mise à jour."),
+      await screen.findByText("Cette table n'existe plus. Les informations ont été mises à jour."),
     ).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText('Table 1')).not.toBeInTheDocument());
     expect(getTables).toHaveBeenCalledTimes(2);
@@ -162,7 +178,7 @@ describe('CasinoTablesPage', () => {
     expect(screen.getByRole('button', { name: 'Mettre en pause Table 1' })).toBeInTheDocument();
   });
 
-  it('un OWNER cree une table, blinds converties en centimes', async () => {
+  it('un OWNER cree une table, blinds converties en francs', async () => {
     vi.mocked(createTable).mockResolvedValue(table({ id: 't3', name: 'Bistro', maxSeats: 6 }));
     renderPage();
     await screen.findByText('Table 1');
@@ -179,8 +195,8 @@ describe('CasinoTablesPage', () => {
     expect(createTable).toHaveBeenCalledWith('casino-1', {
       name: 'Bistro',
       variant: 'TEXAS_HOLDEM',
-      smallBlind: 100,
-      bigBlind: 200,
+      smallBlind: 1,
+      bigBlind: 2,
       maxSeats: 6,
     });
     expect(await screen.findByText('Bistro')).toBeInTheDocument();
@@ -195,7 +211,7 @@ describe('CasinoTablesPage', () => {
     await user.click(screen.getByRole('button', { name: 'Créer la table' }));
 
     expect(screen.getByText('Indique un nom.')).toBeInTheDocument();
-    expect(screen.getAllByText('Montant invalide (au moins 0.01 CHF, deux décimales au plus).'))
+    expect(screen.getAllByText('Montant invalide (un nombre entier de francs, au moins 1).'))
       .toHaveLength(2);
     expect(createTable).not.toHaveBeenCalled();
   });
@@ -214,5 +230,76 @@ describe('CasinoTablesPage', () => {
 
     expect(screen.getByText('Entre 2 et 8 places.')).toBeInTheDocument();
     expect(createTable).not.toHaveBeenCalled();
+  });
+
+
+  describe('temps reel', () => {
+    it('table:state remplace la table', async () => {
+      renderPage();
+      await screen.findByText('Table 1');
+
+      await recevoir(WS_EVENTS.TABLE_STATE, table({ status: 'PAUSED' }));
+
+      expect(await screen.findByRole('button', { name: 'Ouvrir Table 1' })).toBeInTheDocument();
+    });
+
+    it('table:state ajoute une table inconnue', async () => {
+      renderPage();
+      await screen.findByText('Table 1');
+
+      await recevoir(WS_EVENTS.TABLE_STATE, table({ id: 't3', name: 'Table 3' }));
+
+      expect(await screen.findByText('Table 3')).toBeInTheDocument();
+    });
+
+    it("ignore une table d'un autre casino", async () => {
+      renderPage();
+      await screen.findByText('Table 1');
+
+      await recevoir(WS_EVENTS.TABLE_STATE, table({ id: 't3', name: 'Table 3', casinoId: 'casino-2' }));
+
+      expect(screen.queryByText('Table 3')).not.toBeInTheDocument();
+    });
+
+    it('table:removed retire la table', async () => {
+      renderPage();
+      await screen.findByText('Table 1');
+
+      await recevoir(WS_EVENTS.TABLE_REMOVED, { tableId: 't1' });
+
+      await waitFor(() => expect(screen.queryByText('Table 1')).not.toBeInTheDocument());
+      expect(screen.getByText('Table 2')).toBeInTheDocument();
+    });
+
+    it('casino:day-reset recharge la liste', async () => {
+      renderPage();
+      await screen.findByText('Table 1');
+      vi.mocked(getTables).mockResolvedValue([tables[1]]);
+
+      await recevoir(WS_EVENTS.CASINO_DAY_RESET);
+
+      await waitFor(() => expect(screen.queryByText('Table 1')).not.toBeInTheDocument());
+      expect(getTables).toHaveBeenCalledTimes(2);
+    });
+
+    it("recharge la liste quand la room est rejointe, et affiche un echec", async () => {
+		renderPage();
+		await screen.findByText('Table 1');
+		vi.mocked(getTables).mockRejectedValue(new ApiError(500, 'boom'));
+
+		await act(async () => { roomStaff.dispatchEvent(new Event('rejointe')); });
+
+		expect(await screen.findByText('Impossible de charger les tables.')).toBeInTheDocument();
+		expect(screen.getByText('Table 1')).toBeInTheDocument();   // l'ancienne liste reste
+	  });
+
+	  it('ne recharge plus sur un simple connect (la room n est pas encore rejointe)', async () => {
+		renderPage();
+		await screen.findByText('Table 1');
+
+		await recevoir('connect');
+
+		expect(getTables).toHaveBeenCalledTimes(1);
+	  });
   });
 });

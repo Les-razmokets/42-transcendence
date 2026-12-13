@@ -1,5 +1,24 @@
 -- Données de dev : casinos, tables, sièges, users (l'équipe), memberships,
 -- réservations, paiements, notifications.
+-- Deux parties : les CAS LIMITES (ids fixes, cités dans les commentaires) puis
+-- la DÉMO (2 casinos suisses, 30 joueurs, soirée en cours, 2 semaines d'historique).
+--
+-- Connexion : tous les comptes actifs ont le mot de passe  Dev-pass-1234!
+--   fred   frederic.ducrot@dev.local        ADMIN du site
+--   lucas  lucas.debarnot@dev.local         OWNER Casino Lumière (Lyon)
+--   lylah  lylah.andrianarijaona@dev.local  FLOOR Casino Lumière (Lyon)
+--   dusan  dusan.fama@dev.local             OWNER Casino du Port (Marseille)
+--   leo    leo.granger@dev.local            joueur, réservation CONFIRMED ce soir
+--   camille_muller@demo.local               OWNER Grand Casino Genève
+--   julien_favre / sarah_rochat @demo.local FLOOR Grand Casino Genève
+--   nicolas_bonvin@demo.local               OWNER Casino du Léman (Lausanne)
+--   laura_perret@demo.local                 FLOOR Casino du Léman
+--   les autres *@demo.local                 joueurs (assis ce soir, réservés, historique)
+--   ghost  ghost@dev.local                  supprimé (RGPD) : pas de mot de passe
+--
+-- Avant une démo : `make re` puis `make seed`, entre 11h et 1h30 (heure de Paris).
+-- Les dates sont relatives à now() au moment de l'import ; hors de cette plage,
+-- la « soirée en cours » tombe pendant la fermeture (5h-8h) ou sur la veille.
 -- UUID fixes : les mêmes ids après chaque `make re`.
 -- Rejouable : ON CONFLICT DO NOTHING, ne casse pas si déjà importé.
 --
@@ -13,7 +32,10 @@ INSERT INTO "Casino" (id, name, city, address, "updatedAt", "deletedAt") VALUES
   ('c0000000-0000-4000-8000-000000000001', 'Casino Lumière', 'Lyon',      '1 quai Saint-Antoine', now(), NULL),
   ('c0000000-0000-4000-8000-000000000002', 'Casino du Port', 'Marseille', '12 quai du Port',      now(), NULL),
   -- casino supprimé (soft delete)
-  ('c0000000-0000-4000-8000-000000000003', 'Casino Fermé',   'Paris',     '5 rue Close',          now(), now())
+  ('c0000000-0000-4000-8000-000000000003', 'Casino Fermé',   'Paris',     '5 rue Close',          now(), now()),
+  -- démo
+  ('c0000000-0000-4000-8000-000000000004', 'Grand Casino Genève', 'Genève',   'Quai du Mont-Blanc 19', now(), NULL),
+  ('c0000000-0000-4000-8000-000000000005', 'Casino du Léman',     'Lausanne', 'Avenue de Rhodanie 8',  now(), NULL)
 ON CONFLICT (id) DO NOTHING;
 
 -- ─── Tables ─────────────────────────────────────────────────
@@ -32,7 +54,16 @@ VALUES
   ('a0000000-0000-4000-8000-000000000007', 'c0000000-0000-4000-8000-000000000001', 'Ancienne table', 'TEXAS_HOLDEM', 5, 10, 6, 'OPEN', 0, now(), now()),
   -- Paris (casino supprimé) : table et sièges non supprimés eux-mêmes,
   -- POST /reservations sur un de ces sièges → 404 via le casino
-  ('a0000000-0000-4000-8000-000000000008', 'c0000000-0000-4000-8000-000000000003', 'Table Paris',    'TEXAS_HOLDEM', 1, 2, 6, 'OPEN', 0, now(), NULL)
+  ('a0000000-0000-4000-8000-000000000008', 'c0000000-0000-4000-8000-000000000003', 'Table Paris',    'TEXAS_HOLDEM', 1, 2, 6, 'OPEN', 0, now(), NULL),
+  -- démo : Genève
+  ('a0000000-0000-4000-8000-000000000009', 'c0000000-0000-4000-8000-000000000004', 'Table Mont-Blanc', 'TEXAS_HOLDEM',  1,  2, 10, 'OPEN',   2400,  now(), NULL),
+  ('a0000000-0000-4000-8000-000000000010', 'c0000000-0000-4000-8000-000000000004', 'Table Jet d''Eau', 'TEXAS_HOLDEM',  2,  5,  9, 'OPEN',   6100,  now(), NULL),
+  ('a0000000-0000-4000-8000-000000000011', 'c0000000-0000-4000-8000-000000000004', 'Omaha Genève',     'OMAHA',         5, 10,  8, 'OPEN',   12800, now(), NULL),
+  ('a0000000-0000-4000-8000-000000000012', 'c0000000-0000-4000-8000-000000000004', 'High Stakes',      'TEXAS_HOLDEM', 25, 50,  6, 'PAUSED', 0,     now(), NULL),
+  -- démo : Lausanne
+  ('a0000000-0000-4000-8000-000000000013', 'c0000000-0000-4000-8000-000000000005', 'Table Léman',      'TEXAS_HOLDEM',  1,  2, 10, 'OPEN',   1900,  now(), NULL),
+  ('a0000000-0000-4000-8000-000000000014', 'c0000000-0000-4000-8000-000000000005', 'Table Ouchy',      'TEXAS_HOLDEM',  2,  5,  8, 'OPEN',   4700,  now(), NULL),
+  ('a0000000-0000-4000-8000-000000000015', 'c0000000-0000-4000-8000-000000000005', 'Omaha Lausanne',   'OMAHA',         5, 10,  6, 'PAUSED', 0,     now(), NULL)
 ON CONFLICT (id) DO NOTHING;
 
 -- ─── Sièges ─────────────────────────────────────────────────
@@ -64,19 +95,22 @@ WHERE "tableId" = 'a0000000-0000-4000-8000-000000000001' AND "seatNumber" = 10;
 
 -- ─── Users (l'équipe) ───────────────────────────────────────
 -- pseudo en minuscules (règle du schéma).
+-- passwordHash : argon2id de « Dev-pass-1234! » avec les réglages d'Argon2Hasher
+-- (m=64 Mo, t=3, p=1). Le sel est dans le hash : il se vérifie tel quel.
 -- DO UPDATE : relancer le seed remet les users dans cet état.
 INSERT INTO "User"
   (id, email, pseudo, "passwordHash", "firstName", "lastName", "birthDate", phone, role, "updatedAt", "deletedAt")
 VALUES
-  ('b0000000-0000-4000-8000-000000000001', 'frederic.ducrot@dev.local',       'fred',  NULL, 'Frédéric', 'Ducrot',          '1990-01-01', '0600000001', 'ADMIN', now(), NULL),
-  ('b0000000-0000-4000-8000-000000000002', 'leo.granger@dev.local',           'leo',   NULL, 'Léo',      'Granger',         '1990-01-01', NULL,         'USER',  now(), NULL),
-  ('b0000000-0000-4000-8000-000000000003', 'dusan.fama@dev.local',            'dusan', NULL, 'Dusan',    'Fama',            '1990-01-01', NULL,         'USER',  now(), NULL),
-  ('b0000000-0000-4000-8000-000000000004', 'lucas.debarnot@dev.local',        'lucas', NULL, 'Lucas',    'Debarnot',        '1990-01-01', NULL,         'USER',  now(), NULL),
-  ('b0000000-0000-4000-8000-000000000005', 'lylah.andrianarijaona@dev.local', 'lylah', NULL, 'Lylah',    'Andrianarijaona', '1990-01-01', NULL,         'USER',  now(), NULL),
+  ('b0000000-0000-4000-8000-000000000001', 'frederic.ducrot@dev.local',       'fred',  '$argon2id$v=19$m=65536,p=1,t=3$sxT/MqUuCGPZO9QxnQKkRQ$EW6dx14yqn+6/DK5300XLHU9EO6UsgTlMT7HHtSqyIk', 'Frédéric', 'Ducrot',          '1990-01-01', '0600000001', 'ADMIN', now(), NULL),
+  ('b0000000-0000-4000-8000-000000000002', 'leo.granger@dev.local',           'leo',   '$argon2id$v=19$m=65536,p=1,t=3$sxT/MqUuCGPZO9QxnQKkRQ$EW6dx14yqn+6/DK5300XLHU9EO6UsgTlMT7HHtSqyIk', 'Léo',      'Granger',         '1990-01-01', NULL,         'USER',  now(), NULL),
+  ('b0000000-0000-4000-8000-000000000003', 'dusan.fama@dev.local',            'dusan', '$argon2id$v=19$m=65536,p=1,t=3$sxT/MqUuCGPZO9QxnQKkRQ$EW6dx14yqn+6/DK5300XLHU9EO6UsgTlMT7HHtSqyIk', 'Dusan',    'Fama',            '1990-01-01', NULL,         'USER',  now(), NULL),
+  ('b0000000-0000-4000-8000-000000000004', 'lucas.debarnot@dev.local',        'lucas', '$argon2id$v=19$m=65536,p=1,t=3$sxT/MqUuCGPZO9QxnQKkRQ$EW6dx14yqn+6/DK5300XLHU9EO6UsgTlMT7HHtSqyIk', 'Lucas',    'Debarnot',        '1990-01-01', NULL,         'USER',  now(), NULL),
+  ('b0000000-0000-4000-8000-000000000005', 'lylah.andrianarijaona@dev.local', 'lylah', '$argon2id$v=19$m=65536,p=1,t=3$sxT/MqUuCGPZO9QxnQKkRQ$EW6dx14yqn+6/DK5300XLHU9EO6UsgTlMT7HHtSqyIk', 'Lylah',    'Andrianarijaona', '1990-01-01', NULL,         'USER',  now(), NULL),
   -- user supprimé (RGPD, soft delete) : cas limite pour les règles d'accès
   ('b0000000-0000-4000-8000-000000000006', 'ghost@dev.local',                 'ghost', NULL, 'Ghost',    'Deleted',         '1990-01-01', NULL,         'USER',  now(), now())
 ON CONFLICT (id) DO UPDATE SET
-  email = EXCLUDED.email, pseudo = EXCLUDED.pseudo, "firstName" = EXCLUDED."firstName",
+  email = EXCLUDED.email, pseudo = EXCLUDED.pseudo, "passwordHash" = EXCLUDED."passwordHash",
+  "firstName" = EXCLUDED."firstName",
   "lastName" = EXCLUDED."lastName", phone = EXCLUDED.phone, role = EXCLUDED.role,
   "updatedAt" = now(), "deletedAt" = EXCLUDED."deletedAt";
 
@@ -153,6 +187,174 @@ INSERT INTO "Notification" (id, "userId", "reservationId", type, params, "create
    '{"tableName": "Table 2", "seatNumber": 2}', now() - interval '3 days', now() - interval '3 days'),
   ('70000000-0000-4000-8000-000000000003', 'b0000000-0000-4000-8000-000000000003', NULL, 'SEAT_FREED',
    '{"tableName": "Table Vieux-Port", "seatNumber": 1}', now() - interval '1 day', NULL)
+ON CONFLICT (id) DO NOTHING;
+
+-- ════════════════════════════════════════════════════════════
+-- DÉMO : 30 joueurs, 2 casinos suisses, soirée en cours, historique
+-- ════════════════════════════════════════════════════════════
+-- Ids déterministes : pg_temp.seed_uuid(clé) = md5 de la clé mis au format
+-- UUID v4 (même astuce que les sièges). Rejouable : ON CONFLICT DO NOTHING.
+CREATE FUNCTION pg_temp.seed_uuid(key text) RETURNS text LANGUAGE sql IMMUTABLE AS $$
+  SELECT overlay(overlay(md5(key) placing '4' from 13) placing '8' from 17)::uuid::text
+$$;
+
+-- Tables de la démo, numérotées pour les formules ci-dessous.
+-- tonight = ouvertes, servent à la soirée en cours ; toutes servent à l'historique.
+CREATE TEMP TABLE demo_tables (idx int, id text, tonight boolean) ON COMMIT DROP;
+INSERT INTO demo_tables VALUES
+  (0, 'a0000000-0000-4000-8000-000000000009', true),
+  (1, 'a0000000-0000-4000-8000-000000000010', true),
+  (2, 'a0000000-0000-4000-8000-000000000011', true),
+  (3, 'a0000000-0000-4000-8000-000000000013', true),
+  (4, 'a0000000-0000-4000-8000-000000000014', true),
+  (5, 'a0000000-0000-4000-8000-000000000012', false),
+  (6, 'a0000000-0000-4000-8000-000000000015', false);
+
+-- ─── Joueurs ────────────────────────────────────────────────
+-- 30 comptes : plus d'une page (20) dans la liste admin.
+-- pseudo = prénom_nom sans accents ; email = pseudo@demo.local.
+-- Téléphone suisse (+4179…), absent pour un joueur sur 5.
+INSERT INTO "User"
+  (id, email, pseudo, "passwordHash", "firstName", "lastName", "birthDate", phone, role, "createdAt", "updatedAt")
+SELECT 'b1000000-0000-4000-8000-' || lpad(n::text, 12, '0'),
+       p.pseudo || '@demo.local',
+       p.pseudo,
+       '$argon2id$v=19$m=65536,p=1,t=3$sxT/MqUuCGPZO9QxnQKkRQ$EW6dx14yqn+6/DK5300XLHU9EO6UsgTlMT7HHtSqyIk',
+       f.first, l.last,
+       date '1962-03-14' + n * 397,
+       CASE WHEN n % 5 = 0 THEN NULL ELSE '+4179' || lpad(((n * 7919) % 10000000)::text, 7, '0') END,
+       'USER',
+       now() - (60 - n) * interval '1 day',
+       now()
+FROM generate_series(1, 30) AS n
+CROSS JOIN LATERAL (SELECT (ARRAY[
+  'Camille','Julien','Sarah','Nicolas','Laura','Mathieu','Emma','Antoine','Chloé','Maxime',
+  'Léa','Romain','Inès','Kevin','Manon','Yann','Noémie','Sébastien','Clara','Adrien',
+  'Élodie','Florian','Marie','Damien','Océane','Hugo','Aurélie','Loïc','Pauline','Cédric'])[n] AS first) f
+CROSS JOIN LATERAL (SELECT (ARRAY[
+  'Muller','Favre','Rochat','Bonvin','Perret','Meylan','Gerber','Blanc','Moret','Pittet',
+  'Chevalley','Jaquet','Roth','Dubois','Monnier','Rey','Berset','Cuendet','Fontana','Rossier',
+  'Baumann','Vuille','Gay','Pasche','Steiner','Bovet','Morand','Python','Zufferey','Clerc'])[n] AS last) l
+CROSS JOIN LATERAL (SELECT left(translate(lower(f.first || '_' || l.last),
+  'éèêëàâäîïôöûüç', 'eeeeaaaiioouuc'), 20) AS pseudo) p
+ON CONFLICT (id) DO NOTHING;
+
+-- ─── Staff des casinos de la démo ───────────────────────────
+INSERT INTO "Membership" (id, "userId", "casinoId", role) VALUES
+  ('f0000000-0000-4000-8000-000000000004', 'b1000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000004', 'OWNER'), -- Camille, Genève
+  ('f0000000-0000-4000-8000-000000000005', 'b1000000-0000-4000-8000-000000000002', 'c0000000-0000-4000-8000-000000000004', 'FLOOR'), -- Julien, Genève
+  ('f0000000-0000-4000-8000-000000000006', 'b1000000-0000-4000-8000-000000000003', 'c0000000-0000-4000-8000-000000000004', 'FLOOR'), -- Sarah, Genève
+  ('f0000000-0000-4000-8000-000000000007', 'b1000000-0000-4000-8000-000000000004', 'c0000000-0000-4000-8000-000000000005', 'OWNER'), -- Nicolas, Lausanne
+  ('f0000000-0000-4000-8000-000000000008', 'b1000000-0000-4000-8000-000000000005', 'c0000000-0000-4000-8000-000000000005', 'FLOOR')  -- Laura, Lausanne
+ON CONFLICT (id) DO NOTHING;
+
+-- ─── Soirée en cours ────────────────────────────────────────
+-- Joueurs 6 à 25 : SEATED, places 1 à 4 des 5 tables ouvertes (siège OCCUPIED).
+-- Joueurs 26 à 30 : CONFIRMED, arrivée dans 1 à 3 h, place 6 d'une table ouverte.
+-- Une seule réservation active par joueur et par place : les index partiels passent.
+-- Buy-in payé : entre 50 et 150 BB, en centimes.
+CREATE TEMP TABLE demo_tonight ON COMMIT DROP AS
+SELECT n,
+       'b1000000-0000-4000-8000-' || lpad(n::text, 12, '0') AS user_id,
+       t.id AS table_id,
+       CASE WHEN n <= 25 THEN (n - 6) / 5 + 1 ELSE 6 END AS seat_number,
+       CASE WHEN n <= 25 THEN 'SEATED' ELSE 'CONFIRMED' END AS status,
+       CASE WHEN n <= 25 THEN now() - ((20 + (n * 37) % 150) * interval '1 minute')
+            ELSE now() + ((1 + n % 3) * interval '1 hour') END AS arrival_at
+FROM generate_series(6, 30) AS n
+JOIN demo_tables t ON t.tonight AND t.idx = (n - 6) % 5;
+
+INSERT INTO "Reservation"
+  (id, "userId", "seatId", status, "arrivalAt", "seatedAt", "createdAt", "updatedAt")
+SELECT pg_temp.seed_uuid('tonight-' || d.n), d.user_id, s.id, d.status::"ReservationStatus",
+       d.arrival_at,
+       CASE WHEN d.status = 'SEATED' THEN d.arrival_at + interval '5 minutes' END,
+       d.arrival_at - interval '1 day', now()
+FROM demo_tonight d
+JOIN "Seat" s ON s."tableId" = d.table_id AND s."seatNumber" = d.seat_number
+ON CONFLICT (id) DO NOTHING;
+
+UPDATE "Seat" s SET status = 'OCCUPIED'
+FROM demo_tonight d
+WHERE d.status = 'SEATED' AND s."tableId" = d.table_id AND s."seatNumber" = d.seat_number;
+
+INSERT INTO "Payment"
+  (id, "reservationId", amount, status, "stripePaymentIntentId", "createdAt", "paidAt")
+SELECT pg_temp.seed_uuid('pay-tonight-' || d.n), pg_temp.seed_uuid('tonight-' || d.n),
+       (50 + 5 * (d.n % 21)) * t."bigBlind" * 100, 'SUCCEEDED',
+       'pi_demo_tonight_' || d.n,
+       d.arrival_at - interval '1 day', d.arrival_at - interval '1 day'
+FROM demo_tonight d
+JOIN "PokerTable" t ON t.id = d.table_id
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO "Notification" (id, "userId", "reservationId", type, params, "createdAt", "readAt")
+SELECT pg_temp.seed_uuid('notif-tonight-' || d.n), d.user_id, pg_temp.seed_uuid('tonight-' || d.n),
+       'RESERVATION_CONFIRMED',
+       jsonb_build_object('tableName', t.name, 'seatNumber', d.seat_number),
+       d.arrival_at - interval '1 day',
+       CASE WHEN d.status = 'SEATED' THEN d.arrival_at END -- les joueurs assis l'ont lue
+FROM demo_tonight d
+JOIN "PokerTable" t ON t.id = d.table_id
+ON CONFLICT (id) DO NOTHING;
+
+-- ─── Historique (14 derniers jours) ─────────────────────────
+-- Environ un soir sur quatre par joueur, arrivée entre 20h et 23h30 (Paris).
+-- COMPLETED en majorité, quelques CANCELLED et NO_SHOW (remboursés).
+-- Statuts terminés : non concernés par les index partiels.
+-- « - 8 hours » : compte en journées casino (début 8h), sinon un seed lancé après
+-- minuit placerait l'historique d = 1 sur la soirée en cours.
+CREATE TEMP TABLE demo_history ON COMMIT DROP AS
+SELECT n, d,
+       'b1000000-0000-4000-8000-' || lpad(n::text, 12, '0') AS user_id,
+       t.id AS table_id,
+       n % 6 + 1 AS seat_number,
+       CASE WHEN (n * d) % 11 = 0 THEN 'NO_SHOW'
+            WHEN (n * d) % 7 = 0 THEN 'CANCELLED'
+            ELSE 'COMPLETED' END AS status,
+       ((date_trunc('day', now() AT TIME ZONE 'Europe/Paris' - interval '8 hours') - d * interval '1 day'
+         + interval '20 hours' + (n % 8) * interval '30 minutes') AT TIME ZONE 'Europe/Paris') AS arrival_at
+FROM generate_series(1, 30) AS n
+CROSS JOIN generate_series(1, 14) AS d
+JOIN demo_tables t ON t.idx = (n * 3 + d) % 7
+WHERE (n + d) % 4 = 0;
+
+INSERT INTO "Reservation"
+  (id, "userId", "seatId", status, "arrivalAt", "seatedAt", "leftAt", "cancelledAt", "createdAt", "updatedAt")
+SELECT pg_temp.seed_uuid('history-' || h.n || '-' || h.d), h.user_id, s.id, h.status::"ReservationStatus",
+       h.arrival_at,
+       CASE WHEN h.status = 'COMPLETED' THEN h.arrival_at + interval '10 minutes' END,
+       CASE WHEN h.status = 'COMPLETED' THEN h.arrival_at + (2 + h.n % 4) * interval '1 hour' END,
+       CASE WHEN h.status = 'CANCELLED' THEN h.arrival_at - interval '20 hours' END,
+       h.arrival_at - interval '2 days', now()
+FROM demo_history h
+JOIN "Seat" s ON s."tableId" = h.table_id AND s."seatNumber" = h.seat_number
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO "Payment"
+  (id, "reservationId", amount, status, "stripePaymentIntentId", "stripeRefundId", "createdAt", "paidAt", "refundedAt")
+SELECT pg_temp.seed_uuid('pay-history-' || h.n || '-' || h.d), pg_temp.seed_uuid('history-' || h.n || '-' || h.d),
+       (50 + 5 * ((h.n + h.d) % 21)) * t."bigBlind" * 100,
+       CASE WHEN h.status = 'COMPLETED' THEN 'SUCCEEDED' ELSE 'REFUNDED' END::"PaymentStatus",
+       'pi_demo_h_' || h.n || '_' || h.d,
+       CASE WHEN h.status <> 'COMPLETED' THEN 're_demo_h_' || h.n || '_' || h.d END,
+       h.arrival_at - interval '2 days',
+       h.arrival_at - interval '2 days',
+       CASE WHEN h.status = 'CANCELLED' THEN h.arrival_at - interval '20 hours'
+            WHEN h.status = 'NO_SHOW' THEN h.arrival_at + interval '30 minutes' END
+FROM demo_history h
+JOIN "PokerTable" t ON t.id = h.table_id
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO "Notification" (id, "userId", "reservationId", type, params, "createdAt", "readAt")
+SELECT pg_temp.seed_uuid('notif-history-' || h.n || '-' || h.d), h.user_id,
+       pg_temp.seed_uuid('history-' || h.n || '-' || h.d), 'RESERVATION_CANCELLED',
+       jsonb_build_object('tableName', t.name, 'seatNumber', h.seat_number),
+       h.arrival_at - interval '20 hours',
+       CASE WHEN h.d > 3 THEN h.arrival_at END -- les plus récentes restent non lues
+FROM demo_history h
+JOIN "PokerTable" t ON t.id = h.table_id
+WHERE h.status = 'CANCELLED'
 ON CONFLICT (id) DO NOTHING;
 
 COMMIT;

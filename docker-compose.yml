@@ -33,7 +33,7 @@ services:
     restart: unless-stopped
   stripe-cli:
     image: stripe/stripe-cli:v1.55.17
-    profiles: ["stripe"]
+    profiles: [ "stripe" ]
     depends_on:
       backend:
         condition: service_healthy
@@ -42,9 +42,7 @@ services:
     environment:
       - STRIPE_API_KEY=${STRIPE_SECRET_KEY}
     command: >
-      listen
-      --events payment_intent.succeeded,payment_intent.payment_failed,charge.refunded
-      --forward-to backend:3000/api/payments/webhook
+      listen --events payment_intent.succeeded,payment_intent.payment_failed,charge.refunded --forward-to backend:3000/api/payments/webhook
     restart: unless-stopped
   frontend:
     build:
@@ -144,6 +142,17 @@ services:
       - DATA_SOURCE_PASS=${METRICS_DB_PASSWORD}
     restart: unless-stopped
     command: [ "--datasource.uri=db:5432/${POSTGRES_DB}?sslmode=disable" ]
+
+  node-exporter:
+    image: prom/node-exporter:v1.13.1
+    read_only: true
+    restart: unless-stopped
+    command:
+      - '--path.rootfs=/host'
+      - '--collector.filesystem.mount-points-exclude=^/(dev|proc|run/credentials/.+|sys|var/lib/docker/.+|var/lib/containers/storage/.+|etc|run)($$|/)'
+      - '--collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|erofs|sysfs|tracefs|tmpfs|ramfs)$$'
+    volumes:
+      - '/:/host:ro'
 
   backup:
     image: postgres:18.6-alpine3.24
