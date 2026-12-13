@@ -1,4 +1,4 @@
-import { useEffect, useState, type SubmitEvent } from "react";
+import { useEffect, useState, type SubmitEvent } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { PublicCasino } from '@transcendence/shared';
@@ -24,7 +24,7 @@ export function AdminCasinosPage() {
 	const [nom, setNom] = useState('');
 	const [ville, setVille] = useState('');
 	const [adresse, setAdresse] = useState('');
-	const [erreurCreation, setErreurCreation] = useState('');
+	const [erreurCreation, setErreurCreation] = useState<string | null>(null);
 	const [envoi, setEnvoi] = useState(false);
 	const [cree, setCree] = useState<PublicCasino | null>(null);
 
@@ -161,7 +161,7 @@ export function AdminCasinosPage() {
 
 			{erreurAction && <Notification variante="erreur">{erreurAction}</Notification>}
 			{erreurChargement && (
-				<Notification variante="erreur">{t('admin.ecranCasinos.aucun')}</Notification>
+				<Notification variante="erreur">{t('admin.ecranCasinos.erreurChargement')}</Notification>
 			)}
 
 			{casinos?.length === 0 && (
@@ -184,7 +184,7 @@ export function AdminCasinosPage() {
 								type="button"
 								variante="secondaire"
 								disabled={enCours === c.id}
-								aria-label={t('admin.ecranCasinos.supprimerQui', {npm: c.name})}
+								aria-label={t('admin.ecranCasinos.supprimerQui', {nom: c.name})}
 								onClick={() => setASupprimer(c)}
 							>
 								{t('admin.ecranCasinos.supprimer')}

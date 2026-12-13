@@ -28,13 +28,3 @@ export function AdminHomePage() {
     </>
   );
 }
-
-// /admin/casinos: reserve a ADMIN
-export function CasinosPage() {
-  const { t } = useTranslation();
-  const user = useCurrentUser();
-  if (!user) return null;
-
-  if (user.role !== 'ADMIN') return <p>{t('admin.accesRefuse')}</p>;
-  return <h1 className="typo-titre-1">{t('admin.casinos')}</h1>;
-}
