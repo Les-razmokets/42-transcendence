@@ -7,7 +7,7 @@ export type NouveauCasino = {
 	address: string;
 };
 
-export function getCasino() {
+export function getCasinos() {
 	return request<PublicCasino[]>('GET', '/casinos?limit=100');
 }
 
