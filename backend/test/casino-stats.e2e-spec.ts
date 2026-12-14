@@ -35,6 +35,8 @@ describe('GET /casinos/:casinoId/stats (e2e)', () => {
   const email = (name: string) => `${prefix}-${name}@test.local`;
   const url = (query = PERIOD, id = casinoId) =>
     `/api/casinos/${id}/stats?${query}`;
+  const exportUrl = (query = PERIOD) =>
+    `/api/casinos/${casinoId}/stats/export?${query}`;
 
   let userCounter = 0;
   const register = async (name: string) => {
@@ -334,6 +336,53 @@ describe('GET /casinos/:casinoId/stats (e2e)', () => {
       expect(text).not.toContain('player');
       expect(text).not.toContain(`pi_${prefix}`);
       expect(text).not.toContain(`re_${prefix}`);
+    });
+  });
+
+  describe('CSV export', () => {
+    it('downloads the same days and figures as the JSON', async () => {
+      const { body } = await staff.get(url()).expect(200);
+      const res = await staff.get(exportUrl()).expect(200);
+
+      expect(res.headers['content-type']).toBe('text/csv; charset=utf-8');
+      expect(res.headers['content-disposition']).toBe(
+        'attachment; filename="stats_2026-11-02_2026-11-04.csv"',
+      );
+      const [header, ...lines] = res.text.split('\r\n');
+      const columns = header.split(',');
+      expect(columns).toEqual(['day', 'reservations', 'collected', 'refunded']);
+      expect(lines).toEqual(
+        body.byDay.map((row: Record<string, unknown>) =>
+          columns.map((column) => row[column]).join(','),
+        ),
+      );
+    });
+
+    it('applies the tableId filter', async () => {
+      const res = await staff
+        .get(exportUrl(`${PERIOD}&tableId=${tableB.id}`))
+        .expect(200);
+
+      expect(res.text.split('\r\n').slice(1)).toEqual([
+        '2026-11-02,0,0,0',
+        '2026-11-03,0,10000,10000',
+        '2026-11-04,1,40000,0',
+      ]);
+    });
+
+    it('an error is plain JSON, not a file', async () => {
+      const res = await staff
+        .get(exportUrl('from=2026-11-05&to=2026-11-04'))
+        .expect(400);
+
+      expect(res.headers['content-type']).toContain('application/json');
+      expect(res.headers['content-disposition']).toBeUndefined();
+    });
+
+    it('401 without a session, 404 for a plain player', async () => {
+      await request(server()).get(exportUrl()).expect(401);
+      const agent = await loggedInAgent('player1');
+      await agent.get(exportUrl()).expect(404);
     });
   });
 
