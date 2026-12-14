@@ -110,7 +110,7 @@ export function AccountPage() {
 								libelleAfficheQr={t('compte.reservations.afficherQr')}
 								libelleAnnuler={t('compte.reservations.annuler')}
 								onAfficherQr={() => setQr(resume)}
-								onAnnuler={() => { setSucces(null); setAAnnuler(resume); }}
+								onAnnuler={p.reservation.status === 'CONFIRMED' ? () => { setSucces(null); setAAnnuler(resume); } : undefined}
 							/>
 						</li>
 					);

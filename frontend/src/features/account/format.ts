@@ -24,7 +24,8 @@ export function trierReservations(paiements: MyPayment[], maintenant: Date) {
     for (const p of paiements) {
         if (!PAYES.includes(p.status))
             continue;
-        const futur = p.reservation.status === 'CONFIRMED' && new Date(p.reservation.arrivalAt) > maintenant;
+        const futur = p.reservation.status === 'SEATED'
+            || (p.reservation.status === 'CONFIRMED' && new Date(p.reservation.arrivalAt) > maintenant);
         if (futur)
             aVenir.push(p);
         else

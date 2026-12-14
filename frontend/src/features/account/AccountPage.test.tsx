@@ -181,6 +181,21 @@ describe('AccountPage : réservations à venir', () => {
     expect(carte.getByRole('button', { name: 'Afficher le QR' })).toBeInTheDocument();
     expect(carte.getByRole('button', { name: 'Annuler' })).toBeInTheDocument();
   });
+
+  it('pour un joueur déjà assis (SEATED) : propose le QR code mais plus l’annulation', async () => {
+    // arrivé à 11h, « maintenant » est midi : l'heure est passée mais il est à table
+    vi.mocked(getMyPayment).mockResolvedValue([
+      paiement({ reservation: 'SEATED', arrivee: new Date(2027, 0, 10, 11, 0) }),
+    ]);
+
+    render(<AccountPage />);
+
+    await screen.findByText('Casino du lac');
+    expect(onglet('À venir')).toHaveAttribute('aria-selected', 'true');
+    const carte = within(cartes()[0]);
+    expect(carte.getByRole('button', { name: 'Afficher le QR' })).toBeInTheDocument();
+    expect(carte.queryByRole('button', { name: 'Annuler' })).not.toBeInTheDocument();
+  });
 });
 
 describe('AccountPage : réservations passées', () => {

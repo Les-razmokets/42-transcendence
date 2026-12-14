@@ -12,6 +12,10 @@ import { AdminHomePage } from '@/features/admin/AdminPages';
 import { ErreurPage } from './features/erreur/ErreurPage';
 import { inscription } from '@/features/auth/api';
 import { LANGUES, CLE_BRUTE, valeur } from '@/test/i18n-outils';
+// Import statique (et non `await import()` dans le test) : charger toute l'app prend ~1 s,
+// et sous la charge de la suite complète ça dépassait parfois le délai de 5 s d'un test.
+// À l'import, la durée ne compte pas dans ce délai.
+import { router as routeurApp } from '@/Routes';
 
 vi.mock('@/features/auth/api', () => ({ inscription: vi.fn(), login: vi.fn() }));
 
@@ -76,9 +80,8 @@ describe("page d'erreur (errorElement)", () => {
     vi.mocked(console.error).mockRestore();
   });
 
-  it('chaque route racine de l’app déclare la page d’erreur', async () => {
-    const { router } = await import('@/Routes');
-    const sansErreur = router.routes.filter((r) => !r.errorElement).map((r) => r.path);
+  it('chaque route racine de l’app déclare la page d’erreur', () => {
+    const sansErreur = routeurApp.routes.filter((r) => !r.errorElement).map((r) => r.path);
     expect(sansErreur).toEqual([]);
   });
 });

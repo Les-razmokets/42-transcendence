@@ -184,6 +184,16 @@ describe('CarteReservation', () => {
       expect(auAnnuler).toHaveBeenCalledTimes(1);
       expect(auAfficher).not.toHaveBeenCalled();
     });
+
+    it('sans onAnnuler (réservation plus annulable, ex. joueur assis) : garde seulement « Afficher le QR »', () => {
+      renderCarte({ onAnnuler: undefined });
+
+      const action = screen.getByRole('article').querySelector(`.${styles.action}`) as HTMLElement;
+
+      expect(within(action).getAllByRole('button')).toHaveLength(1);
+      expect(within(action).getByRole('button', { name: 'Afficher le QR' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Annuler' })).not.toBeInTheDocument();
+    });
   });
 
   describe('réservation passée', () => {

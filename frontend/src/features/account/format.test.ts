@@ -54,6 +54,20 @@ describe('trierReservations', () => {
     expect(trierReservations([p], maintenant).passees).toEqual([p]);
   });
 
+  it('met une réservation SEATED future dans « à venir »', () => {
+    const p = paiement({}, { status: 'SEATED' });
+    const { aVenir, passees } = trierReservations([p], maintenant);
+    expect(aVenir).toEqual([p]);
+    expect(passees).toHaveLength(0);
+  });
+
+  it('garde une réservation SEATED dans « à venir » même si l’heure d’arrivée est passée : le joueur est à table', () => {
+    const p = paiement({}, { status: 'SEATED', arrivalAt: '2026-12-12T17:00:00.000Z' });
+    const { aVenir, passees } = trierReservations([p], maintenant);
+    expect(aVenir).toEqual([p]);
+    expect(passees).toHaveLength(0);
+  });
+
   it('ignore les paiements jamais aboutis (PENDING, FAILED)', () => {
     const { aVenir, passees } = trierReservations(
       [paiement({ status: 'PENDING' }), paiement({ status: 'FAILED' })],
