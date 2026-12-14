@@ -1,0 +1,135 @@
+import { useEffect, useState, type SubmitEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+import { type AdminUser, type AdminUsersPage as PageUtilisateurs } from '@transcendence/shared';
+import { Badge, Bouton, ChampSaisie, Notification } from '@/design-system';
+import { useCurrentUser } from '../useCurrentUser';
+import { getUsers, PAR_PAGE } from './api';
+import styles from './Users.module.css';
+
+export function AdminUsersPage() {
+	const {t} = useTranslation();
+	const user = useCurrentUser();
+
+	const [page, setPage] = useState(1);
+	const [recherche, setRecherche] = useState('');
+
+	const [saisie, setSaisie] = useState('');
+
+	const [donnees, setDonnees] = useState<PageUtilisateurs | null>(null);
+	const [erreurChargement, setErreurChargement] = useState(false);
+
+	const estAdmin = user?.role === 'ADMIN';
+
+	useEffect(() => {
+		if (!estAdmin)
+			return;
+		let annule = false;
+
+		async function charger() {
+			try {
+				const resultat = await getUsers(page, recherche);
+				if (!annule) {
+					setDonnees(resultat);
+					setErreurChargement(false);
+				}
+			}
+			catch {
+				if (!annule)
+					setErreurChargement(true);
+			}
+		}
+
+		charger();
+		return () => {annule = true;};
+	}, [estAdmin, page, recherche]);
+
+	if (!user)
+		return null;
+	if (!estAdmin)
+		return <p>{t('admin.accesRefuse')}</p>;
+
+	function rechercher(ev: SubmitEvent<HTMLFormElement>) {
+		ev.preventDefault();
+		setRecherche(saisie.trim());
+		setPage(1);
+	}
+
+	function effacer() {
+		setSaisie('');
+		setRecherche('');
+		setPage(1);
+	}
+
+	const pages = donnees ? Math.max(1, Math.ceil(donnees.total / PAR_PAGE)) : 1;
+
+	return (
+		<section className={styles.page}>
+			<h1 className="typo-titre-1">{t('admin.utilisateurs')}</h1>
+			<form className={styles.recherche} onSubmit={rechercher} role="search">
+				<ChampSaisie
+					libelle={t('admin.ecranUtilisateurs.recherche')}
+					type="search"
+					autoComplete="off"
+					value={saisie}
+					onChange={(e) => setSaisie(e.target.value)}
+				/>
+				<Bouton type="submit">{t('admin.ecranUtilisateurs.rechercher')}</Bouton>
+				{recherche && (
+					<Bouton
+						type="submit"
+						variante="secondaire"
+						onClick={effacer}
+					>
+						{t('admin.ecranUtilisateurs.effacer')}
+					</Bouton>
+				)}
+			</form>
+
+			{erreurChargement && (
+				<Notification variante="erreur">{t('admin.ecranUtilisateurs.erreurChargement')}</Notification>
+			)}
+
+			{donnees?.items.length === 0 && (
+				<p className="typo-texte-base">
+					{recherche
+					? t('admin.ecranUtilisateurs.aucunResultat', {recherche})
+					: t('admin.ecranUtilisateurs.aucun')}
+				</p>
+			)}
+
+			{donnees && donnees.items.length > 0 && (
+				<ul className={styles.liste}>
+					{donnees.items.map((u: AdminUser) => (
+						<li key={u.id} className={styles.ligne}>
+							<div className={styles.info}>
+								<span className="typo-texte-fort">
+									{u.pseudo}
+									{u.id === user.id && ` ${t('admin.ecranUtilisateurs.toi')}`}
+								</span>
+								<span className={`${styles.secondaire} typo-texte-petit`}>
+									{u.firstName} {u.lastName} {u.email}
+								</span>
+							</div>
+							<Badge variante={u.role === 'ADMIN' ? 'info' : 'neutre'}>
+								{t(`admin.ecranUtilisateurs.role.?${u.role}`)}
+							</Badge>
+						</li>
+					))}
+				</ul>
+			)}
+
+			{pages > 1 && (
+				<nav className={styles.pagination} aria-label={t('admin.ecranUtilisateurs.pagination')}>
+					<Bouton
+						type="button"
+						variante="secondaire"
+						disabled={page >= pages}
+						onClick={() => setPage((p) => p + 1)}
+					>
+						{t('admin.ecranUtilisateurs.suivante')}
+					</Bouton>
+				</nav>
+			)}
+		</section>
+	);
+}

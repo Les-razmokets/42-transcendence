@@ -8,10 +8,10 @@ export function getUsers(page: number, recherche: string) {
 
 	if (recherche)
 		params.set('search', recherche);
-	return request<AdminUsersPage>('GET', `/admin/users?/${params}`);
+	return request<AdminUsersPage>('GET', `/admin/users?${params}`);
 }
 
-export function updateUsers(id: string, modifications: AdminUserUpdate) {
+export function updateUser(id: string, modifications: AdminUserUpdate) {
 	return request<AdminUser>('PATCH', `/admin/users/${encodeURIComponent(id)}`, modifications);
 }
 

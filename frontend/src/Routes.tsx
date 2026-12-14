@@ -23,6 +23,7 @@ import {
   AdminHomePage,
   CasinosPage,
 } from './features/admin/AdminPages';
+import { AdminUsersPage } from './features/admin/users/AdminUsersPage';
 
 export const router = createBrowserRouter([
   {
@@ -64,6 +65,7 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <AdminHomePage /> },
           { path: 'casinos', element: <CasinosPage /> },
+          { path: 'users', element: <AdminUsersPage /> },
           {
             path: 'casinos/:casinoId',
             element: <CasinoLayout />,
