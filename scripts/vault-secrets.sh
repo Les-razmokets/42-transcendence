@@ -3,10 +3,10 @@
 ask() {
 	printf '%s : ' "$1" >&2
 	stty -echo
-	read -r value
+	IFS= read -r value
 	stty echo
 	printf '\n' >&2
-	echo "$value"
+	printf '%s\n' "$value"
 }
 
 STRIPE_SECRET_KEY=$(ask "STRIPE_SECRET_KEY")
@@ -20,6 +20,11 @@ FORTY_TWO_SECRET=$(ask "FORTY_TWO_SECRET")
 
 GRAFANA_ADMIN_PASSWORD=$(ask "GRAFANA_ADMIN_PASSWORD")
 [ -z "$GRAFANA_ADMIN_PASSWORD" ] && { echo "Error: GRAFANA_ADMIN_PASSWORD is empty" >&2; exit 1; }
+case "$GRAFANA_ADMIN_PASSWORD" in
+	@*) echo "Error: GRAFANA_ADMIN_PASSWORD can't start with @" >&2;
+	exit 1 ;;
+esac
+
 
 TOKEN=$(vault write -field=token auth/approle/login role_id="$(cat /vault/approle/admin/role_id)" secret_id="$(cat /vault/approle/admin/secret_id)") || { echo "Error: impossible to connect admin" >&2; exit 1; }
 if [ -z "$TOKEN" ]; then

@@ -18,7 +18,7 @@ flowchart LR
     approle -.->|ticket suivant| svc[services]
 ```
 
-- **vault** est le serveur, en mode serveur (pas en mode dev). Il range ses données, chiffrées, dans le volume `vault-data` (stockage `raft`). Aucun port n'est publié : on ne le joint que depuis le réseau Docker, sur `http://vault:8200`. L'interface web est activée (`ui = true`) mais injoignable depuis la machine.
+- **vault** est le serveur, en mode serveur (pas en mode dev). Il range ses données, chiffrées, dans le volume `vault-data` (stockage `raft`). Aucun port n'est publié : les conteneurs le joignent sur `http://vault:8200`. L'interface web est activée (`ui = true`). Avec Docker rootless ou Docker Desktop, elle est injoignable depuis la machine. Avec Docker rootful sous Linux, la machine peut joindre directement l'adresse IP du conteneur.
 - **vault-init** est un petit conteneur, avec la même image. Il lance `scripts/vault-init.sh`. Au premier lancement, il initialise et configure Vault, puis génère les secrets internes. Ensuite, il reste allumé et redescelle Vault si besoin. `make vault-secrets` tourne aussi dans ce conteneur.
 
 **Scellé ou descellé ?** Au démarrage, Vault est scellé : il a ses données, mais pas la clé pour les déchiffrer. Le descellement lui donne cette clé, qu'il garde en mémoire. Chaque redémarrage du conteneur `vault` le rescelle.
@@ -47,16 +47,17 @@ flowchart LR
 
 `vault operator init -status` renvoie `2` (pas initialisé). Le script fait alors, dans cet ordre :
 
-1. `vault operator init` avec 1 clé et un seuil de 1. La sortie est gardée dans une variable : la clé et le root token n'apparaissent jamais dans les logs.
-2. La clé est écrite **tout de suite** dans `key-vault`, en `600` (grâce à `umask 077`). Si le script plante plus loin, la clé n'est pas perdue.
-3. Premier descellement.
-4. Attente que Vault soit **actif** : le script interroge `/v1/sys/health` chaque seconde, jusqu'à recevoir `200`, pendant 15 s au plus.
-5. Activation du KV v2 sur `secret/`.
-6. Activation d'AppRole.
-7. Pour chaque fichier de `infra/vault/policies/` : la policy, le rôle AppRole du même nom, puis le `role_id` et le `secret_id`, écrits dans le volume `approle-<nom>`.
-8. Génération des secrets internes, écrits directement dans Vault (voir [Les secrets](#les-secrets)).
-9. Révocation du root token.
-10. Écriture du fichier témoin `cookie_file` dans `key-vault`. Il prouve que la configuration est allée jusqu'au bout.
+1. Suppression d'un éventuel ancien fichier témoin, reste d'une installation précédente. Exemple : `vault-data` a été effacé, mais pas `key-vault`. Sans ça, si la nouvelle configuration échouait, l'ancien témoin ferait croire qu'elle a réussi.
+2. `vault operator init` avec 1 clé et un seuil de 1. La sortie est gardée dans une variable : la clé et le root token n'apparaissent jamais dans les logs.
+3. La clé est écrite **tout de suite** dans `key-vault`, en `600` (grâce à `umask 077`). Si le script plante plus loin, la clé n'est pas perdue.
+4. Premier descellement.
+5. Attente que Vault soit **actif** : le script interroge `/v1/sys/health` chaque seconde, jusqu'à recevoir `200`, pendant 15 s au plus.
+6. Activation du KV v2 sur `secret/`.
+7. Activation d'AppRole.
+8. Pour chaque fichier de `infra/vault/policies/` : la policy, le rôle AppRole du même nom, puis le `role_id` et le `secret_id`, écrits dans le volume `approle-<nom>`.
+9. Génération des secrets internes, écrits directement dans Vault (voir [Les secrets](#les-secrets)).
+10. Révocation du root token.
+11. Écriture du fichier témoin `cookie_file` dans `key-vault`. Il prouve que la configuration est allée jusqu'au bout.
 
 Chaque étape est vérifiée : si l'une échoue, le script s'arrête avec un message qui dit laquelle.
 
@@ -74,7 +75,7 @@ Chaque étape est vérifiée : si l'une échoue, le script s'arrête avec un mes
 `vault operator init -status` renvoie `0` (déjà initialisé). Le script vérifie seulement que le fichier témoin existe :
 
 - s'il existe, il passe directement à la boucle de descellement ;
-- s'il manque, une initialisation précédente s'est arrêtée en route. Vault est initialisé mais pas configuré, et le root token est perdu. Le script s'arrête avec `Error: vault init failed, use <make re>` (voir [Pièges connus](#pièges-connus)).
+- s'il manque, une initialisation précédente s'est arrêtée en route. Vault est initialisé mais pas configuré, et le root token est perdu. Le script s'arrête avec `Error: vault init failed, see docs/vault.md 'Repartir de zero'` (voir [Pièges connus](#pièges-connus)).
 
 ### La boucle de descellement
 
@@ -127,7 +128,7 @@ gen() { head -c 32 /dev/urandom | base64 | tr -d '/+=\n'; }
 make vault-secrets
 ```
 
-Le script se connecte avec le rôle `admin` et demande les 4 secrets externes, un par un. Ce qu'on tape ne s'affiche pas. Il écrit ensuite les secrets, puis révoque son token.
+Le script demande les 4 secrets externes, un par un. Ce qu'on tape ne s'affiche pas. Il se connecte ensuite avec le rôle `admin`, écrit les secrets, puis révoque son token.
 
 À lancer :
 
@@ -138,7 +139,10 @@ Le script se connecte avec le rôle `admin` et demande les 4 secrets externes, u
 `make` ne le lance pas : le démarrage reste une seule commande, sans saisie.
 
 - **Saisie masquée** : la fonction `ask()` coupe l'écho du terminal (`stty -echo`) pendant la saisie. La question s'affiche sur la sortie d'erreur, car la sortie standard est capturée par `$(ask ...)`.
-- **Valeur vide refusée** : le script s'arrête avant d'écrire quoi que ce soit.
+- **Valeur vide refusée** : le script s'arrête avant de se connecter, donc avant d'écrire quoi que ce soit.
+- **Espaces gardés** : `IFS= read -r` lit la valeur telle quelle. Sans `IFS=`, `read` supprimerait les espaces en début et en fin de valeur.
+- **Pas de `@` en tête du mot de passe Grafana** : la CLI de Vault lit une valeur `@chemin` comme le contenu du fichier `chemin`. Les 3 autres clés ont un préfixe fixe (`sk_`, `whsec_`, `s-s4t2ud-`).
+- **Erreur d'écriture** : le script révoque son token avant de s'arrêter.
 - **`put` ou `patch`** : `secret/stripe` et `secret/grafana` sont écrits avec `kv put`, qui remplace tout le chemin. Ils n'ont qu'une clé, et seul ce script les écrit. `secret/backend` est complété avec `kv patch`, qui ajoute des clés sans toucher aux autres : un `put` effacerait `JWT_SECRET` et `OAUTH_PENDING_SECRET`.
 - **Versions** : chaque écriture crée une nouvelle version du chemin (KV v2). Après un premier `make vault-secrets`, `secret/backend` est en version 2.
 - **Pas de `-T`** dans la cible du Makefile : `-T` empêche Docker de donner un terminal au conteneur, et `stty` en a besoin. La cible ne passe pas non plus par `spin`, qui envoie la sortie dans un fichier : les questions ne s'afficheraient pas.
@@ -166,7 +170,7 @@ Les policies des services sont en lecture seule (`read`). Seul `admin` peut écr
 | `grafana` | Lit `secret/grafana` |
 | `postgres-exporter` | Lit `secret/metrics-db` |
 | `stripe-cli` | Lit `secret/stripe` |
-| `admin` | Écrit dans tout `secret/` (`create`, `update`, `patch`), **sans pouvoir lire** |
+| `admin` | Écrit dans `secret/stripe`, `secret/grafana`, `secret/backend` (`create`, `update`, `patch`), **sans pouvoir lire** |
 
 Deux règles de nommage :
 
@@ -197,7 +201,7 @@ Avec le KV v2, les données sont sous `secret/data/`. Dans les fichiers `.hcl`, 
 |---|---|---|
 | Garder le root token | Simple | Tous les droits, sans limite de temps. La doc de Vault demande de le révoquer |
 | Recréer un root token avec `generate-root` | Le root token n'existe que le temps de l'opération | Depuis Vault 2.x, l'endpoint demande déjà un token. Le rouvrir (`enable_unauthenticated_access`) exposerait un endpoint sans authentification |
-| **Rôle AppRole `admin`, en écriture seule** | Si ses identifiants sont volés, aucun secret n'est lisible | Il peut quand même remplacer un secret |
+| **Rôle AppRole `admin`, en écriture seule, sur ses 3 chemins** | Si ses identifiants sont volés, aucun secret n'est lisible | Il peut quand même remplacer les secrets de ces 3 chemins |
 
 Son volume `approle-admin` n'est monté que dans `vault-init`, qui détient déjà la clé de descellement : il n'ajoute pas de nouvelle cible.
 
@@ -213,7 +217,7 @@ Son volume `approle-admin` n'est monté que dans `vault-init`, qui détient déj
 
 **Mode serveur et `raft`.** Le mode dev garde tout en mémoire et démarre déjà descellé : il ne convient qu'aux essais. `disable_mlock = true` suit la doc de Vault, qui le recommande fortement avec le stockage `raft`.
 
-**Pourquoi Vault, si Compose sait déjà limiter les variables par service ?** Les variables d'environnement sont lisibles en clair dans `.env` et avec `docker inspect`. Dans Vault, les secrets sont chiffrés sur le disque, un token volé peut être révoqué ou expirer, et chaque service n'obtient que ses chemins.
+**Pourquoi Vault, si Compose sait déjà limiter les variables par service ?** Les variables d'environnement sont lisibles en clair dans `.env` et avec `docker inspect`. Dans Vault, les secrets sont chiffrés sur le disque, chaque service n'obtient que ses chemins, et un token finit par expirer. Ici, au bout de 32 jours au plus : c'est la durée par défaut, et aucun rôle ne la réduit encore (voir [Limites et suite](#limites-et-suite)).
 
 ## Fonctionne en root et en rootless
 
@@ -327,9 +331,10 @@ Se connecter comme au test 5, avec `admin` à la place de `grafana`. Puis :
 
 ```bash
 docker compose exec -T -e VAULT_TOKEN="$TOKEN" vault-init vault kv get secret/backend
+docker compose exec -T -e VAULT_TOKEN="$TOKEN" vault-init vault kv put secret/db test=1
 ```
 
-**Vérification :** `permission denied`. Le test 6 a déjà montré que `admin` peut écrire. Révoquer ensuite le token, comme au test 5.
+**Vérification :** `permission denied` pour les deux. `admin` ne lit rien, et n'écrit que dans ses 3 chemins. Le test 6 a déjà montré qu'il peut y écrire. Révoquer ensuite le token, comme au test 5.
 
 ## Ajouter un secret
 
@@ -339,7 +344,7 @@ Pour choisir le chemin, suivre la règle de nommage de [Qui lit quoi](#qui-lit-q
 
 1. Dans `scripts/vault-secrets.sh`, ajouter la saisie avec `ask`, et son test `[ -z ]`.
 2. Ajouter son écriture : `kv patch` s'il rejoint un chemin qui a déjà des clés, `kv put` s'il a un chemin à lui.
-3. Si c'est un nouveau chemin, le donner en lecture aux policies des services concernés, puis [repartir de zéro](#repartir-de-zéro) : les policies ne sont écrites qu'au premier lancement.
+3. Si c'est un nouveau chemin, le donner en écriture dans `admin.hcl` et en lecture aux policies des services concernés. Puis [repartir de zéro](#repartir-de-zéro) : les policies ne sont écrites qu'au premier lancement.
 4. Lancer `make vault-secrets`.
 
 **Un secret interne :**
@@ -375,8 +380,13 @@ Vault est alors réinitialisé : nouvelle clé, nouveaux identifiants pour chaqu
 - **`local node not active but active cluster node not found`** (code 500) : une écriture est partie avant que Vault soit actif (voir [Premier lancement](#premier-lancement)). D'où l'attente d'un `200` sur `/v1/sys/health` après le descellement. Sur une machine rapide, l'erreur peut ne jamais apparaître : c'est une course de vitesse.
 - **`wget: server returned error: HTTP/1.1 429 Too Many Requests`** dans les logs de `vault-init` : ce n'est pas une erreur. Vault utilise ce code pour dire « en standby ».
 - **`Error: healthcheck after unseal`** : Vault n'est toujours pas actif 15 s après le descellement. Regarder `docker compose logs vault`.
-- **Initialisation interrompue** : `vault-init` redémarre en boucle avec `Error: vault init failed, use <make re>`. Le root token est perdu et Vault n'est pas configuré : il faut repartir de zéro. Préférer la commande de [Repartir de zéro](#repartir-de-zéro) à `make re`, qui efface aussi la base.
-- **Clé perdue** : `Error key lost remove volume and restart vault contener` en boucle. Vault est initialisé, mais `key-vault` est vide (volume supprimé à la main, par exemple). Sans la clé, Vault ne peut plus jamais être descellé : repartir de zéro.
+- **`Error: vault init failed, see docs/vault.md 'Repartir de zero'`** en boucle : Vault est initialisé, mais le fichier témoin manque. Deux causes possibles :
+  - une initialisation s'est interrompue : le root token est perdu et Vault n'est pas configuré ;
+  - le volume `key-vault` a été supprimé : la clé est partie avec le témoin, et Vault ne pourra plus jamais être descellé.
+
+  Dans les deux cas, il faut [repartir de zéro](#repartir-de-zéro). Préférer cette commande à `make re`, qui efface aussi la base.
+- **`Error key lost remove volume and restart vault contener`** en boucle : le témoin existe, mais le fichier de clé est vide ou absent. Sans la clé, Vault ne peut plus jamais être descellé : repartir de zéro.
+- **Une valeur qui commence par `@`** est lue par la CLI de Vault comme un chemin de fichier. `vault-secrets.sh` refuse donc un mot de passe Grafana qui commence par `@`.
 - **`kv put` remplace tout le chemin.** Pour ajouter une clé à un chemin qui en a déjà, il faut `kv patch`. `patch` demande la capability `patch`, et un chemin qui existe déjà.
 - **`make vault-secrets` a besoin d'un terminal.** Il échoue dans un script, en CI, ou avec `exec -T`.
 - **Modifier un fichier `.hcl` ne change rien** sur un Vault déjà initialisé : les policies ne sont écrites qu'au premier lancement.
@@ -393,13 +403,17 @@ Vault est alors réinitialisé : nouvelle clé, nouveaux identifiants pour chaqu
 - **Les services ne lisent pas encore Vault.** Chaque volume `approle-<service>` devra être monté en lecture seule dans son service. Les fichiers appartiennent à root, en `600` : le service qui les lit devra en avoir le droit. `DATABASE_URL` devra être reconstruite à partir de `secret/db`. Ensuite seulement, on pourra retirer les secrets du `.env`.
 - **Le mot de passe de la base ne correspondra pas.** Postgres ne lit `POSTGRES_PASSWORD` qu'à la création de son volume. Le mot de passe généré dans Vault sera différent de celui d'une base existante : il faudra recréer la base, ou changer le mot de passe dans Postgres.
 - **Pas de TLS** (`tls_disable = true`) : les échanges avec Vault passent en clair sur le réseau Docker. Il faudra un certificat valable pour le nom `vault`, que chaque client devra reconnaître.
+- **Un réseau Docker dédié à Vault**, avec seulement `vault`, `vault-init` et ses clients. Aujourd'hui, Vault est sur le réseau `default` du compose : tous les conteneurs peuvent le joindre.
+- **Des TTL courts sur les rôles AppRole** (`token_ttl`, `token_max_ttl`), pour qu'un token volé expire vite.
 
 Limites connues :
 
 - Quelqu'un qui a accès à Docker sur la machine peut lire tous les volumes, donc la clé de descellement et tous les identifiants.
+- **Personne ne peut administrer Vault après l'init.** Le root token est révoqué, et `admin` n'écrit que des secrets. Personne ne peut donc révoquer un token, changer une policy ou activer l'audit. Un token AppRole reste valable jusqu'à 32 jours (durée par défaut). En cas de fuite, la seule parade est de repartir de zéro.
+- La clé de descellement passe en argument de `vault operator unseal`. Pendant cette commande, elle est visible dans la liste des processus de la machine.
 - **Les secrets sont à deux endroits** : dans Vault, et dans le `.env` que les services lisent encore. Changer une clé avec `make vault-secrets` ne change pas le `.env`.
 - `make vault-secrets` redemande les 4 valeurs à chaque fois : on ne peut pas en changer une seule.
-- Le rôle `admin` ne lit rien, mais peut remplacer n'importe quel secret.
+- Le rôle `admin` ne lit rien, mais peut remplacer les secrets de `secret/stripe`, `secret/grafana` et `secret/backend`, `JWT_SECRET` compris.
 - Pendant un `vault kv put`, la valeur passe en argument de la commande. Quelqu'un qui a accès à la machine pourrait la voir un instant dans la liste des processus. Il a de toute façon déjà accès à Docker, donc à tout.
 - Les `secret_id` n'expirent pas et n'ont pas de limite d'usage.
 - Pendant les 10 s qui suivent un redémarrage de `vault`, il reste scellé : aucun service ne peut lire de secret.

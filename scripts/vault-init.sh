@@ -22,13 +22,14 @@ fi
 
 if [ "$code" -eq 0 ]; then
 	if [ ! -f /vault/file/cookie_file ]; then
-		echo "Error: vault init failed, use <make re>" >&2
+		echo "Error: vault init failed, see docs/vault.md 'Repartir de zero'" >&2
 		exit 1
 	fi
 fi
 
 
 if [ "$code" -eq 2 ]; then
+	rm -f /vault/file/cookie_file
 	INIT=$(vault operator init -key-shares=1 \
 		 -key-threshold=1)
 	UNSEAL_KEY=$(echo "$INIT" | grep "Unseal Key 1" | awk '{print $4}')
