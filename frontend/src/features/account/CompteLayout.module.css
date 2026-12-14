@@ -1,0 +1,17 @@
+.page {
+    display: grid;
+    grid-template-columns: 296px 1fr;
+    align-items: start;
+    gap: var(--espace-40);
+    box-sizing: border-box;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: var(--espace-40) var(--espace-24);
+}
+
+@media (max-width: 768px) {
+    .page {
+        grid-template-columns: 1fr;
+        padding: var(--espace-24) var(--espace-16);
+    }
+}

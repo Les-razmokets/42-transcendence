@@ -3,12 +3,13 @@ import { Link, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Logo, Bandes, ChampSaisie, Bouton, Notification } from "@/design-system";
 import { ApiError } from "@/lib/api";
+import { SelecteurLangue } from "@/lib/SelecteurLangue";
 import { inscription, type DonneeInscription } from "./api";
 import { estMajeur } from "./validation";
 import { OAUTH_PSEUDO_PREFIX, PSEUDO_MAX_LEN, PSEUDO_PATTERN } from "@transcendence/shared";
 import styles from "./LoginPage.module.css";
 
-type Erreurs = Partial<Record<keyof DonneeInscription, string>>;
+type Erreurs = Partial<Record<keyof DonneeInscription | 'confirmation', string>>;
 
 const REGEX_MOT_DE_PASSE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[-#!$@£%^&*()_+|~=`{}[\]:";'<>?,./\\ ]).{8,128}$/;
 
@@ -21,6 +22,7 @@ export function RegisterPage() {
     const [champs, setChamps] = useState<DonneeInscription>({
         prenom: '', nom: '', pseudo: '', email: '', motDePasse: '', dateNaissance: '',
     });
+    const [confirmation, setConfirmation] = useState('');
     const [erreurs, setErreurs] = useState<Erreurs>({});
     const [erreurServeur, setErreurServeur] = useState<string | null>(null);
     const [envoi, setEnvoi] = useState(false);
@@ -44,6 +46,8 @@ export function RegisterPage() {
             e.email = t('inscription.erreurEmail');
         if (!REGEX_MOT_DE_PASSE.test(champs.motDePasse))
             e.motDePasse = t('inscription.erreurMotDePasse');
+        if (confirmation !== champs.motDePasse)
+            e.confirmation = t('inscription.erreurConfirmation');
         if (!champs.dateNaissance)
             e.dateNaissance = t('inscription.erreurObligatoire');
         else if (!estMajeur(champs.dateNaissance))
@@ -74,7 +78,7 @@ export function RegisterPage() {
             else if (err instanceof ApiError && err.status === 429)
                 setErreurServeur(t('inscription.erreurTropDeTentatives'));
             else if (err instanceof ApiError && err.status === 400)
-                setErreurServeur(err.message);
+                setErreurServeur(t('inscription.erreurDonnees'));
             else
                 setErreurServeur(t('inscription.erreurServeur'));
         } finally {
@@ -84,6 +88,9 @@ export function RegisterPage() {
 
     return (
         <div className={styles.page}>
+            <div className={styles.langue}>
+                <SelecteurLangue/>
+            </div>
             <form className={styles.formulaire} onSubmit={envoyer} noValidate>
                 <Logo variante="xl"/>
                 <Bandes variante="epaisse"/>
@@ -132,6 +139,14 @@ export function RegisterPage() {
                     value={champs.motDePasse}
                     onChange={(e) => modifier('motDePasse', e.target.value)}
                     erreur={erreurs.motDePasse}
+                />
+                <ChampSaisie
+                    libelle={t('inscription.confirmation')}
+                    type="password"
+                    autoComplete="new-password"
+                    value={confirmation}
+                    onChange={(e) => setConfirmation(e.target.value)}
+                    erreur={erreurs.confirmation}
                 />
                 <ChampSaisie
                     libelle={t('inscription.dateNaissance')}

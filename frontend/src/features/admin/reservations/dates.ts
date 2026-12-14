@@ -1,11 +1,7 @@
+import { getLocale } from "@/lib/format";
+
 const FUSEAU = 'Europe/Paris';
 const HEURE_FERMETURE = 5;
-
-const formatHeure = new Intl.DateTimeFormat('fr-ch', {
-	timeZone: FUSEAU,
-	hour: '2-digit',
-	minute: '2-digit',
-});
 
 const formatParties = new Intl.DateTimeFormat('en-CA', {
 	timeZone: FUSEAU,
@@ -17,6 +13,11 @@ const formatParties = new Intl.DateTimeFormat('en-CA', {
 });
 
 export function formaterHeure(iso: string): string {
+	const formatHeure = new Intl.DateTimeFormat(getLocale(), {
+		timeZone: FUSEAU,
+		hour: '2-digit',
+		minute: '2-digit',
+	});
 	return formatHeure.format(new Date(iso));
 }
 

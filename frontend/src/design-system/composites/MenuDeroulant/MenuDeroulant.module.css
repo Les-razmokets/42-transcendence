@@ -21,3 +21,8 @@
     background: var(--fond-surface);
     box-shadow: var(--ombre-carte);
 }
+
+.haut {
+    top: auto;
+    bottom: calc(100% + var(--espace-8));
+}
