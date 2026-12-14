@@ -933,11 +933,11 @@ describe('PaymentsService.handleWebhookEvent', () => {
   });
 });
 
-// History routes: only the Prisma queries are checked (shape, filters, totals).
+// History routes: Prisma queries (shape, filters) and totals of the listed items.
 describe('PaymentsService history', () => {
   const CASINO_ID = 'casino-1';
   const prisma = {
-    payment: { findMany: jest.fn(), groupBy: jest.fn(), aggregate: jest.fn() },
+    payment: { findMany: jest.fn() },
   };
   let service: PaymentsService;
 
@@ -972,18 +972,14 @@ describe('PaymentsService history', () => {
   });
 
   describe('findForCasino', () => {
-    const groups = (rows: Array<[PaymentStatus, number | null]>) =>
-      prisma.payment.groupBy.mockResolvedValue(
-        rows.map(([status, amount]) => ({ status, _sum: { amount } })),
-      );
-
-    const pendingRefunds = (amount: number | null) =>
-      prisma.payment.aggregate.mockResolvedValue({ _sum: { amount } });
+    const payment = (
+      status: PaymentStatus,
+      amount: number,
+      stripeRefundId: string | null = null,
+    ) => ({ status, amount, stripeRefundId });
 
     beforeEach(() => {
       prisma.payment.findMany.mockResolvedValue([]);
-      groups([]);
-      pendingRefunds(null);
     });
 
     const whereOf = () => prisma.payment.findMany.mock.calls[0][0].where;
@@ -998,18 +994,19 @@ describe('PaymentsService history', () => {
       });
     });
 
-    it('list and totals use the very same where', async () => {
-      await service.findForCasino(CASINO_ID, {
+    it('filters on the status; totals cover the listed items only', async () => {
+      prisma.payment.findMany.mockResolvedValue([
+        payment(PaymentStatus.REFUNDED, 50000, 're_1'),
+      ]);
+
+      const result = await service.findForCasino(CASINO_ID, {
         status: PaymentStatus.REFUNDED,
         from: '2026-12-01',
       });
 
-      expect(prisma.payment.groupBy).toHaveBeenCalledWith({
-        by: ['status'],
-        where: whereOf(),
-        _sum: { amount: true },
-      });
       expect(whereOf().status).toBe(PaymentStatus.REFUNDED);
+      expect(prisma.payment.findMany).toHaveBeenCalledTimes(1);
+      expect(result.totals).toEqual({ collected: 50000, refunded: 50000 });
     });
 
     // Review fix: casino days (05:00 Paris = 04:00Z in winter), like the floor.
@@ -1045,16 +1042,15 @@ describe('PaymentsService history', () => {
         }),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(prisma.payment.findMany).not.toHaveBeenCalled();
-      expect(prisma.payment.groupBy).not.toHaveBeenCalled();
-      expect(prisma.payment.aggregate).not.toHaveBeenCalled();
     });
 
     it('collected = SUCCEEDED + REFUNDED, refunded = REFUNDED; PENDING / FAILED ignored', async () => {
-      groups([
-        [PaymentStatus.SUCCEEDED, 150000],
-        [PaymentStatus.REFUNDED, 50000],
-        [PaymentStatus.PENDING, 70000],
-        [PaymentStatus.FAILED, 90000],
+      prisma.payment.findMany.mockResolvedValue([
+        payment(PaymentStatus.SUCCEEDED, 100000),
+        payment(PaymentStatus.SUCCEEDED, 50000),
+        payment(PaymentStatus.REFUNDED, 50000, 're_1'),
+        payment(PaymentStatus.PENDING, 70000),
+        payment(PaymentStatus.FAILED, 90000),
       ]);
 
       const result = await service.findForCasino(CASINO_ID, {});
@@ -1062,35 +1058,25 @@ describe('PaymentsService history', () => {
       expect(result.totals).toEqual({ collected: 200000, refunded: 50000 });
     });
 
-    it('a status with no row, or a null sum, counts as 0', async () => {
-      groups([[PaymentStatus.SUCCEEDED, null]]);
-
+    it('no payment -> totals at 0', async () => {
       const result = await service.findForCasino(CASINO_ID, {});
 
-      expect(result.totals).toEqual({ collected: 0, refunded: 0 });
+      expect(result).toEqual({
+        items: [],
+        totals: { collected: 0, refunded: 0 },
+      });
     });
 
     // Review fix: a refund sent to Stripe counts as refunded right away.
     it('refunded also counts SUCCEEDED payments whose refund is on its way', async () => {
-      groups([
-        [PaymentStatus.SUCCEEDED, 150000],
-        [PaymentStatus.REFUNDED, 50000],
+      prisma.payment.findMany.mockResolvedValue([
+        payment(PaymentStatus.SUCCEEDED, 120000),
+        payment(PaymentStatus.SUCCEEDED, 30000, 're_pending'),
+        payment(PaymentStatus.REFUNDED, 50000, 're_done'),
       ]);
-      pendingRefunds(30000);
 
-      const result = await service.findForCasino(CASINO_ID, {
-        from: '2026-12-01',
-      });
+      const result = await service.findForCasino(CASINO_ID, {});
 
-      expect(prisma.payment.aggregate).toHaveBeenCalledWith({
-        where: {
-          AND: [
-            whereOf(),
-            { status: PaymentStatus.SUCCEEDED, stripeRefundId: { not: null } },
-          ],
-        },
-        _sum: { amount: true },
-      });
       // collected unchanged: the money was charged
       expect(result.totals).toEqual({ collected: 200000, refunded: 80000 });
     });

@@ -19,6 +19,7 @@ import { PAYMENT_DELAY_MS } from '../reservations/reservations.constants';
 import Stripe from 'stripe';
 import { CasinoPaymentsQueryDto } from './dto/casino-payments-query.dto';
 import { casinoDayStart } from '../reservations/casino-day';
+import { paymentTotals } from './utils/payment-totals';
 
 // Réservation morte alors que l'argent a été pris : il faut rembourser.
 const ORPHAN_STATUSES: ReservationStatus[] = [
@@ -385,55 +386,26 @@ export class PaymentsService {
       createdAt: { gte: from, lt: to },
     };
 
-    const [items, sums, refundPending] = await Promise.all([
-      this.prismaService.payment.findMany({
-        where,
-        include: {
-          reservation: {
-            select: {
-              id: true,
-              arrivalAt: true,
-              status: true,
-              user: { select: { pseudo: true } },
-              seat: {
-                select: {
-                  seatNumber: true,
-                  table: { select: { id: true, name: true } },
-                },
+    const items = await this.prismaService.payment.findMany({
+      where,
+      include: {
+        reservation: {
+          select: {
+            id: true,
+            arrivalAt: true,
+            status: true,
+            user: { select: { pseudo: true } },
+            seat: {
+              select: {
+                seatNumber: true,
+                table: { select: { id: true, name: true } },
               },
             },
           },
         },
-        orderBy: { createdAt: 'desc' },
-      }),
-      this.prismaService.payment.groupBy({
-        by: ['status'],
-        where,
-        _sum: { amount: true },
-      }),
-      // Refund sent to Stripe, charge.refunded not received yet.
-      this.prismaService.payment.aggregate({
-        where: {
-          AND: [
-            where,
-            { status: PaymentStatus.SUCCEEDED, stripeRefundId: { not: null } },
-          ],
-        },
-        _sum: { amount: true },
-      }),
-    ]);
-    const sumOf = (status: PaymentStatus) =>
-      sums.find((s) => s.status === status)?._sum.amount ?? 0;
-    return {
-      items,
-      totals: {
-        // money actually charged: a refunded payment was collected first
-        collected:
-          sumOf(PaymentStatus.SUCCEEDED) + sumOf(PaymentStatus.REFUNDED),
-        // includes refunds already sent but not yet confirmed by the webhook
-        refunded:
-          sumOf(PaymentStatus.REFUNDED) + (refundPending._sum.amount ?? 0),
       },
-    };
+      orderBy: { createdAt: 'desc' },
+    });
+    return { items, totals: paymentTotals(items) };
   }
 }
