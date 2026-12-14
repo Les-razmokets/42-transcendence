@@ -37,8 +37,7 @@ export function TablePage() {
     const [etape, setEtape] = useState<Etape>('choix');
     const [assise, setAssise] = useState(false);
 	const [buyIn, setBuyIn] = useState<number | null>(null);
-    const [arrivee, setArrivee] = useState<Date | null>(null);
-    const [paiement, setPaiement] = useState<Paiement | null>(null);
+    const [paiement, setPaiement] = useState<Paiement | null>(null)
     const [ouverte, setOuverte] = useState(false);
     const [envoi, setEnvoi] = useState(false);
     const [erreur, setErreur] = useState<string | null>(null);
@@ -128,7 +127,6 @@ export function TablePage() {
             const reservationId = same ? enCours.reservationId : (await createReservation(seat.id, arrival)).id;
             const { clientSecret, expiresAt } = await createPayment(reservationId, montant);
             setBuyIn(montant);
-            setArrivee(arrival);
             setPaiement({
                 reservationId,
                 clientSecret,
@@ -148,17 +146,9 @@ export function TablePage() {
     }
 
 	function paye() {
-        if (paiement === null || buyIn === null || choisie === null)
+        if (paiement === null)
             return;
-        navigate(`/reservations/${paiement.reservationId}`, {
-            state: {
-                casino: casino.name,
-                place: t('table.paiement.valeurPlace', { table: table.name, place: choisie + 1}),
-                game: formaterJeu(table),
-                amount: buyIn,
-                arrivalAt: arrivee?.toISOString(),
-            },
-        })
+        navigate(`/reservations/${paiement.reservationId}`);
     }
 
     const titre = etape === 'assis' && choisie !== null

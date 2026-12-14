@@ -1,8 +1,15 @@
 .page {
+    position: relative;
     display: grid;
     place-items: center;
     min-height: 100dvh;
     padding: var(--espace-40);
+}
+
+.langue {
+    position: absolute;
+    top: var(--espace-24);
+    right: var(--espace-24);
 }
 
 .formulaire {
@@ -45,4 +52,14 @@
 .secondaire {
     margin: 0;
     color: var(--texte-secondaire);
+}
+
+@media (max-width: 767px) {
+    .page {
+        padding: var(--espace-24);
+    }
+    .langue {
+        position: static;
+        justify-self: end;
+    }
 }

@@ -1,0 +1,29 @@
+.contenu {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-24);
+    min-width: 0;
+}
+
+.contenu > h1 {
+    margin: 0;
+}
+
+.onglets {
+    display: flex;
+    gap: var(--espace-24);
+}
+
+.liste {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-16);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.secondaire {
+    margin: 0;
+    color: var(--texte-secondaire);
+}
