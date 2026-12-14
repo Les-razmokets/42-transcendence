@@ -7,12 +7,11 @@ import { ApiError } from "@/lib/api";
 import { useSession } from "@/lib/session/contexte";
 import { updateMe, type ModifProfil } from "./api";
 import styles from './InformationsPage.module.css';
+import { getLocale } from "@/lib/format";
 
 type Champs = { prenom: string; nom: string; pseudo: string; tel: string };
 type Erreurs = Partial<Record<keyof Champs, string>>;
 type Message = { variante: 'succes' | 'erreur'; texte: string};
-
-const dateNaissance = new Intl.DateTimeFormat('fr-CH', {day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'});
 
 function depuisProfil(u: MyProfileWithMemberships): Champs {
     return { prenom: u.firstName, nom: u.lastName, pseudo: u.pseudo, tel: u.phone ?? ''};
@@ -25,6 +24,7 @@ export function InformationsPage() {
     const [erreurs, setErreurs] = useState<Erreurs>({});
     const [envoi, setEnvoi] = useState(false);
     const [message, setMessage] = useState<Message | null>(null);
+    const dateNaissance = new Intl.DateTimeFormat(getLocale(), {day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'});
 
     if (!user)
         return null;
