@@ -11,6 +11,7 @@ import { Test } from '@nestjs/testing';
 import { EventEmitter2, EventEmitterModule } from '@nestjs/event-emitter';
 import { WebsocketsListener } from '../websockets.listener';
 import { WebsocketsGateway } from '../websockets.gateway';
+import { PrismaService } from '../../prisma/prisma.service';
 import { TablesService } from '../../tables/tables.service';
 import { WsStaffAccessService } from '../websockets.staff-access.service';
 import { DOMAIN_EVENTS } from '../../common/domain-events';
@@ -138,6 +139,7 @@ describe('WebsocketsListener (user.deleted)', () => {
         WebsocketsListener,
         { provide: WebsocketsGateway, useValue: { server: io } },
         { provide: TablesService, useValue: {} },
+        { provide: PrismaService, useValue: {} },
         { provide: WsStaffAccessService, useValue: {} },
       ],
     }).compile();

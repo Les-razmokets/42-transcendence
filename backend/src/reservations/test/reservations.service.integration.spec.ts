@@ -800,16 +800,19 @@ describe('ReservationsService (intégration)', () => {
       const spyEmit = () =>
         jest.spyOn(moduleRef.get(EventEmitter2, { strict: false }), 'emit');
 
-      it('check-in -> TABLE_CHANGED pour la table de la place', async () => {
+      it('check-in -> TABLE_CHANGED et RESERVATIONS_CHANGED', async () => {
         const booked = await book('event-seat', tSeatIds[5], new Date());
         const emit = spyEmit();
 
         await service.updateSeatedForFloor(casinoId, booked.id);
 
-        expect(emit).toHaveBeenCalledTimes(1);
+        expect(emit).toHaveBeenCalledTimes(2);
         expect(emit).toHaveBeenCalledWith(DOMAIN_EVENTS.TABLE_CHANGED, {
           casinoId,
           tableId: tTableId,
+        });
+        expect(emit).toHaveBeenCalledWith(DOMAIN_EVENTS.RESERVATIONS_CHANGED, {
+          reservationIds: [booked.id],
         });
       });
 
@@ -827,7 +830,7 @@ describe('ReservationsService (intégration)', () => {
         expect(emit).not.toHaveBeenCalled();
       });
 
-      it('départ -> TABLE_CHANGED pour la table de la place', async () => {
+      it('départ -> TABLE_CHANGED et RESERVATIONS_CHANGED', async () => {
         const booked = await book(
           'event-leave',
           tSeatIds[5],
@@ -842,10 +845,65 @@ describe('ReservationsService (intégration)', () => {
 
         await service.updateLeavedForFloor(casinoId, booked.id);
 
-        expect(emit).toHaveBeenCalledTimes(1);
+        expect(emit).toHaveBeenCalledTimes(2);
         expect(emit).toHaveBeenCalledWith(DOMAIN_EVENTS.TABLE_CHANGED, {
           casinoId,
           tableId: tTableId,
+        });
+        expect(emit).toHaveBeenCalledWith(DOMAIN_EVENTS.RESERVATIONS_CHANGED, {
+          reservationIds: [booked.id],
+        });
+      });
+
+      it('no-show du floor -> RESERVATIONS_CHANGED, pas TABLE_CHANGED', async () => {
+        const booked = await book(
+          'event-noshow',
+          tSeatIds[6],
+          addHours(new Date(), -1),
+        );
+        const emit = spyEmit();
+
+        await service.updateNotShowedForFloor(casinoId, booked.id);
+
+        expect(emit.mock.calls).toEqual([
+          [DOMAIN_EVENTS.RESERVATIONS_CHANGED, { reservationIds: [booked.id] }],
+        ]);
+      });
+
+      it('annulation par le joueur -> RESERVATIONS_CHANGED', async () => {
+        const booked = await book(
+          'event-cancel',
+          tSeatIds[6],
+          addHours(new Date(), 48),
+        );
+        const emit = spyEmit();
+
+        await service.cancel(booked.userId, booked.id);
+
+        expect(emit).toHaveBeenCalledWith(DOMAIN_EVENTS.RESERVATIONS_CHANGED, {
+          reservationIds: [booked.id],
+        });
+      });
+
+      // Cron global : d'autres réservations peuvent être dans le même signal.
+      it('no-show (cron) -> un seul signal, avec les ids modifiés', async () => {
+        const first = await book(
+          'event-cron-1',
+          tSeatIds[6],
+          addHours(new Date(), -24),
+        );
+        const second = await book(
+          'event-cron-2',
+          tSeatIds[7],
+          addHours(new Date(), -24),
+        );
+        const emit = spyEmit();
+
+        await service.expireNoShows();
+
+        expect(emit).toHaveBeenCalledTimes(1);
+        expect(emit).toHaveBeenCalledWith(DOMAIN_EVENTS.RESERVATIONS_CHANGED, {
+          reservationIds: expect.arrayContaining([first.id, second.id]),
         });
       });
 

@@ -18,6 +18,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { DOMAIN_EVENTS, TableChangedEvent } from '../common/domain-events';
 import { PaymentsService } from '../payments/payments.service';
 import { PAYMENT_DELAY_MS } from './reservations.constants';
+import { ReservationsChangedEvent } from '../common/domain-events';
 
 const NO_SHOW_DELAY_MS = 30 * 60 * 1000;
 const ACTIVE_RESERVATION_STATUSES = [
@@ -128,6 +129,7 @@ export class ReservationsService {
           );
         throw error;
       });
+    this.notifyChanged([reservationId]);
     // Full refund. If Stripe fails, the cancellation still stands:
     // PaymentsScheduler retries within 5 minutes.
     try {
@@ -151,6 +153,7 @@ export class ReservationsService {
       select: { id: true },
     });
     if (expired.length > 0) {
+      this.notifyChanged(expired.map((r) => r.id));
       try {
         await this.paymentsService.cancelIntents(expired.map((r) => r.id));
       } catch (error) {
@@ -161,14 +164,16 @@ export class ReservationsService {
   }
 
   async expireNoShows() {
-    const { count } = await this.prismaService.reservation.updateMany({
+    const expired = await this.prismaService.reservation.updateManyAndReturn({
       where: {
         status: ReservationStatus.CONFIRMED,
         arrivalAt: { lte: new Date(Date.now() - NO_SHOW_DELAY_MS) },
       },
       data: { status: ReservationStatus.NO_SHOW },
+      select: { id: true },
     });
-    return count;
+    if (expired.length > 0) this.notifyChanged(expired.map((r) => r.id));
+    return expired.length;
   }
 
   async closeCasinoDay(closedAt = new Date()) {
@@ -243,6 +248,7 @@ export class ReservationsService {
       casinoId,
       tableId: reservation.seat.tableId,
     } satisfies TableChangedEvent);
+    this.notifyChanged([id]);
     return updated;
   }
 
@@ -289,6 +295,7 @@ export class ReservationsService {
       casinoId,
       tableId: reservation.seat.tableId,
     } satisfies TableChangedEvent);
+    this.notifyChanged([id]);
     return updated;
   }
 
@@ -303,7 +310,7 @@ export class ReservationsService {
       );
     if (reservation.arrivalAt > new Date())
       throw new ConflictException('Arrival time not reached yet');
-    return await this.prismaService.$transaction(async (tx) => {
+    const updated = await this.prismaService.$transaction(async (tx) => {
       const { count } = await tx.reservation.updateMany({
         where: { id, status: ReservationStatus.CONFIRMED },
         data: { status: ReservationStatus.NO_SHOW },
@@ -314,6 +321,8 @@ export class ReservationsService {
         );
       return tx.reservation.findFirstOrThrow({ where: { id } });
     });
+    this.notifyChanged([id]);
+    return updated;
   }
 
   private async assertSeatAvailable(
@@ -354,5 +363,11 @@ export class ReservationsService {
     };
 
     return meta?.driverAdapterError?.cause?.constraint?.index;
+  }
+
+  private notifyChanged(reservationIds: string[]) {
+    this.events.emit(DOMAIN_EVENTS.RESERVATIONS_CHANGED, {
+      reservationIds,
+    } satisfies ReservationsChangedEvent);
   }
 }
