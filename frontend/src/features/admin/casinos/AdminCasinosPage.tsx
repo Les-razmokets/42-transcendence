@@ -98,6 +98,7 @@ export function AdminCasinosPage() {
 	async function supprimer(casino: PublicCasino) {
 		setASupprimer(null);
 		setErreurAction(null);
+		setCree(null);
 		setEnCours(casino.id);
 		try {
 			await deleteCasino(casino.id);

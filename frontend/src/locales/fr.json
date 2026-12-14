@@ -79,7 +79,7 @@
     "ecranCasinos": {
       "erreurChargement": "Impossible de charger les casinos.",
       "aucun": "Aucun casino pour l'instant.",
-	  "nouveau": "Nouveau casino",
+      "nouveau": "Nouveau casino",
       "nom": "Nom",
       "ville": "Ville",
       "adresse": "Adresse",
@@ -99,7 +99,7 @@
       "erreurInvalide": "Informations invalides.",
       "erreurInterdit": "Tu n'as pas le droit de faire ça.",
       "erreurIntrouvable": "Ce casino n'existe plus. La liste a été mise à jour.",
-      "erreurTropDeTentative": "Trop de tentatives, réessaie dans quelques minutes.",
+      "erreurTropDeTentatives": "Trop de tentatives, réessaie dans quelques minutes.",
       "erreurServeur": "Une erreur est survenue, réessaie."
     },
     "retourSite": "Retour au site",
