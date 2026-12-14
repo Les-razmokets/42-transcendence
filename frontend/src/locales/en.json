@@ -1,0 +1,445 @@
+{
+  "connexion": {
+    "titre": "Sign in",
+    "sousTitre": "Book your seat at Swiss casino poker tables.",
+    "email": "Email",
+    "emailIndication": "you@example.ch",
+    "motDePasse": "Password",
+    "oublie": "Forgot your password?",
+    "seConnecter": "Sign in",
+    "enCours": "Signing in…",
+    "ou": "or",
+    "avec42": "Continue with 42",
+    "pasDeCompte": "No account yet?",
+    "creerCompte": "Create an account",
+    "erreurEmail": "Invalid email address",
+    "erreurIdentifiants": "Incorrect email or password",
+    "erreurTropDeTentatives": "Too many attempts, try again in a minute.",
+    "erreurGenerique": "Something went wrong, try again later.",
+    "compteCree": "Account created, you can now sign in.",
+    "erreur42": "Couldn't sign in with 42. If you already have an account, sign in with your password."
+  },
+  "inscription": {
+    "titre": "Create an account",
+    "sousTitre": "Join the poker tables of Swiss casinos.",
+    "prenom": "First name",
+    "nom": "Last name",
+    "pseudo": "Username",
+    "pseudoAide": "Letters, numbers, “_” and “-”, 20 characters max.",
+    "email": "Email",
+    "motDePasse": "Password",
+    "motDePasseAide": "At least 8 characters, with an uppercase letter, a lowercase letter, a number and a symbol.",
+    "dateNaissance": "Date of birth",
+    "creer": "Create my account",
+    "enCours": "Creating…",
+    "conditions": "By creating an account, you confirm you are at least 18 years old.",
+    "dejaCompte": "Already have an account?",
+    "seConnecter": "Sign in",
+    "erreurObligatoire": "This field is required",
+    "erreurPseudo": "Invalid username",
+    "erreurEmail": "Invalid email address",
+    "erreurMotDePasse": "Password too weak",
+    "erreurAge": "You must be at least 18 years old.",
+    "erreurEmailUtilise": "This email address is already in use",
+    "erreurTropDeTentatives": "Too many attempts, try again in a minute.",
+    "erreurServeur": "Something went wrong, try again later.",
+    "erreurPseudoUtilise": "This username is already taken",
+    "erreurPseudo42": "Usernames starting with “42” are reserved for 42 accounts.",
+    "confirmation": "Confirm password",
+    "erreurConfirmation": "Passwords don't match.",
+    "erreurDonnees": "The information sent is invalid."
+  },
+  "inscription42": {
+    "titre": "Complete your sign-up",
+    "sousTitre": "Last step: enter your date of birth to create your account with 42.",
+    "erreurDate": "Invalid date of birth",
+    "sessionExpiree": "Your 42 sign-in has expired. Start over to continue.",
+    "recommencer": "Start over with 42",
+    "erreurConflit": "Couldn't create the account. If you already have an account, sign in with your password.",
+    "retourConnexion": "Back to sign in"
+  },
+  "motDePasseOublie": {
+    "titre": "Forgot password",
+    "bientot": "This feature is coming soon. In the meantime, contact support.",
+    "retour": "Back to sign in"
+  },
+  "admin": {
+    "titre": "Admin",
+    "mesCasinos": "My casinos",
+    "casinos": "Casinos",
+    "menuCasino": "Casino menu",
+    "tables": "Tables",
+    "table": "Table {{id}}",
+    "reservations": "Bookings",
+    "personnel": "Staff",
+    "reglages": "Settings",
+    "accesRefuse": "You don't have access to this page.",
+    "tempsReel": "Live updates unavailable.",
+    "aucunCasino": "You don't manage any casino.",
+    "retourSite": "Back to site",
+    "reservationsCasino": {
+      "sousTitre": "Today's active bookings (from 5 am to 5 am the next day).",
+      "jour": "Day",
+      "aujourdhui": "Today",
+      "aucune": "No bookings for this day.",
+      "place": "{{table}} · Seat {{numero}}",
+      "statut": {
+        "PENDING_PAYMENT": "Awaiting payment",
+        "CONFIRMED": "Confirmed",
+        "SEATED": "Seated"
+      },
+      "installer": "Seat",
+      "installerQui": "Seat {{pseudo}}",
+      "depart": "Check out",
+      "departQui": "Check out {{pseudo}}",
+      "absent": "No-show",
+      "absentQui": "Mark {{pseudo}} as no-show",
+      "confirmerAbsent": "Mark {{pseudo}} as no-show? Their booking will be cancelled and refunded.",
+      "titreAbsent": "Mark as no-show?",
+      "annuler": "Cancel",
+      "erreurChargement": "Couldn't load the bookings. Retrying in a minute.",
+      "erreurDonnees": "The request is invalid.",
+      "erreurInterdit": "You're not allowed to do that.",
+      "erreurIntrouvable": "Booking not found: it no longer exists, or you no longer have access to this casino. The list has been updated.",
+      "erreurInstaller": "Couldn't seat this player: the booking isn't for today, has already been handled, the table is paused or the seat is taken. The list has been updated.",
+      "erreurDepart": "This player is no longer seated. The list has been updated.",
+      "erreurAbsent": "Couldn't mark this player as no-show: the booking has already been handled, or their arrival time hasn't passed yet. The list has been updated.",
+      "erreurTropDeTentatives": "Too many requests, try again in a few minutes.",
+      "erreurServeur": "Something went wrong, try again later."
+    },
+    "ecranTables": {
+      "nouvelleTable": "+ New table",
+      "resumeOuvertes": "Open tables",
+      "resumePlaces": "Free seats",
+      "resumeArgent": "Money on the tables",
+      "ouverte": "Open",
+      "enPause": "Paused",
+      "placesLibres": "{{libres}}/{{total}} free",
+      "argentSurTable": "Money on the table",
+      "mettreEnPause": "Pause",
+      "ouvrir": "Open",
+      "mettreEnPauseQui": "Pause {{nom}}",
+      "ouvrirQui": "Open {{nom}}",
+      "gerer": "Manage",
+      "gererQui": "Manage {{nom}}",
+      "aucune": "No tables yet.",
+      "titreFormulaire": "New table",
+      "nom": "Name",
+      "variante": "Variant",
+      "variantes": {
+        "TEXAS_HOLDEM": "Texas Hold'em",
+        "OMAHA": "Omaha"
+      },
+      "petiteBlinde": "Small blind (CHF)",
+      "grosseBlinde": "Big blind (CHF)",
+      "places": "Number of seats",
+      "placesAide": "From 2 to {{max}} seats.",
+      "creer": "Create table",
+      "creation": "Creating…",
+      "annuler": "Cancel",
+      "erreurNom": "Enter a name.",
+      "erreurBlinde": "Invalid amount (at least 0.01 CHF, at most two decimal places).",
+      "erreurGrosseBlinde": "The big blind must be at least equal to the small blind.",
+      "erreurPlaces": "Between 2 and {{max}} seats.",
+      "erreurChargement": "Couldn't load the tables.",
+      "erreurDonnees": "The table details are invalid.",
+      "erreurInterdit": "You're not allowed to do that.",
+      "erreurIntrouvable": "This table no longer exists. The list has been updated.",
+      "erreurConflit": "The table changed in the meantime. The list has been updated.",
+      "erreurTropDeTentatives": "Too many attempts, try again in a minute.",
+      "erreurServeur": "Something went wrong, try again later."
+    },
+    "pageTable": {
+      "retour": "← Back to tables",
+      "erreurChargement": "Couldn't load the table.",
+      "places": "Seats",
+      "place": "Seat {{numero}}",
+      "libre": "Free",
+      "occupee": "Taken",
+      "occuper": "Mark as taken",
+      "liberer": "Free up",
+      "occuperQui": "Mark seat {{numero}} as taken",
+      "libererQui": "Free up seat {{numero}}",
+      "argent": "Money on the table (CHF)",
+      "enregistrer": "Save",
+      "enregistrement": "Saving…",
+      "argentEnregistre": "Money on the table updated.",
+      "erreurArgent": "Invalid amount (at most two decimal places).",
+      "configuration": "Setup",
+      "modifier": "Edit table",
+      "titreModification": "Edit table",
+      "supprimer": "Delete table",
+      "confirmerSuppression": "Delete {{nom}}? This can't be undone.",
+      "titreSuppression": "Delete table?",
+      "confirmerSupprimer": "Delete",
+      "erreurPlace": "Couldn't change this seat: the table is paused, a booking is coming up soon, or a player with a booking is sitting there (handle it from the Bookings screen).",
+      "erreurModification": "Couldn't remove seats: some are taken or booked.",
+      "erreurSuppression": "Couldn't delete the table: some seats are taken or booked.",
+      "supprimee": "This table has been deleted."
+    },
+    "membres": {
+      "ajouterTitre": "Add a member",
+      "pseudo": "Username",
+      "roleLibelle": "Role",
+      "role": {
+        "OWNER": "Owner",
+        "FLOOR": "Floor"
+      },
+      "ajouter": "Add",
+      "ajoutEnCours": "Adding…",
+      "retirer": "Remove",
+      "retirerQui": "Remove {{pseudo}}",
+      "confirmerRetrait": "Remove {{pseudo}} from the staff?",
+      "titreRetrait": "Remove from staff?",
+      "annuler": "Cancel",
+      "passer": "Make {{role}}",
+      "passerQui": "Make {{pseudo}} {{role}}",
+      "aucun": "No members yet.",
+      "erreurChargement": "Couldn't load the staff.",
+      "erreurPseudoVide": "Enter a username.",
+      "erreurPseudoInvalide": "Invalid username.",
+      "erreurInterdit": "You're not allowed to do that.",
+      "erreurIntrouvable": "No user with this username.",
+      "erreurMembreDisparu": "{{pseudo}} is no longer on the staff. The list has been updated.",
+      "erreurDejaMembre": "This person is already on the staff. The list has been updated.",
+      "erreurTropDeTentatives": "Too many attempts, try again in a minute.",
+      "erreurServeur": "Something went wrong, try again later."
+    },
+    "reglagesCasino": {
+      "sousTitre": "The name, city and address shown to players.",
+      "nom": "Casino name",
+      "ville": "City",
+      "adresse": "Address",
+      "aide": "{{max}} characters max.",
+      "enregistrer": "Save",
+      "enregistrement": "Saving…",
+      "enregistre": "Settings saved.",
+      "erreurChargement": "Couldn't load the casino settings.",
+      "erreurObligatoire": "This field is required.",
+      "erreurTropLong": "Too long: {{max}} characters max.",
+      "erreurDonnees": "The casino details are invalid.",
+      "erreurInterdit": "You're not allowed to edit this casino.",
+      "erreurIntrouvable": "This casino no longer exists.",
+      "erreurConflit": "This name or address is already used by another casino.",
+      "erreurTropDeTentatives": "Too many attempts, try again in a minute.",
+      "erreurServeur": "Something went wrong, try again later."
+    }
+  },
+  "lobby": {
+    "complete": "Full",
+    "placesLibres_one": "{{count}} seat free",
+    "placesLibres_other": "{{count}} seats free",
+    "aucuneTable": "No open tables right now.",
+    "erreurChargement": "Couldn't load the tables, try again later.",
+    "enJeu": "{{montant}} in play",
+    "filtres": {
+      "titre": "Filter tables",
+      "casino": "All casinos",
+      "jeu": "All games",
+      "blindes": "All blinds",
+      "aucunResultat": "No tables match these filters."
+    }
+  },
+  "entete": {
+    "monCompte": "My account"
+  },
+  "table": {
+    "erreurChargement": "Couldn't load this table, try again later.",
+    "direct": {
+      "indisponible": "Live-Updates nicht verfügbar.",
+      "enPause": "Dieser Tisch ist pausiert: Du kannst gerade nicht reservieren.",
+      "placePrise": "Der Platz, den du gewählt hast, wurde gerade vergeben. Wähl einen anderen.",
+      "supprimee": "Dieser Tisch ist nicht mehr verfügbar."
+    },
+    "retour": "Back to lobby",
+    "choisisTaPlace_one": "Choose your seat · {{count}} free",
+    "choisisTaPlace_other": "Choose your seat · {{count}} free",
+    "legende": {
+      "libre": "Free",
+      "occupee": "Taken",
+      "taPlace": "Your seat"
+    },
+    "seLever": "Change seat",
+    "confirmer": "Confirm seat {{place}}",
+    "titrePlace": "Seat {{place}} · {{table}}",
+    "buyIn": {
+      "titre": "Choose your buy-in",
+      "borneMin": "Min {{montant}}",
+      "borneMax": "Max {{montant}}",
+      "min": "Min · {{montant}}",
+      "mid": "Half · {{montant}}",
+      "max": "Max · {{montant}}",
+      "continuer": "Continue to payment",
+      "arrivee": "Arrival time"
+    },
+    "paiement": {
+      "titre": "Confirm and pay",
+      "casino": "Casino",
+      "place": "Seat",
+      "valeurPlace": "{{table}} · Seat {{place}}",
+      "blinds": "Blinds",
+      "buyIn": "Buy-in",
+      "annulation": "Free cancellation up to 2 hours before the game. Your chips will be waiting for you at the poker desk.",
+      "retour": "Back",
+      "gardee": "Your seat is held until {{heure}}. After that, the booking expires at no cost.",
+      "payer": "Pay {{montant}}",
+      "erreur": "The payment didn't go through, try again.",
+      "erreurConflit": "Couldn't book: the seat was just taken, or you already have a booking that day.",
+      "erreurDemande": "Booking refused: choose another arrival time.",
+      "erreurEnAttente": "You have a booking awaiting payment (seat {{place}} · {{heure}}). Resume it with the same seat and time, or wait until {{fin}} to make another one."
+    }
+  },
+  "statut": {
+    "titre": "Service status",
+    "backend": "Backend",
+    "base": "Database",
+    "chargement": "loading…",
+    "ok": "operational",
+    "panne": "down",
+    "inconnu": "unknown"
+  },
+  "commun": {
+    "langue": "Language"
+  },
+  "introuvable": {
+    "titre": "Page not found."
+  },
+  "erreur": {
+    "message": "Something went wrong.",
+    "lien": "Back to home."
+  },
+  "confirmation": {
+    "surtitre": "Booking confirmed",
+    "titre": "See you soon at {{casino}}",
+    "qr": "Your booking QR code",
+    "reference": "Ref. {{ref}}",
+    "consigne": "Show this QR code at the poker desk to collect your chips.",
+    "date": "Date",
+    "place": "Seat",
+    "buyIn": "Buy-in paid",
+    "mesReservations": "See my bookings",
+    "retourTables": "Back to tables",
+    "etats": {
+      "enCours": {
+        "titre": "Confirming payment…",
+        "texte": "This only takes a few seconds, please keep this page open."
+      },
+      "lent": {
+        "titre": "Payment being confirmed",
+        "texte": "Confirmation is taking longer than expected. Your booking will appear in \"My bookings\" as soon as it is confirmed."
+      },
+      "echec": {
+        "titre": "The payment didn't go through",
+        "texte": "Your booking was not confirmed. You can try again from the table."
+      },
+      "annulee": {
+        "titre": "Booking cancelled",
+        "texte": "This booking was cancelled and your buy-in refunded."
+      },
+      "introuvable": {
+        "titre": "Booking not found",
+        "texte": "This booking doesn't exist or isn't linked to your account."
+      },
+      "erreur": {
+        "titre": "Couldn't load your booking",
+        "texte": "Try again in a moment or check \"My bookings\"."
+      }
+    }
+  },
+  "compte": {
+    "menu": {
+      "reservations": "My bookings",
+      "informations": "My details",
+      "parametres": "Settings",
+      "deconnexion": "Log out"
+    },
+    "reservations": {
+      "titre": "My bookings",
+      "aVenir": "Upcoming",
+      "passees": "Past",
+      "vide": {
+        "aVenir": "No upcoming bookings.",
+        "passees": "No past bookings."
+      },
+      "chargement": "Loading your bookings…",
+      "erreur": "Couldn't load your bookings, please try again later.",
+      "place": "{{table}} · Seat {{place}}",
+      "paye": "Buy-in paid: {{montant}}",
+      "rembourse": "Refunded: {{montant}}",
+      "qr": "Booking QR code",
+      "afficherQr": "Show QR code",
+      "annuler": "Cancel"
+    },
+    "qr": {
+      "titre": "Your booking",
+      "consigne": "Show this QR code at the poker desk to collect your chips.",
+      "fermer": "Close"
+    },
+    "annulation": {
+      "titre": "Cancel this booking?",
+      "remboursement": "Your {{montant}} buy-in will be refunded in full. The refund will appear on your payment method within a few days.",
+      "garder": "Keep my booking",
+      "confirmer": "Confirm cancellation",
+      "envoi": "Cancelling…",
+      "succes": "Booking cancelled. Your {{montant}} refund is on its way.",
+      "erreurImpossible": "This booking can no longer be cancelled (the arrival time has passed or it has changed).",
+      "erreur": "Cancellation failed, please try again later."
+    },
+    "informations": {
+      "titre": "My details",
+      "telephone": "Phone (optional)",
+      "telephoneAide": "Swiss number, for example 079 123 45 67.",
+      "enregistrer": "Save",
+      "envoi": "Saving…",
+      "succes": "Your details have been updated.",
+      "aucunChangement": "No changes to save.",
+      "nonModifiable": "Your email and date of birth can't be changed.",
+      "erreurTelephone": "Invalid Swiss phone number.",
+      "erreur": "Couldn't save your changes, please try again later."
+    },
+    "parametres": {
+      "titre": "Settings",
+      "langue": {
+        "texte": "Choose the language of the site. Your choice is saved on this device.",
+        "actuelle": "Current language"
+      },
+      "donnees": {
+        "titre": "My data",
+        "texte": "Download a copy of all the data Floor keeps about you (profile, bookings, payments) as a JSON file.",
+        "telecharger": "Download my data",
+        "envoi": "Preparing…",
+        "erreur": "Download failed, please try again later."
+      },
+      "suppression": {
+        "titre": "Delete my account",
+        "texte": "Your account will be anonymised and you will be logged out. This cannot be undone.",
+        "bouton": "Delete my account"
+      }
+    },
+    "suppression": {
+      "titre": "Delete your account?",
+      "consequences": "Your personal details will be erased and your upcoming bookings cancelled and refunded. You cannot undo this.",
+      "motDePasse": "Confirm with your password",
+      "compte42": "42 account: to confirm, you must have logged in within the last 5 minutes.",
+      "garder": "Keep my account",
+      "confirmer": "Delete permanently",
+      "envoi": "Deleting…",
+      "erreurMotDePasseVide": "Enter your password to confirm.",
+      "erreurMotDePasse": "Incorrect password.",
+      "erreurSession": "You logged in more than 5 minutes ago: log out, log back in with 42, then try again.",
+      "erreurProprietaire": "You are the only owner of a casino: appoint another owner before deleting your account.",
+      "erreurAssis": "You are seated at a table right now: finish your session before deleting your account.",
+      "erreur": "Deletion failed, please try again later."
+    }
+  },
+  "ws": {
+    "erreurs": {
+      "NOT_FOUND": "Not found, or you don't have access.",
+      "INVALID": "Invalid request.",
+      "INTERNAL": "The server ran into an error, please try again.",
+      "RATE_LIMITED": "Too many requests, try again in a few seconds.",
+      "TIMEOUT": "The server is not responding, please try again.",
+      "DECONNECTE": "Connection lost, reconnecting…"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+.qr {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--espace-12);
+    padding: var(--espace-16) 0;
+}
+
+.texte {
+    margin: 0;
+}
+
+.secondaire {
+    margin: 0;
+    color: var(--texte-secondaire);
+}

@@ -15,6 +15,8 @@ Vue d'ensemble du frontend : [`docs/frontend.md`](../../../docs/frontend.md).
 | `api.ts` | Client HTTP : un wrapper autour de `fetch` qui connaît l'URL du backend, ajoute le token d'authentification et convertit les erreurs HTTP en erreurs JS | Toutes les features |
 | `socket.ts` | Client WebSocket : connexion, reconnexion, messages typés (mises à jour des places et des réservations en temps réel) | `lobby`, `table`, `account` |
 | `i18n.ts` | Initialisation d'i18next et choix de la langue | `main.tsx`, toutes les features |
+| `langues.ts` | Liste des langues proposées (`en`, `fr`, `de`), chacune écrite dans sa propre langue | `SelecteurLangue`, `account` (Paramètres) |
+| `SelecteurLangue.tsx` | Petit sélecteur de langue en pastilles (composite `Selecteur`). Exception à « pas de composant » : il est partagé par deux features, comme `session/SessionProvider.tsx` | `auth` (connexion, inscription) |
 | `format.ts` | Formateurs purs. L'argent de l'API est en centimes, les blinds en francs : `formaterPrix(centimes)` → « 200 CHF », `formaterFrancs(centimes)` → « 200 », `formaterBlindes(table)` → « 1/2 », `formaterJeu(table)` → « NLH 1/2 », `formaterHeure(date)` → « 20:30 » | `lobby`, `table` |
 | `validation.ts` | Vérifications de formulaires : e-mail, mot de passe… | `auth`, `account` |
 

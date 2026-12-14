@@ -62,6 +62,14 @@ function renderProvider() {
   );
 }
 
+// Déclenche un événement de la fausse socket. L'écouteur est posé par un useEffect,
+// qui peut passer APRÈS le rendu de « connecté : joueur » : on attend donc qu'il existe.
+// S'il n'apparaît jamais, le test échoue clairement au lieu de ne rien faire en silence.
+async function declencher(nom: string, ...args: unknown[]) {
+  await waitFor(() => expect(ecouteurs.has(nom), `écouteur socket « ${nom} » jamais posé`).toBe(true));
+  act(() => ecouteurs.get(nom)!(...args));
+}
+
 // Une promesse qu'on résout à la main, pour observer l'état "pendant" la requête.
 function promesseEnAttente<T>() {
   let resoudre!: (valeur: T) => void;
@@ -178,9 +186,10 @@ describe('SessionProvider', () => {
       ecouteurs.clear();
       vi.mocked(socket.connect).mockClear();
       vi.mocked(socket.disconnect).mockClear();
-      afterEach(() => {
-        vi.useRealTimers();
-      });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
     });
 
     it('se connecte quand un utilisateur est chargé', async () => {
@@ -188,7 +197,8 @@ describe('SessionProvider', () => {
       renderProvider();
 
       await screen.findByText('connecté : joueur');
-      expect(socket.connect).toHaveBeenCalledTimes(1);
+      // la connexion part d'un useEffect, qui peut passer juste après le rendu
+      await waitFor(() => expect(socket.connect).toHaveBeenCalledTimes(1));
     });
 
     it('ne se connecte pas sans utilisateur', async () => {
@@ -229,7 +239,7 @@ describe('SessionProvider', () => {
       renderProvider();
       await screen.findByText('connecté : joueur');
 
-      act(() => ecouteurs.get('disconnect')?.('io server disconnect'));
+      await declencher('disconnect', 'io server disconnect');
 
       expect(await screen.findByText('déconnecté')).toBeInTheDocument();
       expect(request).toHaveBeenLastCalledWith('GET', '/users/me');
@@ -240,7 +250,7 @@ describe('SessionProvider', () => {
       renderProvider();
       await screen.findByText('connecté : joueur');
 
-      act(() => ecouteurs.get('disconnect')?.('transport close'));
+      await declencher('disconnect', 'transport close');
 
       expect(screen.getByText('connecté : joueur')).toBeInTheDocument();
     });
@@ -252,7 +262,7 @@ describe('SessionProvider', () => {
       renderProvider();
       await screen.findByText('connecté : joueur');
 
-      act(() => ecouteurs.get('connect_error')?.(new Error('unauthorized')));
+      await declencher('connect_error', new Error('unauthorized'));
 
       expect(await screen.findByText('déconnecté')).toBeInTheDocument();
     });
@@ -264,7 +274,7 @@ describe('SessionProvider', () => {
       await screen.findByText('connecté : joueur');
 
       // ex : base indisponible pendant la reconnexion
-      act(() => ecouteurs.get('connect_error')?.(new Error('unauthorized')));
+      await declencher('connect_error', new Error('unauthorized'));
       await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
       expect(screen.getByText('connecté : joueur')).toBeInTheDocument();
 
@@ -279,7 +289,7 @@ describe('SessionProvider', () => {
       renderProvider();
       await screen.findByText('connecté : joueur');
 
-      act(() => ecouteurs.get('disconnect')?.('io server disconnect'));
+      await declencher('disconnect', 'io server disconnect');
 
       await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
       expect(screen.getByText('connecté : joueur')).toBeInTheDocument();

@@ -24,6 +24,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { WebsocketsModule } from './websockets/websockets.module';
 import { AppThrottlerGuard } from './common/app.throttler.guard';
 import { EventEmitterModule } from '@nestjs/event-emitter';
+import { MailModule } from './mail/mail.module';
 
 @Module({
   imports: [
@@ -50,6 +51,7 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
     PaymentsModule,
     PrismaModule,
     WebsocketsModule,
+    MailModule,
   ],
   controllers: [AppController],
   providers: [AppService, { provide: APP_GUARD, useClass: AppThrottlerGuard }],

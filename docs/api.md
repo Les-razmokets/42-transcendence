@@ -386,10 +386,11 @@ Ce qui se passe, dans **une seule transaction** (`Serializable`) :
 
 Les deux 409 (seul `OWNER`, `SEATED`) sont vérifiés avant toute écriture.
 
-Après le commit, l'événement `user.deleted` (ids seulement) déclenche :
+Après le commit, l'événement `user.deleted` (ids, plus l'email d'origine lu avant l'anonymisation) déclenche :
 
 - **paiements** : remboursement intégral des réservations annulées (`refundIfOrphan`), annulation des PaymentIntent des réservations expirées. Un échec Stripe est logué et repris par la tâche de rattrapage ;
 - **websockets** : toutes les sockets de l'utilisateur sont déconnectées.
+- **mail** : l'email de confirmation de suppression (voir plus bas).
 
 Les sessions existantes tombent d'elles-mêmes : `SessionService` refuse tout utilisateur qui a un `deletedAt`.
 
@@ -406,7 +407,21 @@ Les sessions existantes tombent d'elles-mêmes : `SessionService` refuse tout ut
 | `Membership` | supprimées | Plus de rôle dans aucun casino |
 | Notifications | gardées, inaccessibles | Plus personne ne peut se connecter pour les lire |
 
-**Pas d'email de confirmation.** Le sujet cite des « emails de confirmation » pour les opérations sur les données. Le projet n'a pas d'envoi d'email : la confirmation se fait dans l'application (mot de passe ou connexion récente avant la suppression, réponse explicite pour chaque opération).
+**Emails de confirmation**
+
+Chaque opération réussie envoie un email à l'utilisateur (`src/mail/`) :
+
+| Opération | Événement | Sujet | Contenu |
+|---|---|---|---|
+| `GET /users/me/export` | `user.exported` | `Your data was exported` | La date |
+| `PATCH /users/me` | `user.updated` | `Your profile was updated` | La date et les **noms** des champs changés (jamais les valeurs) |
+| `DELETE /users/me` (et suppression par un admin) | `user.deleted` | `Your account was deleted` | La date ; envoyé à l'adresse d'**avant** l'anonymisation |
+
+- L'email confirme l'action, il ne transporte **aucune donnée** : pas de valeurs, pas de contenu de l'export. Chaque texte finit par « si ce n'était pas vous, changez votre mot de passe ou contactez le support ».
+- Une requête refusée (400, 403, 409…) n'envoie rien : l'événement part après le commit.
+- L'envoi ne bloque jamais la route : `MailListener` attrape toute erreur SMTP et logue seulement `userId` et le code d'erreur, jamais l'adresse.
+- En local, les emails partent vers **Mailpit** (service `mailpit` du `docker-compose.yml`), qui les garde sans les envoyer : interface sur http://localhost:8025.
+- Variables (`.env`, voir `.env.example`) : `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM`. Si l'une manque, le backend **refuse de démarrer** (`mail.config.ts`). Dans Docker, `SMTP_HOST=mailpit` et `SMTP_PORT=1025` sont fixés par le compose.
 
 ### Casinos
 

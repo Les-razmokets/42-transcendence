@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, within, act, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
+import { WS_EVENTS } from '@transcendence/shared';
 import '@/lib/i18n';
 import { casino, tables } from '@/lib/mocks/lobby';
 import { LobbyPage } from './LobbyPage';
@@ -8,6 +9,16 @@ import { getCasinos, getTables } from './api';
 
 // On remplace les appels réseau : chaque test choisit ce que « renvoie le back »
 vi.mock('./api', () => ({ getTables: vi.fn(), getCasinos: vi.fn() }));
+
+
+// fausse socket : on retient les fonctions posees avec on(), pour pouvoir les declencher
+const ecouteurs = vi.hoisted(() => new Map<string, (...args: unknown[]) => void>());
+vi.mock('@/lib/socket', () => ({
+  socket: {
+    on: vi.fn((nom: string, f: (...args: unknown[]) => void) => { ecouteurs.set(nom, f); }),
+    off: vi.fn((nom: string) => { ecouteurs.delete(nom); }),
+  },
+}));
 
 // <CarteTable> contient des <Link> : il faut un routeur
 function renderLobby() {
@@ -102,5 +113,16 @@ describe('LobbyPage', () => {
       'Impossible de charger les tables, réessaie plus tard.',
     );
     expect(screen.queryByRole('list')).toBeNull();
+  });
+
+  it('recharge le lobby au reset de 5 h', async () => {
+    vi.mocked(getTables).mockResolvedValue(tables);
+    vi.mocked(getCasinos).mockResolvedValue([casino]);
+    renderLobby();
+    await waitFor(() => expect(getCasinos).toHaveBeenCalledTimes(1));
+
+    await act(async () => { ecouteurs.get(WS_EVENTS.CASINO_DAY_RESET)?.(); });
+
+    await waitFor(() => expect(getCasinos).toHaveBeenCalledTimes(2));
   });
 });

@@ -23,6 +23,7 @@ import { PaymentsService } from '../../payments/payments.service';
 import { DOMAIN_EVENTS } from '../../common/domain-events';
 import { UsersService } from '../users.service';
 import { WebsocketsGateway } from '../../websockets/websockets.gateway';
+import { MailService } from '../../mail/mail.service';
 
 /*
  * Test d'intégration (vraie base de dev, DATABASE_URL) écrit à partir du ticket
@@ -186,7 +187,10 @@ describe('UsersService.deleteAccount (intégration)', () => {
       record(name, args[0]);
       return realEmitAsync(name, ...args);
     });
-    // Jamais de vrai appel Stripe depuis ce test.
+    // Jamais de vrai email ni de vrai appel Stripe depuis ce test.
+    jest
+      .spyOn(moduleRef.get(MailService, { strict: false }), 'send')
+      .mockResolvedValue({} as never);
     refundSpy = jest
       .spyOn(payments, 'refundIfOrphan')
       .mockResolvedValue(undefined as never);
@@ -622,6 +626,7 @@ describe('UsersService.deleteAccount (intégration)', () => {
       );
       await reserve(user.id, ReservationStatus.COMPLETED, dayAt(-5));
 
+      const before = Date.now();
       await service.deleteAccount(user.id);
 
       const events = userDeletedEvents();
@@ -631,6 +636,10 @@ describe('UsersService.deleteAccount (intégration)', () => {
         [confirmed.id, late.id].sort(),
       );
       expect(events[0].payload.expiredIds).toEqual([pending.id]);
+      // l'adresse d'AVANT l'anonymisation, pour l'email de confirmation
+      expect(events[0].payload.email).toBe(user.email);
+      expect(events[0].payload.at).toBeInstanceOf(Date);
+      expect(events[0].payload.at.getTime()).toBeGreaterThanOrEqual(before);
     });
 
     it("l'événement part avec des listes vides si rien à annuler", async () => {

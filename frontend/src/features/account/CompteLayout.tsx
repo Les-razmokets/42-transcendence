@@ -1,0 +1,39 @@
+import { Outlet, useNavigate } from "react-router";
+import { useTranslation } from "react-i18next";
+import { NavigationCompte } from "@/design-system/composites/NavigationCompte";
+import { useSession } from "@/lib/session/contexte";
+import styles from './CompteLayout.module.css';
+
+
+export function CompteLayout() {
+    const {t} = useTranslation();
+    const navigate = useNavigate();
+    const { user, disconnect} = useSession();
+
+    if (!user)
+        return null;
+
+    async function deconnexion() {
+        await disconnect();
+        navigate('/login');
+    }
+
+    return (
+        <div className={styles.page}>
+            <aside>
+                <NavigationCompte
+                    nom={`${user.firstName} ${user.lastName}`}
+                    email={user.email}
+                    liens={[
+                        { libelle: t('compte.menu.reservations'), icone: 'ticket', link: '/account'},
+                        { libelle: t('compte.menu.informations'), icone: 'profil', link: '/account/informations'},
+                        { libelle: t('compte.menu.parametres'), icone: 'reglages', link: '/account/parametres'},
+                    ]}
+                    libelleDeconnexion={t('compte.menu.deconnexion')}
+                    onDeconnexion={() => void deconnexion()}
+                />
+            </aside>
+            <Outlet />
+        </div>
+    )
+}

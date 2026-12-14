@@ -7,6 +7,7 @@ import { LigneInfo } from "@/design-system/composites/LigneInfo";
 import { formaterPrix, formaterHeure } from "@/lib/format";
 import { apparenceStripe, stripePromise } from "@/lib/stripe";
 import styles from './PayementModal.module.css';
+import i18n from "@/lib/i18n";
 
 
 type PayementModalProps = {
@@ -25,7 +26,7 @@ export function PayementModal(props: PayementModalProps) {
     const { clientSecret, ...reste} = props;
 
     return (
-        <Elements stripe={stripePromise} options={{ clientSecret, appearance: apparenceStripe, locale: 'fr'}}>
+        <Elements stripe={stripePromise} options={{ clientSecret, appearance: apparenceStripe, locale: i18n.resolvedLanguage as 'fr' | 'en' | 'de' }}>
             <Contenu {...reste}/>
         </Elements>
     )

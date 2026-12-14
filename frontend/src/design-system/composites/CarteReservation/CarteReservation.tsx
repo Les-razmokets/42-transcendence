@@ -13,7 +13,7 @@ type CarteReservationProps = {
     libelleAfficheQr: string;
     libelleAnnuler: string;
     onAfficherQr: () => void;
-    onAnnuler: () => void;
+    onAnnuler?: () => void;
 };
 
 export function CarteReservation(props: CarteReservationProps) {
@@ -39,7 +39,7 @@ export function CarteReservation(props: CarteReservationProps) {
             {aVenir && (
                 <div className={styles.action}>
                     <Bouton onClick={onAfficherQr}>{libelleAfficheQr}</Bouton>
-                    <Bouton variante="secondaire" onClick={onAnnuler}>{libelleAnnuler}</Bouton>
+                    {onAnnuler && <Bouton variante="secondaire" onClick={onAnnuler}>{libelleAnnuler}</Bouton>}
                 </div>
             )}
         </article>
