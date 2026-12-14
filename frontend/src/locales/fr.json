@@ -245,6 +245,12 @@
   },
   "table": {
     "erreurChargement": "Impossible de charger cette table, réessaie plus tard.",
+      "direct": {
+      "indisponible": "Mises à jour en direct indisponibles.",
+      "enPause": "Cette table est en pause : impossible de réserver pour l'instant.",
+      "placePrise": "La place que tu avais choisie vient d'être prise. Choisis-en une autre.",
+      "supprimee": "Cette table n'est plus disponible."
+    },
     "retour": "Retour au lobby",
     "choisisTaPlace_one": "Choisis ta place · {{count}} libre",
     "choisisTaPlace_other": "Choisis ta place · {{count}} libres",
