@@ -48,6 +48,16 @@ if [ "$code" -eq 2 ]; then
 	fi
 	export VAULT_TOKEN="$TOKEN_ROOT"
 	vault operator unseal "$(cat /vault/file/.key_unseal)" || { echo "Error: can't unseal by this key" >&2 ; exit 1; }
+	for i in $(seq 1 15); do
+		if wget --spider -q http://vault:8200/v1/sys/health >&2; then
+			break
+		fi
+		if [ "$i" -eq 15 ]; then
+			echo "Error: healthcheck after unseal" >&2
+			exit 1
+		fi
+		sleep 1
+	done
 	vault secrets enable -path=secret kv-v2 || { echo "Error: can't enable secret path" >&2 ; exit 1; }
 	vault auth enable approle || { echo "Error: can't enable approle" >&2 ; exit 1; }
 	for f in /vault/policies/*.hcl; do
