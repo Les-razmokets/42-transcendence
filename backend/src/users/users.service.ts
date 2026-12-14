@@ -16,7 +16,12 @@ import { UpdateMeDto, UsersCreationDto, UsersDeleteDto } from './dto/users.dto';
 import { CasinoRole } from '../generated/prisma/client';
 import { buildAnonymizedData } from './utils/anonymization.utils';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { DOMAIN_EVENTS, type UserDeletedEvent } from '../common/domain-events';
+import {
+  DOMAIN_EVENTS,
+  UserExportedEvent,
+  UserUpdatedEvent,
+  type UserDeletedEvent,
+} from '../common/domain-events';
 import {
   cancelUserReservations,
   type CancelledUserReservations,
@@ -163,12 +168,12 @@ export class UsersService {
   async deleteAccount(userId: string): Promise<void> {
     // Filled inside the transaction, sent in the event after the commit.
     let ids: CancelledUserReservations = { cancelledIds: [], expiredIds: [] };
+    let email: string;
     try {
-      await this.prisma.$transaction(
+      email = await this.prisma.$transaction(
         async (tx) => {
           const user = await tx.user.findUnique({ where: { id: userId } });
           if (!user || user.deletedAt) throw new NotFoundException();
-
           if (await this.hasSoleOwnerships(userId, tx))
             throw new ConflictException(
               'Sole owner of a casino. Appoint an other owner before deleting this account.',
@@ -204,6 +209,8 @@ export class UsersService {
               passwordHash: null,
             },
           });
+          // Read BEFORE anonymization: the confirmation email goes to the real address.
+          return user.email;
         },
         // Serializable: two co-owners deleting at the same time can't both pass the sole-owner check.
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
@@ -222,6 +229,8 @@ export class UsersService {
     this.events.emit(DOMAIN_EVENTS.USER_DELETED, {
       userId,
       ...ids,
+      email,
+      at: new Date(),
     } satisfies UserDeletedEvent);
   }
 
@@ -280,6 +289,11 @@ export class UsersService {
         status: true,
       },
     });
+    this.events.emit(DOMAIN_EVENTS.USER_EXPORTED, {
+      userId,
+      email: user.email,
+      at: new Date(),
+    } satisfies UserExportedEvent);
     return { ...user, reservations };
   }
 
@@ -294,12 +308,14 @@ export class UsersService {
       throw new BadRequestException(
         'firstName, lastName and pseudo cannot be null.',
       );
-    if (
-      dto.firstName === undefined &&
-      dto.lastName === undefined &&
-      dto.pseudo === undefined &&
-      dto.phone === undefined
-    )
+    const updatableFields = [
+      'firstName',
+      'lastName',
+      'phone',
+      'pseudo',
+    ] as const;
+    const fields = updatableFields.filter((key) => dto[key] !== undefined);
+    if (fields.length === 0)
       throw new BadRequestException('At least one field is required.');
     // No "is the pseudo free?" check first: another request could take it in between.
     // The unique constraint decides, and P2002 becomes a 409.
@@ -314,7 +330,6 @@ export class UsersService {
           pseudo: dto.pseudo,
         },
       });
-      return await this.me(userId);
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         if (error.code === 'P2002')
@@ -323,5 +338,13 @@ export class UsersService {
       }
       throw error;
     }
+    const myProfile = await this.me(userId);
+    this.events.emit(DOMAIN_EVENTS.USER_UPDATED, {
+      userId,
+      email: myProfile.email,
+      fields,
+      at: new Date(),
+    } satisfies UserUpdatedEvent);
+    return myProfile;
   }
 }

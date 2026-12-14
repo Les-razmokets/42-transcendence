@@ -19,4 +19,8 @@ process.env.FORTY_TWO_TIMEOUT = '5000';
 process.env.OAUTH_PENDING_SECRET =
   'test-pending-secret-not-the-jwt-secret-0123456789';
 
+process.env.SMTP_HOST = 'test-host';
+process.env.SMTP_PORT = '1025';
+process.env.MAIL_FROM = 'Test <no-reply.com@test.invalid>';
+
 export {}; // makes this file a module, which ts-jest with isolatedModules requires
