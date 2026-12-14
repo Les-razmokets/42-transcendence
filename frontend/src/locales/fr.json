@@ -44,7 +44,10 @@
     "erreurTropDeTentatives": "Trop de tentatives, réessaie dans une minute.",
     "erreurServeur": "Une erreur est survenue, réessaie plus tard.",
     "erreurPseudoUtilise": "Ce pseudo est déjà utilisé",
-    "erreurPseudo42": "Les pseudos qui commencent par « 42 » sont réservés aux comptes 42."
+    "erreurPseudo42": "Les pseudos qui commencent par « 42 » sont réservés aux comptes 42.",
+    "confirmation": "Confirmer le mot de passe",
+    "erreurConfirmation": "Les mots de passe ne correspondent pas.",
+    "erreurDonnees" : "Les informations envoyées sont invalides."
   },
   "inscription42": {
     "titre": "Finaliser ton inscription",
@@ -268,6 +271,12 @@
   },
   "table": {
     "erreurChargement": "Impossible de charger cette table, réessaie plus tard.",
+      "direct": {
+      "indisponible": "Mises à jour en direct indisponibles.",
+      "enPause": "Cette table est en pause : impossible de réserver pour l'instant.",
+      "placePrise": "La place que tu avais choisie vient d'être prise. Choisis-en une autre.",
+      "supprimee": "Cette table n'est plus disponible."
+    },
     "retour": "Retour au lobby",
     "choisisTaPlace_one": "Choisis ta place · {{count}} libre",
     "choisisTaPlace_other": "Choisis ta place · {{count}} libres",
@@ -315,15 +324,139 @@
     "panne": "en panne",
     "inconnu": "inconnu"
   },
+  "commun": {
+    "langue": "Langue"
+  },
+  "introuvable": {
+    "titre": "Page introuvable."
+  },
+  "erreur": {
+    "message": "Un problème est survenu.",
+    "lien": "Retour à l'accueil."
+  },
   "confirmation": {
     "surtitre": "Réservation confirmée",
     "titre": "À bientôt au {{casino}}",
     "qr": "QR code de ta réservation",
     "reference": "Réf. {{ref}}",
     "consigne": "Présente ce QR code à l'accueil poker pour récupérer tes jetons.",
+    "date": "Date",
     "place": "Place",
     "buyIn": "Buy-in payé",
-    "mesReservations": "Voir mes réservations"
+    "mesReservations": "Voir mes réservations",
+    "retourTables": "Retour aux tables",
+    "etats": {
+        "enCours": {
+            "titre": "Validation du paiement…",
+            "texte": "Ça ne prend que quelques secondes, ne ferme pas cette page."
+        },
+        "lent": {
+            "titre": "Paiement en cours de validation",
+            "texte": "La validation prend plus de temps que prévu. Ta réservation apparaîtra dans « Mes réservations » dès qu'elle sera confirmée."
+        },
+        "echec": {
+            "titre": "Le paiement n'a pas abouti",
+            "texte": "Ta réservation n'a pas été confirmée. Tu peux réessayer depuis la table."
+        },
+        "annulee": {
+            "titre": "Réservation annulée",
+            "texte": "Cette réservation a été annulée et ton buy-in remboursé."
+        },
+        "introuvable": {
+            "titre": "Réservation introuvable",
+            "texte": "Cette réservation n'existe pas ou n'est pas liée à ton compte."
+        },
+        "erreur": {
+            "titre": "Impossible de charger ta réservation",
+            "texte": "Réessaie dans un instant ou consulte « Mes réservations »."
+        }
+    }
+  },
+  "compte": {
+    "menu": {
+        "reservations": "Mes réservations",
+        "informations": "Mes informations",
+        "parametres": "Paramètres",
+        "deconnexion": "Se déconnecter"
+    },
+    "reservations": {
+        "titre": "Mes réservations",
+        "aVenir": "À venir",
+        "passees": "Passées",
+        "vide": {
+            "aVenir": "Aucune réservation à venir.",
+            "passees": "Aucune réservation passée."
+        },
+        "chargement": "Chargement de tes réservations…",
+        "erreur": "Impossible de charger tes réservations, réessaie plus tard.",
+        "place": "{{table}} · Place {{place}}",
+        "paye": "Buy-in payé : {{montant}}",
+        "rembourse": "Remboursé : {{montant}}",
+        "qr": "QR code de la réservation",
+        "afficherQr": "Afficher le QR",
+        "annuler": "Annuler"
+    },
+    "qr": {
+        "titre": "Ta réservation",
+        "consigne": "Présente ce QR code à l'accueil poker pour récupérer tes jetons.",
+        "fermer": "Fermer"
+    },
+    "annulation": {
+        "titre": "Annuler la réservation ?",
+        "remboursement": "Ton buy-in de {{montant}} te sera remboursé intégralement. Le remboursement apparaît sur ton moyen de paiement sous quelques jours.",
+        "garder": "Garder ma réservation",
+        "confirmer": "Confirmer l'annulation",
+        "envoi": "Annulation…",
+        "succes": "Réservation annulée. Le remboursement de {{montant}} est en cours.",
+        "erreurImpossible": "Cette réservation ne peut plus être annulée (l'heure d'arrivée est passée ou elle a changé).",
+        "erreur": "L'annulation a échoué, réessaie plus tard."
+    },
+    "informations": {
+        "titre": "Mes informations",
+        "telephone": "Téléphone (facultatif)",
+        "telephoneAide": "Numéro suisse, par exemple 079 123 45 67.",
+        "enregistrer": "Enregistrer",
+        "envoi": "Enregistrement…",
+        "succes": "Tes informations ont été mises à jour.",
+        "aucunChangement": "Aucune modification à enregistrer.",
+        "nonModifiable": "L'e-mail et la date de naissance ne peuvent pas être modifiés.",
+        "erreurTelephone": "Numéro de téléphone suisse invalide.",
+        "erreur": "L'enregistrement a échoué, réessaie plus tard."
+    },
+        "parametres": {
+        "titre": "Paramètres",
+        "langue": {
+          "texte": "Choisis la langue du site. Ton choix est gardé sur cet appareil.",
+          "actuelle": "Langue actuelle"
+        },
+        "donnees": {
+            "titre": "Mes données",
+            "texte": "Télécharge une copie de toutes les données que Floor garde sur toi (profil, réservations, paiements), au format JSON.",
+            "telecharger": "Télécharger mes données",
+            "envoi": "Préparation…",
+            "erreur": "Le téléchargement a échoué, réessaie plus tard."
+        },
+        "suppression": {
+            "titre": "Supprimer mon compte",
+            "texte": "Ton compte sera anonymisé et tu seras déconnecté. Cette action est définitive.",
+            "bouton": "Supprimer mon compte"
+        }
+    },
+    "suppression": {
+        "titre": "Supprimer ton compte ?",
+        "consequences": "Tes informations personnelles seront effacées et tes réservations à venir annulées et remboursées. Tu ne pourras pas revenir en arrière.",
+        "motDePasse": "Confirme avec ton mot de passe",
+        "compte42": "Compte 42 : pour confirmer, ta connexion doit dater de moins de 5 minutes.",
+        "garder": "Garder mon compte",
+        "confirmer": "Supprimer définitivement",
+        "envoi": "Suppression…",
+        "erreurMotDePasseVide": "Saisis ton mot de passe pour confirmer.",
+        "erreurMotDePasse": "Mot de passe incorrect.",
+        "erreurSession": "Ta connexion date de plus de 5 minutes : déconnecte-toi, reconnecte-toi avec 42, puis réessaie.",
+        "erreurProprietaire": "Tu es le seul propriétaire d'un casino : nomme un autre propriétaire avant de supprimer ton compte.",
+        "erreurAssis": "Tu es assis à une table en ce moment : termine ta session avant de supprimer ton compte.",
+        "erreur": "La suppression a échoué, réessaie plus tard."
+    }
   },
   "ws": {
     "erreurs": {
@@ -332,7 +465,7 @@
       "INTERNAL": "Le serveur a rencontré une erreur, réessaie.",
       "RATE_LIMITED": "Trop de demandes, réessaie dans quelques secondes.",
       "TIMEOUT": "Le serveur ne répond pas, réessaie.",
-        "DECONNECTE": "Connexion perdue, reconnexion en cours…"
+      "DECONNECTE": "Connexion perdue, reconnexion en cours…"
     }
   }
 }

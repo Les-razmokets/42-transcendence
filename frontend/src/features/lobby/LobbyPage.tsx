@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { Table } from "@transcendence/shared";
+import { type Table, WS_EVENTS } from "@transcendence/shared";
+import { socket } from "@/lib/socket";
 import { Notification } from "@/design-system";
 import { CarteTable } from "@/design-system/composites/CarteTable";
 import { MenuDeroulant } from "@/design-system/composites/MenuDeroulant";
@@ -24,38 +25,42 @@ export function LobbyPage() {
             // Les tables sont rangées par casino : il faut d'abord la liste des casinos
             const listeCasinos = await getCasinos();
             const listeTables = (await Promise.all(listeCasinos.map((c) => getTables(c.id)))).flat();
-            if (annule) 
+            if (annule)
 				return;
             setTables(listeTables.filter((table) => table.status === 'OPEN'));
             setCasinos(new Map(listeCasinos.map((c) => [c.id, c.name])));
         } catch {
-            if (!annule) 
+            if (!annule)
 				setError(true);
         } finally {
-            if (!annule) 
+            if (!annule)
 				setLoad(false);
         }
     }
 
 		charger();
-		return () => { annule = true; };
+		socket.on(WS_EVENTS.CASINO_DAY_RESET, charger);
+		return () => {
+			annule = true;
+			socket.off(WS_EVENTS.CASINO_DAY_RESET, charger);
+		};
 	}, []);
 
 	if (load)
 		return null;
 	if (error)
 		return <Notification variante="erreur">{t('lobby.erreurChargement')}</Notification>
-	
+
 	if (tables.length === 0)
 		return <p className="typo-texte-base">{t('lobby.aucuneTable')}</p>
-	
+
 	const options = optionsFiltres(tables, casinos);
 	const visibles = filtrerTables(tables, casinos, filtres);
 
 	function changer(cle: keyof Filtres) {
 		return (valeur: string | null) => setFiltres((avant) => ({...avant, [cle]: valeur}))
 	}
-	
+
 	return (
         <div className={styles.lobby}>
             <div className={styles.filtres} role="group" aria-label={t('lobby.filtres.titre')}>

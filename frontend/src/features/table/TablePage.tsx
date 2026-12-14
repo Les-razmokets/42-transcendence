@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useLoaderData, useNavigate } from 'react-router';
+import { useLoaderData, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Bouton, Notification } from '@/design-system';
 import { EnTeteTable } from '@/design-system/composites/EnTete';
@@ -12,6 +12,7 @@ import { createPayment, createReservation } from './api';
 import { LegendePlaces } from './LegendePlaces';
 import { BuyIn } from './BuyIn';
 import { PayementModal } from './PayementModal';
+import { useTableEnDirect } from './useTableEnDirect';
 import type { loadTable } from './loader';
 import styles from './TablePage.module.css';
 import { ApiError } from '@/lib/api';
@@ -36,19 +37,49 @@ export function TablePage() {
     const [etape, setEtape] = useState<Etape>('choix');
     const [assise, setAssise] = useState(false);
 	const [buyIn, setBuyIn] = useState<number | null>(null);
-    const [arrivee, setArrivee] = useState<Date | null>(null);
     const [paiement, setPaiement] = useState<Paiement | null>(null)
     const [ouverte, setOuverte] = useState(false);
     const [envoi, setEnvoi] = useState(false);
     const [erreur, setErreur] = useState<string | null>(null);
+	const [placePerdue, setPlacePerdue] = useState(false);
+
+	const {casinoId = '', tableId = ''} = useParams();
+	const direct = useTableEnDirect(casinoId, tableId, donnees?.table ?? null);
 
     if (!user)
         return null;
     if (!donnees)
         return <Notification variante="erreur">{t('table.erreurChargement')}</Notification>;
 
-    const { table, casino } = donnees;
-    const libres = table.seats.filter((s) => s.status === 'FREE').length;
+    const { casino } = donnees;
+    const table = direct.table ?? donnees.table;
+
+	if (direct.supprimee) {
+		return (
+			<div className={styles.page}>
+				<Notification variante="erreur">{t('table.direct.supprimee')}</Notification>
+				<Bouton onClick={() => navigate('/', {viewTransition: true})}>{t('table.retour')}</Bouton>
+			</div>
+		);
+	}
+
+	const libres = table.seats.filter((s) => s.status === 'FREE').length;
+	const enPause = table.status !== 'OPEN';
+
+	const placeChoisie = choisie === null ? undefined : table.seats.find((s) => s.seatNumber === choisie + 1);
+	if (choisie !== null && !ouverte && (enPause || placeChoisie?.status !== 'FREE')) {
+		setChoisie(null);
+		setPlacePerdue(!enPause);
+		if (assise) {
+			setAssise(false);
+			setEtape('descente');
+		}
+	}
+
+	function choisir(index: number) {
+		setChoisie(index);
+		setPlacePerdue(false);
+	}
 
     function confirmer() {
         setAssise(true);
@@ -96,7 +127,6 @@ export function TablePage() {
             const reservationId = same ? enCours.reservationId : (await createReservation(seat.id, arrival)).id;
             const { clientSecret, expiresAt } = await createPayment(reservationId, montant);
             setBuyIn(montant);
-            setArrivee(arrival);
             setPaiement({
                 reservationId,
                 clientSecret,
@@ -116,17 +146,9 @@ export function TablePage() {
     }
 
 	function paye() {
-        if (paiement === null || buyIn === null || choisie === null)
+        if (paiement === null)
             return;
-        navigate(`/reservations/${paiement.reservationId}`, {
-            state: {
-                casino: casino.name,
-                place: t('table.paiement.valeurPlace', { table: table.name, place: choisie + 1}),
-                game: formaterJeu(table),
-                amout: buyIn,
-                arrivalAt: arrivee?.toISOString(),
-            },
-        })
+        navigate(`/reservations/${paiement.reservationId}`);
     }
 
     const titre = etape === 'assis' && choisie !== null
@@ -147,10 +169,15 @@ export function TablePage() {
                 onRetour={retour}
             />
             <main className={styles.contenu}>
+				{direct.erreur && (
+					<Notification variante="erreur">
+						{t('table.direct.indisponible')} {t(`ws.erreurs.${direct.erreur}`)}
+					</Notification>
+				)}
                 <div className={styles.scene} style={{ viewTransitionName: `table-${table.id}` }}>
                     <SceneTable
                         places={placesTable(table, choisie)}
-                        onChoisir={setChoisie}
+                        onChoisir={enPause ? undefined : choisir}
                         placeAssise={assise ? choisie : null}
                         onAssis={() => setEtape('assis')}
                         onDebout={() => setEtape('choix')}
@@ -159,9 +186,13 @@ export function TablePage() {
 
                 {etape === 'choix' && (
                     <>
-                        <p className={`${styles.consigne} typo-surtitre`}>
-                            {t('table.choisisTaPlace', { count: libres })}
-                        </p>
+						{enPause && <Notification variante="erreur">{t('table.direct.enPause')}</Notification>}
+						{placePerdue && <Notification variante="erreur">{t('table.direct.placePrise')}</Notification>}
+						{!enPause && (
+                        	<p className={`${styles.consigne} typo-surtitre`}>
+                        	    {t('table.choisisTaPlace', { count: libres })}
+                        	</p>
+						)}
                         <div className={styles.bas}>
                             {choisie !== null && (
                                 <Bouton onClick={confirmer}>
@@ -173,7 +204,7 @@ export function TablePage() {
                     </>
                 )}
 
-				{etape == 'assis' && (
+				{etape === 'assis' && (
                     <>
                     {erreur && <Notification variante='erreur'>{erreur}</Notification>}
                     <BuyIn
