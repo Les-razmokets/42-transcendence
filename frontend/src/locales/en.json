@@ -245,6 +245,12 @@
   },
   "table": {
     "erreurChargement": "Couldn't load this table, try again later.",
+    "direct": {
+      "indisponible": "Live-Updates nicht verfügbar.",
+      "enPause": "Dieser Tisch ist pausiert: Du kannst gerade nicht reservieren.",
+      "placePrise": "Der Platz, den du gewählt hast, wurde gerade vergeben. Wähl einen anderen.",
+      "supprimee": "Dieser Tisch ist nicht mehr verfügbar."
+    },
     "retour": "Back to lobby",
     "choisisTaPlace_one": "Choose your seat · {{count}} free",
     "choisisTaPlace_other": "Choose your seat · {{count}} free",

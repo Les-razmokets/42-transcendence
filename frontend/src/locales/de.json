@@ -245,6 +245,12 @@
   },
   "table": {
     "erreurChargement": "Dieser Tisch konnte nicht geladen werden, versuch es später erneut.",
+    "direct": {
+      "indisponible": "Live-Updates nicht verfügbar.",
+      "enPause": "Dieser Tisch ist pausiert: Du kannst gerade nicht reservieren.",
+      "placePrise": "Der Platz, den du gewählt hast, wurde gerade vergeben. Wähl einen anderen.",
+      "supprimee": "Dieser Tisch ist nicht mehr verfügbar."
+    },
     "retour": "Zurück zur Lobby",
     "choisisTaPlace_one": "Wähle deinen Platz · {{count}} frei",
     "choisisTaPlace_other": "Wähle deinen Platz · {{count}} frei",
