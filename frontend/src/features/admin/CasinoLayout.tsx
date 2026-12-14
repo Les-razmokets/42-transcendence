@@ -1,7 +1,9 @@
 import { NavLink, Outlet, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { Notification } from '@/design-system';
 import { useCurrentUser } from './useCurrentUser';
 import { canManageCasino, getCasinoAccess } from './access';
+import { useStaffRoom } from './useStaffRoom';
 import styles from './Admin.module.css';
 
 const classeLien = ({ isActive }: { isActive: boolean }) =>
@@ -11,8 +13,10 @@ export function CasinoLayout() {
   const { t } = useTranslation();
   const user = useCurrentUser();
   const { casinoId = '' } = useParams();
+  const access = user ? getCasinoAccess(user, casinoId) : null;
+  const erreurTempsReel = useStaffRoom(casinoId, access !== null);
+
   if (!user) return null;
-  const access = getCasinoAccess(user, casinoId);
 
   if (access === null) {
     return <p>{t('admin.accesRefuse')}</p>;
@@ -38,6 +42,11 @@ export function CasinoLayout() {
           </NavLink>
         )}
       </nav>
+      {erreurTempsReel && (
+        <Notification variante="erreur">
+          {t('admin.tempsReel')} {t(`ws.erreurs.${erreurTempsReel}`)}
+        </Notification>
+      )}
       <Outlet />
     </>
   );

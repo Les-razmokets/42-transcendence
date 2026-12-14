@@ -116,6 +116,14 @@ describe('SessionService', () => {
             jti: 'sess-1',
           }),
       ],
+      [
+        'validly signed but without iat (DELETE /users/me needs the login time)',
+        () =>
+          jwt.signAsync(
+            { sub: 'u1', role: Role.USER, jti: 'sess-1' },
+            { noTimestamp: true },
+          ),
+      ],
       // Issue 7: a session must have an id (jti), a non-empty string.
       [
         'without jti (issued before session ids existed)',
@@ -185,11 +193,12 @@ describe('SessionService', () => {
       expect(users.findById).toHaveBeenCalledWith('u1');
     });
 
-    it('returns exactly { id, role, exp, sessionId }, nothing else from the user', async () => {
+    it('returns exactly { id, role, exp, sessionId, iat }, nothing else from the user', async () => {
       const result = await session.verify(await validToken());
 
       expect(Object.keys(result).sort()).toEqual([
         'exp',
+        'iat',
         'id',
         'role',
         'sessionId',
@@ -212,6 +221,20 @@ describe('SessionService', () => {
       const nowSeconds = Math.floor(Date.now() / 1000);
       expect(exp).toBeGreaterThan(nowSeconds);
       expect(exp).toBeLessThanOrEqual(nowSeconds + 60);
+    });
+
+    it('returns the iat claim of the token (login time), in seconds', async () => {
+      const token = await validToken();
+      const { iat: tokenIat } = fromB64url(token.split('.')[1]) as {
+        iat: number;
+      };
+
+      const { iat } = await session.verify(token);
+
+      expect(iat).toBe(tokenIat);
+      const nowSeconds = Math.floor(Date.now() / 1000);
+      expect(iat).toBeLessThanOrEqual(nowSeconds);
+      expect(iat).toBeGreaterThan(nowSeconds - 60);
     });
 
     it('returns the jti claim of the token as sessionId', async () => {

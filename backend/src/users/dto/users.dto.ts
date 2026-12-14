@@ -18,6 +18,8 @@ import {
   Matches,
   MinDate,
 } from 'class-validator';
+import { Anonymize } from '../utils/anonymization.utils';
+import { PartialType, PickType } from '@nestjs/mapped-types';
 
 export const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -37,18 +39,21 @@ const toDate = ({ value }: { value: unknown }) => {
 };
 
 export class UsersCreationDto {
+  @Anonymize('Deleted')
   @Transform(trim)
   @IsString()
   @IsNotEmpty()
   @MaxLength(50)
   firstName: string;
 
+  @Anonymize('User')
   @Transform(trim)
   @IsString()
   @IsNotEmpty()
   @MaxLength(50)
   lastName: string;
 
+  @Anonymize((userId) => `deleted-${userId}`)
   @Transform(trimToLower)
   @IsString()
   @MinLength(1)
@@ -61,6 +66,7 @@ export class UsersCreationDto {
   })
   pseudo: string;
 
+  @Anonymize((userId) => `deleted-${userId}@example.invalid`)
   @Transform(trimToLower)
   @IsEmail()
   @MaxLength(254)
@@ -71,6 +77,7 @@ export class UsersCreationDto {
   @MaxLength(128)
   password: string;
 
+  @Anonymize(() => new Date('1900-01-01T00:00:00.000Z'))
   @Transform(toDate)
   @IsDate()
   @MaxDate(eighteenYearsAgo, {
@@ -81,8 +88,28 @@ export class UsersCreationDto {
   })
   birthDate: Date;
 
+  @Anonymize(null)
   @IsOptional()
   @IsString()
   @IsPhoneNumber('CH')
   phone?: string;
 }
+
+// DELETE /users/me body. password is optional: 42-only accounts have none (checked in verifyDeletion).
+export class UsersDeleteDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(128)
+  password?: string;
+}
+
+// PATCH /users/me body. PickType keeps only these 4 fields WITH their registration validators;
+// PartialType makes each one optional. Email and birthDate are not editable on purpose.
+export class UpdateMeDto extends PartialType(
+  PickType(UsersCreationDto, [
+    'firstName',
+    'lastName',
+    'pseudo',
+    'phone',
+  ] as const),
+) {}
