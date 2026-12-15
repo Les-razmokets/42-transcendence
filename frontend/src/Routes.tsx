@@ -22,9 +22,9 @@ import { AdminLayout } from './features/admin/AdminLayout';
 import { CasinoLayout } from './features/admin/CasinoLayout';
 import { SignupFortyTwoPage } from './features/auth/SignupFortyTwoPage';
 import { ConfirmationPage } from './features/account/ConfirmationPage';
+import { AdminCasinosPage } from './features/admin/casinos/AdminCasinosPage';
 import {
   AdminHomePage,
-  CasinosPage,
 } from './features/admin/AdminPages';
 import { AdminUsersPage } from './features/admin/users/AdminUsersPage';
 import { ErreurPage } from './features/erreur/ErreurPage';
@@ -77,8 +77,8 @@ export const router = createBrowserRouter([
         element: <AdminLayout />,
         children: [
           { index: true, element: <AdminHomePage /> },
-          { path: 'casinos', element: <CasinosPage /> },
           { path: 'users', element: <AdminUsersPage /> },
+          { path: 'casinos', element: <AdminCasinosPage /> },
           {
             path: 'casinos/:casinoId',
             element: <CasinoLayout />,
