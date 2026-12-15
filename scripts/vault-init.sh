@@ -78,6 +78,16 @@ if [ "$code" -eq 2 ]; then
 		fi
 		echo "$ROLE_ID" > /vault/approle/"$NAME_POLICY"/role_id || { echo "Error: Unable to write role_id" >&2; exit 1; }
 		echo "$SECRET_ID" > /vault/approle/"$NAME_POLICY"/secret_id || { echo "Error: Unable to write secret_id" >&2; exit 1; }
+		case "$NAME_POLICY" in
+			grafana) OWNER=472 ;;
+			postgres-exporter) OWNER=65534 ;;
+			backup) OWNER="$HOST_UID" ;;
+			db) OWNER=70 ;;
+			backend|stripe-cli|create-monitoring-role|admin) OWNER=0 ;;
+			*) echo "Error: no owner for role $NAME_POLICY" >&2; exit 1 ;;
+		esac
+		chown "$OWNER" /vault/approle/"$NAME_POLICY"/role_id /vault/approle/"$NAME_POLICY"/secret_id \
+			|| { echo "Error: can't chown $NAME_POLICY" >&2; exit 1; }
 	done
 	gen() { head -c 32 /dev/urandom | base64 | tr -d '/+=\n'; }
 	vault kv put secret/db POSTGRES_PASSWORD="$(gen)" || { echo "Error : impossible to write in secret/db" >&2; exit 1; }
