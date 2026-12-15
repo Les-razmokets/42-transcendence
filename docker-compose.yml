@@ -197,6 +197,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+      start_period: 30s
     volumes:
       - vault-data:/vault/file
       - ./infra/vault/config.hcl:/vault/config/config.hcl:ro

@@ -93,6 +93,10 @@ Toutes les 10 s, `vault-init` lance `vault status`. S'il renvoie `2` (scellé), 
 
 `make` lance `docker compose up --wait`, qui attend que `vault` soit healthy. Quand `make` se termine sans erreur, Vault est donc descellé et actif.
 
+**Le délai.** Le healthcheck a un `start_period` de 30 s : pendant ce temps, ses échecs ne comptent pas. Ensuite, 10 échecs de suite, à 5 s d'intervalle, rendent `vault` unhealthy. Vault a donc environ 80 s pour s'initialiser, se desceller et devenir actif. Ce délai ne ralentit pas un démarrage normal : le healthcheck tourne aussi pendant le `start_period`, et un premier succès rend `vault` healthy tout de suite.
+
+**Si le délai est dépassé**, `make` s'arrête avec `container transcendence-vault-1 is unhealthy`. Les autres conteneurs tournent quand même : seul `make` échoue. Regarder `docker compose logs vault-init`. On garde `vault` dans le `--wait` exprès : si la configuration plante, `make` le signale tout de suite au lieu de réussir en silence.
+
 ## Les secrets
 
 Il y a deux sortes de secrets :
@@ -408,6 +412,7 @@ Vault est alors réinitialisé : nouvelle clé, nouveaux identifiants pour chaqu
 
 Limites connues :
 
+- **Une configuration interrompue ne se reprend pas.** Le root token n'est jamais écrit sur le disque. Si une étape échoue au premier lancement, il est perdu : Vault reste initialisé mais pas configuré, et la seule sortie est de [repartir de zéro](#repartir-de-zéro). C'est le prix pour ne jamais laisser le root token sur le disque.
 - Quelqu'un qui a accès à Docker sur la machine peut lire tous les volumes, donc la clé de descellement et tous les identifiants.
 - **Personne ne peut administrer Vault après l'init.** Le root token est révoqué, et `admin` n'écrit que des secrets. Personne ne peut donc révoquer un token, changer une policy ou activer l'audit. Un token AppRole reste valable jusqu'à 32 jours (durée par défaut). En cas de fuite, la seule parade est de repartir de zéro.
 - La clé de descellement passe en argument de `vault operator unseal`. Pendant cette commande, elle est visible dans la liste des processus de la machine.
