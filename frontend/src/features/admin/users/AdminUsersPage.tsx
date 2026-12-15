@@ -76,7 +76,7 @@ export function AdminUsersPage() {
 				<Bouton type="submit">{t('admin.ecranUtilisateurs.rechercher')}</Bouton>
 				{recherche && (
 					<Bouton
-						type="submit"
+						type="button"
 						variante="secondaire"
 						onClick={effacer}
 					>
@@ -87,6 +87,12 @@ export function AdminUsersPage() {
 
 			{erreurChargement && (
 				<Notification variante="erreur">{t('admin.ecranUtilisateurs.erreurChargement')}</Notification>
+			)}
+
+			{donnees && (
+				<p className={`${styles.secondaire} typo-texte-petit`}>
+					{t('admin.ecranUtilisateurs.total', {count: donnees.total})}
+				</p>
 			)}
 
 			{donnees?.items.length === 0 && (
@@ -107,11 +113,11 @@ export function AdminUsersPage() {
 									{u.id === user.id && ` ${t('admin.ecranUtilisateurs.toi')}`}
 								</span>
 								<span className={`${styles.secondaire} typo-texte-petit`}>
-									{u.firstName} {u.lastName} {u.email}
+									{u.firstName} {u.lastName} · {u.email}
 								</span>
 							</div>
 							<Badge variante={u.role === 'ADMIN' ? 'info' : 'neutre'}>
-								{t(`admin.ecranUtilisateurs.role.?${u.role}`)}
+								{t(`admin.ecranUtilisateurs.role.${u.role}`)}
 							</Badge>
 						</li>
 					))}
@@ -120,6 +126,17 @@ export function AdminUsersPage() {
 
 			{pages > 1 && (
 				<nav className={styles.pagination} aria-label={t('admin.ecranUtilisateurs.pagination')}>
+					<Bouton
+						type="button"
+						variante="secondaire"
+						disabled={page <= 1}
+						onClick={() => setPage((p) => p - 1)}
+					>
+						{t('admin.ecranUtilisateurs.precedente')}
+					</Bouton>
+					<span className="typo-texte-petit">
+						{t('admin.ecranUtilisateurs.numeroPage', {page, pages})}
+					</span>
 					<Bouton
 						type="button"
 						variante="secondaire"
