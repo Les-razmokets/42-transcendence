@@ -633,6 +633,42 @@ Règles de `GET /api/casinos/:casinoId/payments` :
 | 409 | `A payment is already in progress for this reservation` (deux créations simultanées) |
 | 409 | `This payment can no longer be changed` (montant changé alors que Stripe a déjà encaissé ou annulé) |
 
+### Statistiques (dashboard casino)
+
+Montants en **centimes de CHF** (`Int`), comme les paiements. Contrat : `casinoStatsSchema` dans [`shared/src/stats.ts`](../shared/src/stats.ts).
+
+| Méthode | Route | Accès | Corps | Réponse |
+|---|---|---|---|---|
+| GET | `/api/casinos/:casinoId/stats?from=&to=&tableId=` | `FLOOR` | – | `CasinoStats` : `{ totals, byDay, byTable, byStatus }` |
+| GET | `/api/casinos/:casinoId/stats/export?from=&to=&tableId=` | `FLOOR` | – | Fichier CSV, une ligne par jour |
+
+Règles communes aux deux routes :
+- **Accès** : `FLOOR` ou `OWNER` du casino, ou admin. Le staff d'un autre casino et un simple joueur reçoivent **404**, comme pour les paiements du casino.
+- **Période** : `from` et `to` au format `YYYY-MM-DD`, bornes incluses, en journées casino (de 5h à 5h, heure de Paris). Une arrivée à 2h du matin compte pour la journée de la veille. Sans `to` : la journée casino en cours. Sans `from` : 30 jours se terminant à `to`. 92 jours au plus. 400 si une date est invalide, si `from` est après `to` ou si la période dépasse 92 jours.
+- **`tableId`** (facultatif) : limite les chiffres à une table du casino. 404 si la table n'est pas dans ce casino. Une table supprimée reste filtrable : ses anciennes réservations comptent toujours.
+- **Deux dates différentes** : une réservation est rangée selon son heure d'arrivée (`arrivalAt`), un paiement selon sa date de création (`createdAt`), comme `GET /api/casinos/:casinoId/payments`. Sur une même période, les montants sont donc égaux à ceux de cette route.
+
+Contenu de `GET /api/casinos/:casinoId/stats` :
+- **`totals`** :
+  - `reservations` : réservations de la période, sans `PENDING_PAYMENT` ni `EXPIRED` (jamais devenues de vraies réservations) ;
+  - `collected`, `refunded` : même calcul que les totaux de `GET /api/casinos/:casinoId/payments` ; `net` = `collected - refunded` ;
+  - `noShowRate` : `NO_SHOW / (SEATED + COMPLETED + NO_SHOW)`, entre 0 et 1, 0 s'il n'y a aucune réservation résolue. Les annulations n'entrent pas dans le calcul.
+- **`byDay`** : une entrée par journée casino de la période, **jours vides compris** (à 0), du plus ancien au plus récent : `{ day, reservations, collected, refunded }`. La somme de `byDay` est égale à `totals`.
+- **`byTable`** : une entrée par table qui a, sur la période, au moins une réservation comptée dans `totals` ou un paiement (même échoué) : `{ tableId, name, reservations, net }`. Une table sans activité n'apparaît pas.
+- **`byStatus`** : nombre de réservations par statut, **tous les statuts** (y compris `PENDING_PAYMENT` et `EXPIRED`), sans les statuts à 0 : `{ status, count }`.
+
+Contenu de `GET /api/casinos/:casinoId/stats/export` :
+- `Content-Type: text/csv; charset=utf-8`, téléchargé sous le nom `stats_<from>_<to>.csv`.
+- En-tête `day,reservations,collected,refunded`, puis les lignes de `byDay` (mêmes chiffres que le JSON), séparées par `\r\n`. Montants en centimes.
+
+Temps réel : quand une réservation ou un paiement du casino change, la room staff reçoit `stats:changed { casinoId }` (voir [`docs/websockets.md`](websockets.md)). Le front relit alors la route.
+
+| Code | Message (`message`) |
+|---|---|
+| 400 | `"from" must be before or equal to "to"` |
+| 400 | `Period cannot exceed 92 days` |
+| 404 | `Table not found` (`tableId` hors de ce casino) |
+
 ### Cycle de vie d'une réservation
 
 ```mermaid
