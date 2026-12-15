@@ -20,6 +20,11 @@ import Stripe from 'stripe';
 import { CasinoPaymentsQueryDto } from './dto/casino-payments-query.dto';
 import { casinoDayStart } from '../reservations/casino-day';
 import { paymentTotals } from './utils/payment-totals';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import {
+  DOMAIN_EVENTS,
+  type ReservationsChangedEvent,
+} from '../common/domain-events';
 
 // Réservation morte alors que l'argent a été pris : il faut rembourser.
 const ORPHAN_STATUSES: ReservationStatus[] = [
@@ -34,6 +39,7 @@ export class PaymentsService {
   constructor(
     private readonly prismaService: PrismaService,
     private readonly stripeService: StripeService,
+    private readonly events: EventEmitter2,
   ) {}
   async createOrUpdate(userId: string, id: string, dto: CreatePaymentDto) {
     const reservation = await this.prismaService.reservation.findFirst({
@@ -146,8 +152,8 @@ export class PaymentsService {
   }
 
   private async onPaymentSucceeded(intent: Stripe.PaymentIntent) {
-    const [, reservation] = await this.prismaService.$transaction([
-      this.prismaService.payment.updateMany({
+    const [payments, reservation] = await this.prismaService.$transaction([
+      this.prismaService.payment.updateManyAndReturn({
         where: {
           stripePaymentIntentId: intent.id,
           status: { in: [PaymentStatus.PENDING, PaymentStatus.FAILED] },
@@ -159,6 +165,7 @@ export class PaymentsService {
           paidAt: new Date(),
           amount: intent.amount_received,
         },
+        select: { reservationId: true },
       }),
       this.prismaService.reservation.updateMany({
         where: {
@@ -168,6 +175,8 @@ export class PaymentsService {
         data: { status: ReservationStatus.CONFIRMED },
       }),
     ]);
+    if (payments.length > 0)
+      this.notifyChanged(payments.map((p) => p.reservationId));
     if (reservation.count === 1) return;
     await this.refundIfOrphan({ stripePaymentIntentId: intent.id });
   }
@@ -199,6 +208,7 @@ export class PaymentsService {
       where: { id: payment.id, stripeRefundId: null },
       data: { stripeRefundId: refund.id },
     });
+    this.notifyChanged([payment.reservationId]);
     this.logger.warn(
       `Refunded ${intentId}: reservation ${payment.reservation.status}`,
     );
@@ -213,8 +223,9 @@ export class PaymentsService {
     if (!intentId) return;
     const payment = await this.prismaService.payment.findUnique({
       where: { stripePaymentIntentId: intentId },
-      select: { id: true, stripeRefundId: true },
+      select: { id: true, stripeRefundId: true, reservationId: true },
     });
+
     if (!payment) {
       this.logger.log(`Unknown intent ${intentId}`);
       return;
@@ -243,6 +254,8 @@ export class PaymentsService {
         data: { status: ReservationStatus.CANCELLED, cancelledAt: now },
       }),
     ]);
+    if (updated.count > 0 || cancelled.count > 0)
+      this.notifyChanged([payment.reservationId]);
     if (cancelled.count === 1)
       this.logger.warn(`Refunded outside the app: cancelled ${intentId}`);
     if (updated.count === 0) this.logger.log(`Already handled ${intentId}`);
@@ -407,5 +420,11 @@ export class PaymentsService {
       orderBy: { createdAt: 'desc' },
     });
     return { items, totals: paymentTotals(items) };
+  }
+
+  private notifyChanged(reservationIds: string[]) {
+    this.events.emit(DOMAIN_EVENTS.RESERVATIONS_CHANGED, {
+      reservationIds,
+    } satisfies ReservationsChangedEvent);
   }
 }
