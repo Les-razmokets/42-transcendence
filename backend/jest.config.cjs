@@ -25,6 +25,8 @@ const config = {
   ],
   coverageDirectory: './coverage',
   testEnvironment: 'node',
+  // print every test file's duration, not only the ones over 5 s
+  slowTestThreshold: 0,
   setupFiles: ['<rootDir>/test/setup-env.ts'],
 };
 module.exports = config;
