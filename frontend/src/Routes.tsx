@@ -5,7 +5,10 @@ import { TablePage } from './features/table/TablePage';
 import { LoginPage } from './features/auth/LoginPage';
 import { RegisterPage } from './features/auth/RegisterPage';
 import { AccountPage } from './features/account/AccountPage';
-import { NotFoundPage } from './features/NotFoundPage';
+import { CompteLayout } from './features/account/CompteLayout';
+import { InformationsPage } from './features/account/InformationsPage';
+import { ParametresPage } from './features/account/ParametresPage';
+import { NotFoundPage } from './features/erreur/NotFoundPage';
 import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage';
 import { SafeRoute } from './SafeRoute';
 import { loadTable } from './features/table/loader';
@@ -24,16 +27,17 @@ import {
   CasinosPage,
 } from './features/admin/AdminPages';
 import { AdminUsersPage } from './features/admin/users/AdminUsersPage';
+import { ErreurPage } from './features/erreur/ErreurPage';
 
 export const router = createBrowserRouter([
   {
     path: '/',
+    errorElement: <ErreurPage />,
     children: [
       // publiques
       { path: 'login', element: <LoginPage /> },
       { path: 'status', element: <StatusPage /> },
       { path: 'register', element: <RegisterPage /> },
-      { path: 'forgot-password', element: <ForgotPasswordPage /> },
       { path: 'forgot-password', element: <ForgotPasswordPage /> },
       { path: 'signup/42', element: <SignupFortyTwoPage /> },
 
@@ -45,7 +49,15 @@ export const router = createBrowserRouter([
             element: <Layout />,
             children: [
               { index: true, element: <LobbyPage /> },
-              { path: 'account', element: <AccountPage /> },
+              {
+                path: 'account',
+                element: <CompteLayout />,
+                children: [
+                  { index: true, element: <AccountPage /> },
+                  { path: 'informations', element: <InformationsPage /> },
+                  { path: 'parametres', element: <ParametresPage />},
+                ],
+              },
               { path: 'reservations/:reservationId', element: <ConfirmationPage />},
             ],
           },
@@ -58,6 +70,7 @@ export const router = createBrowserRouter([
   },
   {
     path: '/admin',
+    errorElement: <ErreurPage />,
     element: <SafeRoute />,
     children: [
       {

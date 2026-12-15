@@ -48,6 +48,7 @@ export function BuyIn(props: BuyInProps) {
                     options={heures}
                     valeur={heure}
                     onChange={setHeure}
+                    sens="haut"
                 />
                 <Slider
                     valeur={montant}

@@ -27,6 +27,9 @@ export const DOMAIN_EVENTS = {
   // Suppression de compte : déconnecte TOUS les sockets de l'utilisateur, et
   // rembourse / annule les paiements des réservations touchées.
   USER_DELETED: 'user.deleted',
+  // Export / modification du profil (RGPD) : email de confirmation à l'utilisateur.
+  USER_EXPORTED: 'user.exported',
+  USER_UPDATED: 'user.updated',
 } as const;
 
 export interface TableChangedEvent {
@@ -55,4 +58,23 @@ export interface UserDeletedEvent {
   cancelledIds: string[];
   // réservations PENDING_PAYMENT expirées : intents Stripe à annuler
   expiredIds: string[];
+  // adresse lue AVANT l'anonymisation : après le commit, la base n'a plus que
+  // deleted-<id>@example.invalid. Sert à l'email de confirmation.
+  email: string;
+  // moment de la suppression (affiché dans l'email)
+  at: Date;
+}
+
+export interface UserUpdatedEvent {
+  userId: string;
+  email: string;
+  // NOMS des champs modifiés (clés du PATCH), jamais leurs valeurs
+  fields: string[];
+  at: Date;
+}
+
+export interface UserExportedEvent {
+  userId: string;
+  email: string;
+  at: Date;
 }
