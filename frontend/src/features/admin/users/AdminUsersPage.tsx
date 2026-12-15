@@ -5,7 +5,9 @@ import { Badge, Bouton, ChampSaisie, Notification } from '@/design-system';
 import { useCurrentUser } from '../useCurrentUser';
 import { ApiError } from '@/lib/api';
 import { FormulaireUtilisateur } from './FormulaireUtilisateur';
-import { getUsers, PAR_PAGE, updateUser } from './api';
+import { ModaleConfirmation } from '../ModaleConfirmation';
+import { cleErreurUtilisateur } from './errors';
+import { getUsers, PAR_PAGE, updateUser, deleteUser } from './api';
 import styles from './Users.module.css';
 
 export function AdminUsersPage() {
@@ -20,6 +22,10 @@ export function AdminUsersPage() {
 	const [donnees, setDonnees] = useState<PageUtilisateurs | null>(null);
 	const [erreurChargement, setErreurChargement] = useState(false);
 	const [aModifier, setAModifier] = useState<AdminUser | null>(null);
+
+	const [aSupprimer, setASupprimer] = useState<AdminUser | null>(null);
+	const [enCours, setEnCours] = useState<string | null>(null);
+	const [erreurAction, setErreurAction] = useState<string | null>(null);
 
 	const estAdmin = user?.role === 'ADMIN';
 
@@ -53,7 +59,11 @@ export function AdminUsersPage() {
 
 	async function recharger() {
 		try {
-			setDonnees(await getUsers(page, recherche));
+			const resultat = await getUsers(page, recherche);
+			if (resultat.items.length === 0 && page > 1)
+				setPage(page - 1);
+			else
+				setDonnees(resultat);
 			setErreurChargement(false);
 		}
 		catch {
@@ -70,6 +80,24 @@ export function AdminUsersPage() {
 			if (err instanceof ApiError && err.status === 404)
 				recharger();
 			throw err;
+		}
+	}
+
+	async function supprimer(utilisateur: AdminUser) {
+		setASupprimer(null);
+		setErreurAction(null);
+		setEnCours(utilisateur.id);
+		try {
+			await deleteUser(utilisateur.id);
+			await recharger();
+		}
+		catch (err) {
+			setErreurAction(t(cleErreurUtilisateur(err, 'suppression')));
+			if (err instanceof ApiError && err.status === 404)
+				await recharger();
+		}
+		finally {
+			setEnCours(null);
 		}
 	}
 
@@ -109,6 +137,8 @@ export function AdminUsersPage() {
 					</Bouton>
 				)}
 			</form>
+
+			{erreurAction && <Notification variante="erreur">{erreurAction}</Notification>}
 
 			{erreurChargement && (
 				<Notification variante="erreur">{t('admin.ecranUtilisateurs.erreurChargement')}</Notification>
@@ -153,6 +183,17 @@ export function AdminUsersPage() {
 								>
 									{t('admin.ecranUtilisateurs.modifier')}
 								</Bouton>
+								{u.id !== user.id && (
+									<Bouton
+										type="button"
+										variante="secondaire"
+										disabled={enCours === u.id}
+										aria-label={t('admin.ecranUtilisateurs.supprimerQui', {pseudo: u.pseudo})}
+										onClick={() => setASupprimer(u)}
+									>
+										{t('admin.ecranUtilisateurs.supprimer')}
+									</Bouton>
+								)}
 							</div>
 						</li>
 					))}
@@ -188,6 +229,16 @@ export function AdminUsersPage() {
 					estMoi={aModifier.id === user.id}
 					onClose={() => setAModifier(null)}
 					onValider={(modifications) => modifier(aModifier, modifications)}
+				/>
+			)}
+			{aSupprimer && (
+				<ModaleConfirmation
+					titre={t('admin.ecranUtilisateurs.titreSuppression')}
+					message={t('admin.ecranUtilisateurs.confirmerSuppression', {pseudo: aSupprimer.pseudo})}
+					libelleConfirmer={t('admin.ecranUtilisateurs.confirmerSupprimer')}
+					libelleAnnuler={t('admin.ecranUtilisateurs.annuler')}
+					onConfirmer={() => supprimer(aSupprimer)}
+					onAnnuler={() => setASupprimer(null)}
 				/>
 			)}
 		</section>
