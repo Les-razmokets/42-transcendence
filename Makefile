@@ -12,6 +12,7 @@ TESTFRONT = docker compose run --build --rm frontend npm test -- --run
 SEED = $(COMPOSE) exec -T db sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -v ON_ERROR_STOP=1' < backend/prisma/seed/seed_dev.sql
 BACKUP = tmp=$$(mktemp backups/en_cours.XXXXXX) && $(COMPOSE) exec -T db sh -c 'pg_dump -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' > "$$tmp" && mv "$$tmp" ./backups/mydatabase_$$(date -u +%Y%m%d_%H%M%S).bak
 ROOTLESS := $(findstring rootless,$(shell docker info -f '{{.SecurityOptions}}' 2>/dev/null))
+VAULT_SECRETS = $(COMPOSE) exec vault-init sh /vault/script/vault-secrets.sh
 
 ifneq ($(ROOTLESS),)
 export HOST_UID := 0
@@ -85,6 +86,9 @@ logs:
 deploy:
 	$(call spin,🗄️  Applying migrations...,$(PRISMA) migrate deploy)
 
+vault-secrets:
+	@$(VAULT_SECRETS)
+
 testback:
 	@$(TESTBACK)
 
@@ -123,24 +127,25 @@ help:
 	@echo "$(CYAN)═══════════════════════════════════════════════════════$(RESET)"
 	@echo "$(GREEN)  Transcendence Makefile - Available targets$(RESET)"
 	@echo "$(CYAN)═══════════════════════════════════════════════════════$(RESET)"
-	@echo "  $(YELLOW)all$(RESET)       - Check Node, install deps, generate client, start containers, apply migrations"
-	@echo "  $(YELLOW)up$(RESET)        - Start containers (waits for healthy)"
-	@echo "  $(YELLOW)down$(RESET)      - Stop containers"
-	@echo "  $(YELLOW)backup$(RESET)    - Save the current states of db"
-	@echo "  $(YELLOW)restore$(RESET)   - Restore the latest database backup (file=<dump> to choose one)"
-	@echo "  $(YELLOW)seed$(RESET)      - Test with fake data"
-	@echo "  $(YELLOW)ps$(RESET)        - Show containers status"
-	@echo "  $(YELLOW)logs$(RESET)      - Follow containers logs"
-	@echo "  $(YELLOW)deploy$(RESET)    - Apply existing migrations"
-	@echo "  $(YELLOW)migrate$(RESET)   - Create a migration (name=<migration_name>)"
-	@echo "  $(YELLOW)studio$(RESET)    - Open Prisma Studio"
-	@echo "  $(YELLOW)testback$(RESET)  - Run test backend"
-	@echo "  $(YELLOW)testfront$(RESET) - Run test frontend"
-	@echo "  $(YELLOW)test$(RESET)      - Run test front & back"
-	@echo "  $(YELLOW)clean$(RESET)     - Same as down"
-	@echo "  $(YELLOW)fclean$(RESET)    - Stop containers and DELETE database volume"
-	@echo "  $(YELLOW)re$(RESET)        - fclean + all"
-	@echo "  $(YELLOW)help$(RESET)      - Show this help message"
+	@echo "  $(YELLOW)all$(RESET)             - Check Node, install deps, generate client, start containers, apply migrations"
+	@echo "  $(YELLOW)up$(RESET)              - Start containers (waits for healthy)"
+	@echo "  $(YELLOW)down$(RESET)            - Stop containers"
+	@echo "  $(YELLOW)backup$(RESET)          - Save the current states of db"
+	@echo "  $(YELLOW)restore$(RESET)         - Restore the latest database backup (file=<dump> to choose one)"
+	@echo "  $(YELLOW)seed$(RESET)            - Test with fake data"
+	@echo "  $(YELLOW)ps$(RESET)              - Show containers status"
+	@echo "  $(YELLOW)logs$(RESET)            - Follow containers logs"
+	@echo "  $(YELLOW)deploy$(RESET)          - Apply existing migrations"
+	@echo "  $(YELLOW)migrate$(RESET)         - Create a migration (name=<migration_name>)"
+	@echo "  $(YELLOW)studio$(RESET)          - Open Prisma Studio"
+	@echo "  $(YELLOW)vault-secrets$(RESET)   - create secrets for vault"
+	@echo "  $(YELLOW)testback$(RESET)        - Run test backend"
+	@echo "  $(YELLOW)testfront$(RESET)       - Run test frontend"
+	@echo "  $(YELLOW)test$(RESET)            - Run test front & back"
+	@echo "  $(YELLOW)clean$(RESET)           - Same as down"
+	@echo "  $(YELLOW)fclean$(RESET)          - Stop containers and DELETE database volume"
+	@echo "  $(YELLOW)re$(RESET)              - fclean + all"
+	@echo "  $(YELLOW)help$(RESET)            - Show this help message"
 	@echo "$(CYAN)═══════════════════════════════════════════════════════$(RESET)"
 
-.PHONY: all up down ps logs deploy migrate studio clean fclean re help testback testfront test seed backup restore
+.PHONY: all up down ps logs deploy migrate studio clean fclean re help testback testfront test seed backup restore vault-secrets

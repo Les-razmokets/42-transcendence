@@ -18,6 +18,7 @@ npm-debug.log*
 
 # Certificats TLS
 infra/nginx/certs/
+infra/vault/certs/
 *.pem
 *.key
 *.crt
