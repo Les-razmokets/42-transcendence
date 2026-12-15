@@ -1,9 +1,11 @@
 import { useEffect, useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type AdminUser, type AdminUsersPage as PageUtilisateurs } from '@transcendence/shared';
+import type { AdminUser, AdminUsersPage as PageUtilisateurs, AdminUserUpdate } from '@transcendence/shared';
 import { Badge, Bouton, ChampSaisie, Notification } from '@/design-system';
 import { useCurrentUser } from '../useCurrentUser';
-import { getUsers, PAR_PAGE } from './api';
+import { ApiError } from '@/lib/api';
+import { FormulaireUtilisateur } from './FormulaireUtilisateur';
+import { getUsers, PAR_PAGE, updateUser } from './api';
 import styles from './Users.module.css';
 
 export function AdminUsersPage() {
@@ -17,6 +19,7 @@ export function AdminUsersPage() {
 
 	const [donnees, setDonnees] = useState<PageUtilisateurs | null>(null);
 	const [erreurChargement, setErreurChargement] = useState(false);
+	const [aModifier, setAModifier] = useState<AdminUser | null>(null);
 
 	const estAdmin = user?.role === 'ADMIN';
 
@@ -47,6 +50,28 @@ export function AdminUsersPage() {
 		return null;
 	if (!estAdmin)
 		return <p>{t('admin.accesRefuse')}</p>;
+
+	async function recharger() {
+		try {
+			setDonnees(await getUsers(page, recherche));
+			setErreurChargement(false);
+		}
+		catch {
+			setErreurChargement(true);
+		}
+	}
+
+	async function modifier(utilisateur: AdminUser, modifications: AdminUserUpdate) {
+		try {
+			const modifie = await updateUser(utilisateur.id, modifications);
+			setDonnees((d) => d && { ...d, items: d.items.map((u) => (u.id === modifie.id ? modifie : u)) });
+		}
+		catch (err) {
+			if (err instanceof ApiError && err.status === 404)
+				recharger();
+			throw err;
+		}
+	}
 
 	function rechercher(ev: SubmitEvent<HTMLFormElement>) {
 		ev.preventDefault();
@@ -116,9 +141,19 @@ export function AdminUsersPage() {
 									{u.firstName} {u.lastName} · {u.email}
 								</span>
 							</div>
-							<Badge variante={u.role === 'ADMIN' ? 'info' : 'neutre'}>
-								{t(`admin.ecranUtilisateurs.role.${u.role}`)}
-							</Badge>
+							<div className={styles.actions}>
+								<Badge variante={u.role === 'ADMIN' ? 'info' : 'neutre'}>
+									{t(`admin.ecranUtilisateurs.role.${u.role}`)}
+								</Badge>
+								<Bouton
+									type="button"
+									variante="secondaire"
+									aria-label={t('admin.ecranUtilisateurs.modifierQui', {pseudo: u.pseudo})}
+									onClick={() => setAModifier(u)}
+								>
+									{t('admin.ecranUtilisateurs.modifier')}
+								</Bouton>
+							</div>
 						</li>
 					))}
 				</ul>
@@ -146,6 +181,14 @@ export function AdminUsersPage() {
 						{t('admin.ecranUtilisateurs.suivante')}
 					</Bouton>
 				</nav>
+			)}
+			{aModifier && (
+				<FormulaireUtilisateur
+					utilisateur={aModifier}
+					estMoi={aModifier.id === user.id}
+					onClose={() => setAModifier(null)}
+					onValider={(modifications) => modifier(aModifier, modifications)}
+				/>
 			)}
 		</section>
 	);
