@@ -1,23 +1,360 @@
-In progress
-Notion connect !
+*This project has been created as part of the 42 curriculum by fducrot, lgranger, dufama, lylrandr, ludebarn.*
+
+# Floor
+
+## Description
+
+Floor is a web application for casinos and poker players. The name comes from the "floor", the person who manages a poker room.
+
+The casino staff manages its tables, seats and reservations. Players see the open tables, choose a seat, pay their buy-in online and get a QR code. When they arrive at the casino, the staff checks them in and they can sit down and play.
+
+Key features:
+
+- live view of the tables and free seats
+- seat reservation with online payment (Stripe test mode)
+- 3D view of the table to choose a seat
+- casino area for the staff: tables, reservations, members, settings
+- statistics dashboard for each casino, with CSV export (page in progress)
+- site administration: casinos and users
+- roles for players, floor staff, casino owners and site admins
+- export and deletion of personal data
+- interface in French, English and German
+
+No real money is used in this project.
+
+## Instructions
+
+### Prerequisites
+
+- Docker with Docker Compose
+- Make
+- A Stripe account in test mode
+- A 42 API application for the 42 login
+- Node.js 24, only to work on the code outside Docker
+
+### Setup
+
+1. Clone the repository and go into the folder.
+
+2. Create the `.env` file:
+
+```bash
+cp .env.example .env
+```
+
+3. Fill in the values:
+
+| Variables | Use |
+| --- | --- |
+| `POSTGRES_*`, `DATABASE_URL` | Database access. The password must be the same in both. |
+| `BACKUP_DB_PASSWORD`, `METRICS_DB_PASSWORD` | Database accounts for backups and monitoring |
+| `JWT_SECRET`, `OAUTH_PENDING_SECRET` | Random secrets for the sessions |
+| `FORTY_TWO_*` | 42 API application |
+| `STRIPE_*`, `VITE_STRIPE_PUBLISHABLE_KEY` | Stripe test keys, see [docs/payments.md](docs/payments.md) |
+| `GRAFANA_ADMIN_*` | Grafana login |
+| `SMTP_*`, `MAIL_FROM` | Emails, the default values work locally |
+
+4. Start the project:
+
+```bash
+make
+```
+
+5. Optional, add test data:
+
+```bash
+make seed
+```
+
+The accounts created by the seed are listed at the top of `backend/prisma/seed/seed_dev.sql`.
+
+### Addresses
+
+| Service | URL |
+| --- | --- |
+| Application | https://localhost:8443 |
+| Service status | https://localhost:8443/status |
+| Grafana | http://localhost:3001 |
+| Mailpit (local emails) | http://localhost:8025 |
+
+The HTTPS certificate is self-signed, so the browser shows a warning the first time.
+
+### Useful commands
+
+| Command | Effect |
+| --- | --- |
+| `make down` | Stop the containers |
+| `make logs` | Show the logs |
+| `make test` | Run the backend and frontend tests |
+| `make vault-secrets` | Store the external secrets (Stripe, 42, SMTP…) in Vault |
+| `make backup` | Save the database |
+| `make restore` | Restore the last backup |
+| `make re` | Restart from zero. This deletes the database. |
+
+## Team Information
+
+| Member | Login | Role | Responsibilities |
+| --- | --- | --- | --- |
+| Frédéric Ducrot | fducrot | Tech Lead, Developer | Database, tables, reservations, payments, admin routes |
+| Dusan Fama | dufama | Project Manager, Developer | Design system, player pages, 3D table, account page |
+| Lylah Andrianarijaona | lylrandr | Product Owner, Developer | Casino staff pages, admin pages, WebSocket on the frontend |
+| Léo Granger | lgranger | Developer | Authentication, roles, WebSocket on the backend, GDPR, translations |
+| Lucas Debarnot | ludebarn | Developer | Docker, nginx, CI, monitoring, backups, Vault |
+
+## Project Management
+
+We split the work by area: two people on the frontend, two on the backend and one on DevOps. We chose the modules together at the start of the project.
+
+- **Tasks**: each task has a number (TSK-XX), one branch and one pull request. Notion and GitHub are synchronized.
+- **Code review**: a pull request needs a review before it can be merged into `main`.
+- **CI**: GitHub Actions runs the lint, the build and the tests on each pull request.
+- **Documentation**: technical notes are in the `docs/` folder.
+- **Meetings**: A total of 5 meetings, 5 in all, spread out over 3 months, held both in person and online
+- **Communication**: WhatsApp, Discord and Notion.
+
+## Technical Stack
+
+| Part | Technologies |
+| --- | --- |
+| Frontend | React 19, TypeScript, Vite, React Router, CSS Modules, three.js, i18next, Storybook |
+| Backend | NestJS 12, TypeScript, Prisma 7, Socket.IO, Passport, argon2 |
+| Shared | Zod schemas used by both sides |
+| Database | PostgreSQL 18 |
+| Payment | Stripe |
+| Infrastructure | Docker Compose, nginx, Prometheus, Grafana, Mailpit |
+| Tests | Jest, Supertest, Vitest, Testing Library |
+
+### Why these choices
+
+- **React**: we needed many reusable components, and it works well with three.js through React Three Fiber.
+- **NestJS**: it gives a clear structure with modules, and has tools for guards, validation and WebSockets.
+- **PostgreSQL**: our data is relational. We also need transactions and row locks so that two players cannot book the same seat.
+- **Prisma**: the schema is easy to read, and the types are generated from it.
+- **Zod in a shared package**: the frontend and the backend use the same types for the API responses.
+- **One backend, no microservices**: simpler to develop and deploy for a team of five.
+
+## Database Schema
+
+```mermaid
+erDiagram
+    User ||--o{ Membership : has
+    Casino ||--o{ Membership : has
+    User ||--o{ OAuthAccount : "logs in with"
+    Casino ||--o{ PokerTable : owns
+    PokerTable ||--|{ Seat : has
+    User ||--o{ Reservation : makes
+    Seat ||--o{ Reservation : "is booked by"
+    Reservation ||--o| Payment : "is paid by"
+```
+
+| Table | Content | Key fields |
+| --- | --- | --- |
+| `User` | Accounts | `id` (uuid), `email` (string, unique), `pseudo` (string, unique), `passwordHash` (string, optional), `role` (USER, ADMIN), `deletedAt` (date) |
+| `OAuthAccount` | Link with a 42 account | `userId`, `provider` (enum), `providerAccountId` (string) |
+| `Casino` | Organizations | `id` (uuid), `name` (string, unique), `city` (string), `address` (string, unique) |
+| `Membership` | Staff of a casino | `userId`, `casinoId`, `role` (OWNER, FLOOR) |
+| `PokerTable` | Tables of a casino | `casinoId`, `variant` (enum), `smallBlind` (int), `bigBlind` (int), `maxSeats` (int), `status` (OPEN, PAUSED) |
+| `Seat` | Seats of a table | `tableId`, `seatNumber` (int), `status` (FREE, OCCUPIED) |
+| `Reservation` | Bookings | `userId`, `seatId`, `arrivalAt` (date), `status` (enum) |
+| `Payment` | Buy-in payments | `reservationId` (unique), `amount` (int), `status` (enum), `stripePaymentIntentId` (string, unique) |
+
+Amounts are stored in cents. The schema also has a `Notification` table, which is not used yet.
+
+The full schema is in [docs/db-schema.md](docs/db-schema.md).
+
+## Features List
+
+| Feature | Description | Members |
+| --- | --- | --- |
+| Sign up and login | Email and password, hashed with argon2 | Léo, Dusan |
+| 42 login | Login and sign up with a 42 account | Léo, Lylah |
+| Lobby | List of the casinos and their tables | Dusan |
+| Table page | 3D table, choice of the seat and the buy-in | Dusan |
+| Reservations | Booking, cancellation, check-in, departure, no-show | Frédéric, Dusan, Lylah |
+| Payment | Buy-in with Stripe, automatic refunds, payment history | Frédéric, Dusan |
+| QR code | Shown to the staff on arrival | Dusan |
+| Live updates | Tables and seats change without reloading the page, for players and staff | Léo, Lylah |
+| Table management | Create, edit, pause and delete tables | Frédéric, Lylah |
+| Casino staff | Add and remove members, change their role | Léo, Lylah |
+| Casino settings | Edit the casino information | Lylah |
+| User administration | List, search, edit and delete users, change their role | Frédéric, Lylah |
+| Casino administration | Create and delete casinos | Frédéric, Lylah |
+| Account page | Reservations with QR code and cancellation, profile, language | Dusan |
+| Personal data | Export, edit and delete the account, confirmation emails | Léo, Dusan |
+| Languages | French, English, German | Léo, Dusan |
+| Casino statistics | Totals, income per day, per table and per status, date and table filters, CSV export, live refresh (backend done, page to do) | Frédéric, TODO |
+| Status page | Shows if the services are working | Lucas |
+| Backups | Automatic backup every 24 hours and restore command | Lucas |
+| Monitoring | Metrics, dashboards and alerts | Lucas |
+| Legal pages | Privacy Policy and Terms of Service (TODO, mandatory) | TODO |
 
 ## Modules
 
-> Section à compléter par l'équipe avec les autres modules et le total des points.
+Major = 2 points, Minor = 1 point. 14 points are required.
 
-### Module of choice (majeur, 2 points) : paiement en ligne du buy-in avec Stripe
+| Module | Type | Points | Status | Members |
+| --- | --- | --- | --- | --- |
+| Frontend and backend frameworks | Major | 2 | Done | All |
+| Real-time features with WebSockets | Major | 2 | Done | Léo, Lylah |
+| Organization system | Major | 2 | Done | Léo, Frédéric, Lylah |
+| Monitoring with Prometheus and Grafana | Major | 2 | Done | Lucas |
+| Online payment (module of choice) | Major | 2 | Done | Frédéric, Dusan |
+| Advanced 3D graphics with three.js | Major | 2 | Done | Dusan |
+| ORM | Minor | 1 | Done | Frédéric |
+| OAuth 2.0 with 42 | Minor | 1 | Done | Léo, Lylah |
+| Health check, status page and backups | Minor | 1 | Done | Lucas |
+| Multiple languages | Minor | 1 | Done | Léo, Dusan |
+| GDPR compliance | Minor | 1 | Done | Léo, Dusan |
+| Custom design system | Minor | 1 | Done | Dusan |
+| Advanced permissions | Major | 2 | Done | Frédéric, Léo, Lylah |
+| Analytics dashboard | Major | 2 | In progress (backend done, page to do) | Frédéric, TODO |
+| Additional browsers | Minor | 1 | To do | TODO |
+| WAF and Vault | Major | 2 | In progress (Vault set up but not used by the services, WAF to do) | Lucas |
 
-Réalisé par Frédéric. Détails techniques : [`docs/payments.md`](docs/payments.md).
+Done: 20 points. Total if everything is finished: 25 points. The subject counts at most 19 (14 required + 5 bonus).
 
-**Pourquoi ce module.** L'application réserve des places de poker dans des casinos. Sans paiement, une réservation n'engage à rien : un joueur peut bloquer une place sans venir. En faisant payer les jetons (le buy-in) au moment de réserver, la place est garantie pour le casino, et le joueur n'a plus qu'à montrer sa réservation au floor pour recevoir ses jetons. Le sujet ne propose aucun module de paiement, d'où un module of choice.
+TODO: remove the modules that are not finished before the evaluation.
 
-**Défis techniques.**
-- **Système distribué** : l'état d'un paiement vit chez Stripe, celui de la réservation dans notre base. Ils sont réconciliés par des **webhooks** asynchrones, la seule source de vérité (jamais la réponse du navigateur).
-- **Sécurité** : la route webhook est publique ; chaque événement est authentifié par une **signature HMAC** vérifiée sur le body brut. Le backend ne voit jamais la carte (Stripe Elements), et refuse toute clé live.
-- **Idempotence** : Stripe peut envoyer plusieurs fois le même événement. Chaque écriture est un update conditionnel sur le statut attendu, et chaque appel sensible porte une clé d'idempotence : un doublon ne change rien, jamais de double remboursement.
-- **Courses et pannes** : un paiement peut réussir au moment où la réservation expire, Stripe peut être indisponible pendant une annulation. Aucun appel Stripe n'est fait dans une transaction ; un paiement arrivé trop tard est remboursé automatiquement, et une **tâche de rattrapage** (toutes les 5 minutes) reprend les remboursements échoués.
-- **Cycle de vie complet** : création et mise à jour du paiement, refus et nouvel essai, confirmation, annulation du PaymentIntent à l'expiration, remboursement intégral (annulation, retard, no-show), historique côté joueur et côté casino avec totaux.
+### Why and how
 
-**Valeur pour le projet.** Le parcours de réservation devient réel : le casino est payé d'avance et protégé contre les places bloquées, le joueur est remboursé automatiquement quand il n'a pas reçu ses jetons, et le personnel suit l'encaissé et le remboursé de son casino.
+**Frameworks.** The application has many pages and a large API, so we needed a clear structure. We used React and NestJS.
 
-**Pourquoi un module majeur.** Le module touche toute la chaîne (backend, contrats partagés, front, infrastructure avec `stripe-cli` dans Docker) et ajoute 4 routes, un webhook signé, deux tâches planifiées et une machine à états paiement / réservation. Il est couvert par des tests unitaires, des tests e2e avec de vraies signatures, et un script qui rejoue 7 scénarios de bout en bout contre l'API Stripe de test (`scripts/stripe-test.sh`). Sa complexité vient moins de l'appel à Stripe que de la cohérence entre deux systèmes face aux doublons, aux pannes et aux courses.
+**WebSockets.** A seat can be taken at any moment, so players and staff must see the change directly. We use Socket.IO with one room per table and one room for the staff of each casino. Changes are sent after they are saved in the database.
+
+**Permissions.** A player, a floor, an owner and an admin do not have the same rights. The backend checks the role on each protected route. Site admins have their own page to search, edit and delete users and change their role. An admin cannot change their own role or delete their own account from this page.
+
+**Organizations.** A casino is an organization with its own staff and tables. Site admins create and delete casinos, owners edit them and manage the members. A user can work in several casinos. A casino cannot be deleted while a player is seated or has an active reservation.
+
+**Monitoring.** We wanted to see quickly if something is wrong. Prometheus collects the metrics of the backend, the database and the machine. Grafana shows them in dashboards, and alert rules are configured.
+
+**ORM.** Prisma handles the queries and the migrations.
+
+**OAuth 2.0.** Students can log in with their 42 account. If the email is already used by another account, the login is refused and the accounts are not linked automatically.
+
+**Health check and backups.** Reservations and payments must not be lost. The database is saved every 24 hours. The restore procedure is in [docs/disaster-recovery.md](docs/disaster-recovery.md).
+
+**Languages.** Casinos receive players from different countries. The texts are in JSON files loaded with i18next, and a selector changes the language. Tests check that every text exists in the three languages.
+
+**Design system.** All pages share the same components (buttons, fields, cards, modals, menus…), colour tokens, typography and icons. They are documented in Storybook.
+
+**3D graphics.** The table page shows the poker table in 3D with three.js. The player sees the free and taken seats and chooses one directly in the scene. TODO: describe the rendering techniques used.
+
+**GDPR.** We store personal data, so users can export it, edit it or delete their account. Deleted accounts are anonymized because the casino keeps its reservation history. An email confirms each operation.
+
+**Analytics dashboard.** Casino staff need to follow their reservations and income. The backend computes, for a chosen period (up to 92 days, in casino days from 5 a.m. to 5 a.m.) and optionally one table: totals, income and refunds per day, results per table, reservations per status and the no-show rate. The same data per day can be exported as CSV. When a reservation or a payment changes, the staff of the casino gets a `stats:changed` signal and the page reloads its data. TODO: describe the charts when the page is finished.
+
+**Additional browsers.** TODO: list the tested browsers and the known limits.
+
+**WAF and Vault.** TODO: describe it when it is finished. Vault is set up but the services still read their secrets from `.env`, and the WAF is not started. Both parts are needed to get the points.
+
+### Module of choice: online payment with Stripe
+
+**Why we chose it.** Without payment, a player can book a seat and never come. With the buy-in paid in advance, the reservation is more serious for both sides. No module in the subject covers payments.
+
+**Technical challenges.**
+
+- The payment is handled by Stripe and the reservation is in our database. Signed webhooks keep both up to date.
+- Stripe can send the same event several times. Our updates can be repeated without refunding twice.
+- A payment can arrive after the reservation has expired. In this case it is refunded automatically.
+- If Stripe is down during a refund, a scheduled task tries again every 5 minutes.
+
+**Value for the project.** The player pays when booking, and the casino can follow the payments and refunds. Cancelled reservations and no-shows are refunded.
+
+**Why it is a major module.** It affects the database, the backend, the frontend and Docker. It includes the payment, the refunds, the webhook, the scheduled tasks and the payment history. It is covered by unit and end-to-end tests.
+
+More details are in [docs/payments.md](docs/payments.md).
+
+## Individual Contributions
+
+### Frédéric Ducrot
+
+- Database schema and migrations with Prisma
+- Poker tables, seats and reservations on the backend
+- Stripe payments, refunds and webhook
+- Shared package for the API types
+- Admin routes for users and casino deletion
+- Statistics routes, CSV export and live signal for the casino dashboard
+- Demo data (seed) with 90 days of history
+
+Challenge: two players could book the same seat at the same time. We solved it with a row lock in a transaction and unique indexes in the database.
+
+### Léo Granger
+
+- NestJS project setup and users module
+- Authentication, sessions and 42 login on the backend
+- Roles, casinos and memberships
+- WebSocket on the backend
+- Request rate limiting
+- GDPR routes and confirmation emails
+- Translations
+
+Challenge: TODO
+
+### Dusan Fama
+
+- Design system and Storybook
+- Login and sign up pages
+- Lobby, table page with the 3D scene, buy-in panel
+- Account page: reservations, QR code, profile, language
+- Personal data pages: export and account deletion
+- Synchronization between GitHub and Notion
+
+Challenge: TODO
+
+### Lylah Andrianarijaona
+
+- Frontend routing and mock data
+- 42 login on the frontend
+- Casino pages: tables, reservations, members, settings
+- WebSocket on the frontend
+- Live updates on the player pages
+- Casino administration page: create and delete casinos
+- User administration page: search, pagination, edit and delete users
+
+Challenge: TODO
+
+### Lucas Debarnot
+
+- Docker setup and Makefile
+- nginx and HTTPS
+- GitHub Actions
+- Prometheus and Grafana
+- Status page, backups and restore
+- Vault: server, unsealing, AppRole for each service and secret generation (the services do not read it yet)
+
+Challenge: TODO
+
+## Known Limitations
+
+- Stripe only works in test mode.
+- Emails are kept in Mailpit and are not really sent.
+- The password cannot be reset or changed.
+- Vault is not used by the services yet: the secrets come from the `.env` file.
+
+## Resources
+
+### Documentation
+
+- [React](https://react.dev)
+- [NestJS](https://docs.nestjs.com)
+- [Prisma](https://www.prisma.io/docs)
+- [PostgreSQL](https://www.postgresql.org/docs/)
+- [Socket.IO](https://socket.io/docs/v4/)
+- [Stripe](https://docs.stripe.com)
+- [three.js](https://threejs.org/docs/)
+- [Docker Compose](https://docs.docker.com/compose/)
+- [Prometheus](https://prometheus.io/docs/) and [Grafana](https://grafana.com/docs/)
+- [42 API](https://api.intra.42.fr/apidoc)
+- [GDPR text](https://eur-lex.europa.eu/eli/reg/2016/679/oj)
+
+Our own documentation is in the [docs](docs) folder.
+
+### Use of AI
+
+TODO: each member checks and completes this part.
+
+- **Frédéric**: used Claude to plan tasks, explain concepts, review code, and help write tests and documentation. Such as the fix for demoted admins on the WebSocket.
+- **Léo**: TODO
+- **Dusan**: TODO
+- **Lylah**: TODO
+- **Lucas**: TODO
