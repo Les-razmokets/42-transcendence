@@ -1,7 +1,8 @@
 -- Données de dev : casinos, tables, sièges, users (l'équipe), memberships,
 -- réservations, paiements, notifications.
 -- Deux parties : les CAS LIMITES (ids fixes, cités dans les commentaires) puis
--- la DÉMO (2 casinos suisses, 30 joueurs, soirée en cours, 2 semaines d'historique).
+-- la DÉMO (2 casinos suisses, 30 joueurs, soirée en cours, 90 jours d'historique
+-- sur les 4 casinos ouverts, pour le dashboard stats).
 --
 -- Connexion : tous les comptes actifs ont le mot de passe  Dev-pass-1234!
 --   fred   frederic.ducrot@dev.local        ADMIN du site
@@ -298,26 +299,57 @@ FROM demo_tonight d
 JOIN "PokerTable" t ON t.id = d.table_id
 ON CONFLICT (id) DO NOTHING;
 
--- ─── Historique (14 derniers jours) ─────────────────────────
--- Environ un soir sur quatre par joueur, arrivée entre 20h et 23h30 (Paris).
--- COMPLETED en majorité, quelques CANCELLED et NO_SHOW (remboursés).
+-- ─── Historique (90 derniers jours) ─────────────────────────
+-- Pour les graphiques du dashboard stats (période max 92 jours, défaut 30).
+-- 4 casinos : Genève, Lausanne, et Lyon / Marseille pour les comptes de l'équipe.
+-- Un soir sur quatre par joueur en semaine, un sur deux le vendredi et le samedi.
+-- Arrivée entre 19h et 2h30 (Paris) : une arrivée après minuit compte pour la
+-- journée casino de la veille (fermeture à 5h).
+-- COMPLETED en majorité ; CANCELLED et NO_SHOW remboursés ; EXPIRED = paiement
+-- jamais abouti (FAILED), compté seulement dans byStatus.
 -- Statuts terminés : non concernés par les index partiels.
 -- « - 8 hours » : compte en journées casino (début 8h), sinon un seed lancé après
 -- minuit placerait l'historique d = 1 sur la soirée en cours.
+-- Place : 1 à 6, bornée par maxSeats (Heads-up n'en a que 2).
+CREATE TEMP TABLE history_tables (idx int, id text) ON COMMIT DROP;
+INSERT INTO history_tables VALUES
+  -- Genève
+  ( 0, 'a0000000-0000-4000-8000-000000000009'),
+  ( 1, 'a0000000-0000-4000-8000-000000000010'),
+  ( 2, 'a0000000-0000-4000-8000-000000000011'),
+  ( 3, 'a0000000-0000-4000-8000-000000000012'),
+  -- Lausanne
+  ( 4, 'a0000000-0000-4000-8000-000000000013'),
+  ( 5, 'a0000000-0000-4000-8000-000000000014'),
+  ( 6, 'a0000000-0000-4000-8000-000000000015'),
+  -- Lyon
+  ( 7, 'a0000000-0000-4000-8000-000000000001'),
+  ( 8, 'a0000000-0000-4000-8000-000000000002'),
+  ( 9, 'a0000000-0000-4000-8000-000000000003'),
+  (10, 'a0000000-0000-4000-8000-000000000004'),
+  -- Marseille
+  (11, 'a0000000-0000-4000-8000-000000000005'),
+  (12, 'a0000000-0000-4000-8000-000000000006');
+
 CREATE TEMP TABLE demo_history ON COMMIT DROP AS
 SELECT n, d,
        'b1000000-0000-4000-8000-' || lpad(n::text, 12, '0') AS user_id,
        t.id AS table_id,
-       n % 6 + 1 AS seat_number,
+       n % least(pt."maxSeats", 6) + 1 AS seat_number,
        CASE WHEN (n * d) % 11 = 0 THEN 'NO_SHOW'
             WHEN (n * d) % 7 = 0 THEN 'CANCELLED'
+            WHEN (n * d) % 13 = 0 THEN 'EXPIRED'
             ELSE 'COMPLETED' END AS status,
-       ((date_trunc('day', now() AT TIME ZONE 'Europe/Paris' - interval '8 hours') - d * interval '1 day'
-         + interval '20 hours' + (n % 8) * interval '30 minutes') AT TIME ZONE 'Europe/Paris') AS arrival_at
+       ((day.local + interval '19 hours' + ((n * 5 + d) % 16) * interval '30 minutes')
+         AT TIME ZONE 'Europe/Paris') AS arrival_at
 FROM generate_series(1, 30) AS n
-CROSS JOIN generate_series(1, 14) AS d
-JOIN demo_tables t ON t.idx = (n * 3 + d) % 7
-WHERE (n + d) % 4 = 0;
+CROSS JOIN generate_series(1, 90) AS d
+CROSS JOIN LATERAL (SELECT date_trunc('day', now() AT TIME ZONE 'Europe/Paris' - interval '8 hours')
+                           - d * interval '1 day' AS local) day
+JOIN history_tables t ON t.idx = (n * 3 + d) % 13
+JOIN "PokerTable" pt ON pt.id = t.id
+WHERE (n + d) % 4 = 0
+   OR (extract(isodow FROM day.local) IN (5, 6) AND (n + d) % 4 = 2);
 
 INSERT INTO "Reservation"
   (id, "userId", "seatId", status, "arrivalAt", "seatedAt", "leftAt", "cancelledAt", "createdAt", "updatedAt")
@@ -335,11 +367,13 @@ INSERT INTO "Payment"
   (id, "reservationId", amount, status, "stripePaymentIntentId", "stripeRefundId", "createdAt", "paidAt", "refundedAt")
 SELECT pg_temp.seed_uuid('pay-history-' || h.n || '-' || h.d), pg_temp.seed_uuid('history-' || h.n || '-' || h.d),
        (50 + 5 * ((h.n + h.d) % 21)) * t."bigBlind" * 100,
-       CASE WHEN h.status = 'COMPLETED' THEN 'SUCCEEDED' ELSE 'REFUNDED' END::"PaymentStatus",
+       CASE h.status WHEN 'COMPLETED' THEN 'SUCCEEDED'
+                     WHEN 'EXPIRED'   THEN 'FAILED'
+                     ELSE 'REFUNDED' END::"PaymentStatus",
        'pi_demo_h_' || h.n || '_' || h.d,
-       CASE WHEN h.status <> 'COMPLETED' THEN 're_demo_h_' || h.n || '_' || h.d END,
+       CASE WHEN h.status IN ('CANCELLED', 'NO_SHOW') THEN 're_demo_h_' || h.n || '_' || h.d END,
        h.arrival_at - interval '2 days',
-       h.arrival_at - interval '2 days',
+       CASE WHEN h.status <> 'EXPIRED' THEN h.arrival_at - interval '2 days' END,
        CASE WHEN h.status = 'CANCELLED' THEN h.arrival_at - interval '20 hours'
             WHEN h.status = 'NO_SHOW' THEN h.arrival_at + interval '30 minutes' END
 FROM demo_history h

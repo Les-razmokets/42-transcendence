@@ -18,6 +18,7 @@ Ce document décrit le temps réel du projet : ce qui existe déjà, ce qui arri
 | Sortie de la room staff quand un membre perd l'accès ; fermeture des sockets de la session au logout | ✅ prêt | 7 |
 | Notifications personnelles (paiement confirmé, réservation expirée) | ✖ abandonné (le front interroge en HTTP si besoin) | 8 |
 | Limite de débit (rate limiting) par utilisateur sur les joins | ✅ prêt (20 joins / 10 s) | — |
+| Signal `stats:changed` pour le dashboard casino (réservation ou paiement changé) | ✅ prêt | TSK-91 |
 
 ---
 
@@ -74,10 +75,11 @@ Tout est dans [`shared/src/websockets.types.ts`](../shared/src/websockets.types.
 | `table:state` | `Table` (même forme que `GET /api/casinos/:casinoId/tables/:id`, argent compris) | `table:<id>` **et** `casino:<casinoId>:staff` (une seule fois pour une socket dans les deux) | après chaque changement de la table : walk-in, check-in, départ, `PATCH .../state`, `PUT` |
 | `table:removed` | `{ tableId }` | `table:<id>` et `casino:<casinoId>:staff`, puis les sockets sont **sorties** de `table:<id>` (elles restent connectées) | table supprimée (ou introuvable) |
 | `casino:day-reset` | **aucun** | **toutes** les sockets connectées | cron de 5 h : toutes les places libérées, toutes les réservations en cours terminées |
+| `stats:changed` | `{ casinoId }` | `casino:<casinoId>:staff` **seulement** (pas la room de la table) | après un changement de réservation ou de paiement de ce casino : annulation, paiement expiré, no-show (manuel ou automatique), check-in, départ, paiement encaissé, remboursement. Un simple signal, sans chiffres : le front relit `GET /api/casinos/:casinoId/stats` |
 | `staff:revoked` | `{ casinoId }` | les sockets de **cet utilisateur** qui sont dans `casino:<casinoId>:staff`, puis elles en sont **sorties** (elles restent connectées et gardent leurs autres rooms) | après un changement de membre (ajout, rôle, retrait), si l'utilisateur n'a plus accès à la room staff |
 | `pong` | `{ message }` | la socket qui a envoyé `ping` | test uniquement |
 
-Rien n'est envoyé pour une transition refusée (400, 403, 404, 409), pour un GET, ni pour un changement de réservation seul (création, annulation, expiration, no-show).
+Rien n'est envoyé pour une transition refusée (400, 403, 404, 409) ni pour un GET. Un changement de réservation seul (annulation, expiration, no-show) n'envoie pas `table:state` : il envoie seulement `stats:changed` à la room staff. La création d'une réservation (`PENDING_PAYMENT`) n'envoie rien : elle ne compte dans les stats qu'une fois payée. Un webhook Stripe rejoué, qui ne change rien en base, n'envoie rien non plus.
 
 **Codes d'erreur** (dans l'ack, jamais de message texte : le front traduit le code)
 
@@ -216,7 +218,14 @@ Rien à faire côté WebSockets **dans** tes modules : tu ne touches ni aux sock
 | `DELETE .../tables/:id` (`deleteTable`) | idem (le listener voit `deletedAt` et envoie `table:removed`) |
 | Cron 5 h (`closeCasinoDay`) | `casino.day-reset` (sans données), une seule fois après le `updateMany` |
 
-Les réservations (création, annulation, expiration, no-show) n'émettent **rien** : un spectateur ne voit que FREE / OCCUPIED.
+Les réservations (création, annulation, expiration, no-show) n'émettent pas `table.changed` : un spectateur ne voit que FREE / OCCUPIED.
+
+**Stats (TSK-91).** Chaque changement de réservation ou de paiement émet `reservations.changed { reservationIds }` (`DOMAIN_EVENTS.RESERVATIONS_CHANGED`), après le commit, seulement si une ligne a vraiment changé. Le listener retrouve les casinos de ces réservations et envoie `stats:changed { casinoId }` à la room staff de chacun.
+
+| Émetteur | Méthodes |
+|---|---|
+| `ReservationsService` | `cancel`, `expirePendingPayments`, `expireNoShows` (crons, une liste d'ids), check-in, départ, no-show du floor |
+| `PaymentsService` | paiement encaissé (`payment_intent.succeeded`), remboursement d'une réservation orpheline, `charge.refunded` |
 
 ### À ajouter à `tableSchema` (si le front en a besoin)
 
@@ -226,6 +235,7 @@ Les réservations (création, annulation, expiration, no-show) n'émettent **rie
 
 - `TablesService` est exporté et le listener relit les tables avec `findById` : changer ce qu'il renvoie (champs, places filtrées) change aussi ce que reçoivent les sockets. Un champ ajouté au modèle n'est envoyé que s'il est ajouté à `tableSchema`.
 - Toute nouvelle transition qui change une table doit appeler `emitTableChanged` après son commit, sinon les écrans ne se mettent pas à jour.
+- Toute nouvelle façon de changer une réservation ou un paiement doit émettre `reservations.changed` après son commit (`notifyChanged` dans les deux services), sinon le dashboard stats ne se rafraîchit pas.
 - Toute nouvelle façon de changer les droits d'un membre (route, cron, script) doit émettre `membership.changed` après l'écriture, sinon un membre retiré garde la room staff jusqu'à sa déconnexion. Même règle pour le rôle global : émettre `user.role-changed`.
 - Ne pas ajouter de message aux exceptions de `CasinosAccessService.assertAccess` : le filtre HTTP les enverrait au client et révélerait si un casino existe.
 
@@ -271,6 +281,7 @@ Les réservations (création, annulation, expiration, no-show) n'émettent **rie
 8. **Ordre** : appliquer le snapshot de l'ack, puis chaque `table:state` qui suit. Limite connue : dans une fenêtre de quelques millisecondes, un `table:state` plus récent peut arriver avant l'ack ; l'écran reste alors en retard jusqu'au changement suivant.
 9. **Page staff après une coupure** : `staff:join` ne renvoie pas de snapshot ; refaire le GET de la liste à chaque `connect` pour rattraper les événements manqués.
 10. **`staff:revoked { casinoId }`** → l'utilisateur n'a plus accès à la page staff de ce casino : prévenir et quitter la page (la socket n'est plus dans la room ; un nouveau `staff:join` donnerait `NOT_FOUND`). Les autres pages (tables, autres casinos) ne sont pas touchées.
+11. **Dashboard stats** : sur la page stats d'un casino, faire le `staff:join { casinoId }`, puis à chaque `stats:changed { casinoId }`, relire `GET /api/casinos/:casinoId/stats` avec les mêmes filtres. Un cron qui expire plusieurs réservations d'un coup n'envoie qu'un signal par casino, mais plusieurs actions rapprochées en envoient chacune un : regrouper les relectures (par exemple une seule toutes les 2 secondes au plus). Après une coupure, refaire le GET à chaque `connect`.
 
 ### Ce qui changera avec les prochaines issues
 

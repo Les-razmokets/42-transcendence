@@ -25,6 +25,7 @@ import { WebsocketsModule } from './websockets/websockets.module';
 import { AppThrottlerGuard } from './common/app.throttler.guard';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { MailModule } from './mail/mail.module';
+import { StatsModule } from './stats/stats.module';
 
 @Module({
   imports: [
@@ -48,6 +49,7 @@ import { MailModule } from './mail/mail.module';
     CasinosModule,
     TablesModule,
     ReservationsModule,
+    StatsModule,
     PaymentsModule,
     PrismaModule,
     WebsocketsModule,

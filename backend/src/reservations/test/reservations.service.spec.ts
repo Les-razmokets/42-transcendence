@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { DOMAIN_EVENTS } from '../../common/domain-events';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Prisma } from '../../generated/prisma/client';
 import {
@@ -25,6 +26,7 @@ describe('ReservationsService', () => {
   // Stripe est testé côté PaymentsService : ici on vérifie seulement que
   // cancel / expirePendingPayments le déclenchent, et qu'un échec ne bloque rien.
   const paymentsMock = { refundIfOrphan: jest.fn(), cancelIntents: jest.fn() };
+  const eventsMock = { emit: jest.fn() };
   const prismaMock = {
     seat: { findFirst: jest.fn() },
     reservation: {
@@ -75,7 +77,7 @@ describe('ReservationsService', () => {
       providers: [
         ReservationsService,
         { provide: PrismaService, useValue: prismaMock },
-        { provide: EventEmitter2, useValue: { emit: jest.fn() } },
+        { provide: EventEmitter2, useValue: eventsMock },
         { provide: PaymentsService, useValue: paymentsMock },
       ],
     }).compile();
@@ -549,6 +551,23 @@ describe('ReservationsService', () => {
       // réservations : expirer ne doit pas le modifier
       expect(prismaMock.seat.findFirst).not.toHaveBeenCalled();
       expect(prismaMock.reservation.update).not.toHaveBeenCalled();
+    });
+
+    it('signale les réservations expirées, et rien si aucune n’expire', async () => {
+      prismaMock.reservation.updateManyAndReturn.mockResolvedValueOnce([]);
+      await service.expirePendingPayments();
+      expect(eventsMock.emit).not.toHaveBeenCalled();
+
+      prismaMock.reservation.updateManyAndReturn.mockResolvedValueOnce([
+        { id: 'r1' },
+        { id: 'r2' },
+      ]);
+      await service.expirePendingPayments();
+      expect(eventsMock.emit).toHaveBeenCalledTimes(1);
+      expect(eventsMock.emit).toHaveBeenCalledWith(
+        DOMAIN_EVENTS.RESERVATIONS_CHANGED,
+        { reservationIds: ['r1', 'r2'] },
+      );
     });
 
     describe('annulation des PaymentIntent', () => {

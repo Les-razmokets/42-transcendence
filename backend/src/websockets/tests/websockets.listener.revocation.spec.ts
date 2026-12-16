@@ -16,6 +16,7 @@ import { Test } from '@nestjs/testing';
 import { EventEmitter2, EventEmitterModule } from '@nestjs/event-emitter';
 import { WebsocketsListener } from '../websockets.listener';
 import { WebsocketsGateway } from '../websockets.gateway';
+import { PrismaService } from '../../prisma/prisma.service';
 import { TablesService } from '../../tables/tables.service';
 import { UsersService } from '../../users/users.service';
 import { CasinosAccessService } from '../../casinos/casinos-access.service';
@@ -258,6 +259,7 @@ describe('WebsocketsListener, issue 7 (behaviour)', () => {
         WsStaffAccessService,
         { provide: WebsocketsGateway, useValue: { server: io } },
         { provide: TablesService, useValue: {} },
+        { provide: PrismaService, useValue: {} },
         { provide: UsersService, useValue: { findById: db.findById } },
         {
           provide: CasinosAccessService,

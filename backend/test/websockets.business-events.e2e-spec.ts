@@ -12,6 +12,7 @@ import { Test } from '@nestjs/testing';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import type { AddressInfo } from 'node:net';
 import request from 'supertest';
+import type Stripe from 'stripe';
 import { io, Socket as ClientSocket } from 'socket.io-client';
 import { tableSchema } from '@transcendence/shared';
 import { AppModule } from '../src/app.module';
@@ -20,9 +21,14 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { COOKIE_NAME } from '../src/auth/utils/cookie';
 import { WebsocketsGateway } from '../src/websockets/websockets.gateway';
 import { ReservationsService } from '../src/reservations/reservations.service';
+import { PaymentsService } from '../src/payments/payments.service';
 import { TablesService } from '../src/tables/tables.service';
 import { tableRoom } from '../src/websockets/utils/rooms';
-import { CasinoRole, ReservationStatus } from '../src/generated/prisma/client';
+import {
+  CasinoRole,
+  PaymentStatus,
+  ReservationStatus,
+} from '../src/generated/prisma/client';
 
 /*
  * Issue 5, end to end: a real HTTP change -> a real socket message.
@@ -34,7 +40,9 @@ import { CasinoRole, ReservationStatus } from '../src/generated/prisma/client';
  *    included) to the table room AND the casino staff room;
  *  - a socket in both rooms gets it ONCE;
  *  - other tables, other casinos, sockets in no room: nothing;
- *  - refused transitions (404, 409, 403) and reservation-only changes (no-show): nothing;
+ *  - refused transitions (404, 409, 403): nothing;
+ *  - a reservation or payment change -> `stats:changed { casinoId }` to the staff
+ *    room of THAT casino only; a no-show sends nothing else;
  *  - DELETE -> `table:removed { tableId }` to both rooms, then the table room is empty;
  *  - 5 a.m. close -> `casino:day-reset` (no payload) to EVERY socket;
  *  - a broken socket layer never turns a committed HTTP change into an error.
@@ -78,6 +86,7 @@ describe('WebSocket business events (e2e)', () => {
   let prisma: PrismaService;
   let gateway: WebsocketsGateway;
   let reservations: ReservationsService;
+  let payments: PaymentsService;
   let tables: TablesService;
   let url: string;
   let ORIGIN: string;
@@ -255,6 +264,9 @@ describe('WebSocket business events (e2e)', () => {
 
   const cleanFixtures = async () => {
     const inTag = { casino: { name: { startsWith: TAG } } };
+    await prisma.payment.deleteMany({
+      where: { reservation: { seat: { table: inTag } } },
+    });
     await prisma.reservation.deleteMany({
       where: { seat: { table: inTag } },
     });
@@ -278,6 +290,7 @@ describe('WebSocket business events (e2e)', () => {
     prisma = app.get(PrismaService);
     gateway = app.get(WebsocketsGateway);
     reservations = app.get(ReservationsService);
+    payments = app.get(PaymentsService);
     tables = app.get(TablesService);
     expect(process.env.FRONTEND_URL).toBeTruthy();
     ORIGIN = process.env.FRONTEND_URL as string;
@@ -302,6 +315,13 @@ describe('WebSocket business events (e2e)', () => {
   afterEach(async () => {
     jest.restoreAllMocks();
     for (const s of opened.splice(0)) s.disconnect();
+    await prisma.payment.deleteMany({
+      where: {
+        reservation: {
+          seat: { table: { casino: { name: { startsWith: TAG } } } },
+        },
+      },
+    });
     await prisma.reservation.deleteMany({
       where: { seat: { table: { casino: { name: { startsWith: TAG } } } } },
     });
@@ -578,20 +598,6 @@ describe('WebSocket business events (e2e)', () => {
       );
     });
 
-    it('reservation-only change: a no-show sends nothing (E7)', async () => {
-      const t = await createTable(casinoA);
-      const seat = t.seats.find((s) => s.seatNumber === 6)!;
-      const resa = await createReservation(
-        seat.id,
-        ReservationStatus.CONFIRMED,
-      );
-      await expectSilence(t.id, async () => {
-        await http('floorA')
-          .post(`/casinos/${casinoA}/reservations/${resa}/no-show`)
-          .expect(200);
-      });
-    });
-
     it('a GET sends nothing', async () => {
       const t = await createTable(casinoA);
       await expectSilence(t.id, () =>
@@ -661,6 +667,83 @@ describe('WebSocket business events (e2e)', () => {
       expect(res.status).toBeGreaterThanOrEqual(400);
       expect(await rec.done()).toEqual([]);
       expect(await idsIn(tableRoom(t.id))).toContain(watcher.id);
+    });
+  });
+
+  // ============================================================ stats:changed
+  describe('stats:changed', () => {
+    const setup = async (status: ReservationStatus) => {
+      const t = await createTable(casinoA);
+      const resa = await createReservation(t.seats[0].id, status);
+      const watcher = await watchTable('player', casinoA, t.id);
+      const staffA = await watchStaff('floorA', casinoA);
+      const staffB = await watchStaff('floorB', casinoB);
+      return { resa, watcher, staffA, staffB };
+    };
+    const signal = () => ({
+      event: 'stats:changed',
+      args: [{ casinoId: casinoA }],
+    });
+
+    it('no-show: only the staff of this casino hears it, and nothing else (E7)', async () => {
+      const { resa, watcher, staffA, staffB } = await setup(
+        ReservationStatus.CONFIRMED,
+      );
+      const recs = [record(staffA), record(watcher), record(staffB)];
+      await http('floorA')
+        .post(`/casinos/${casinoA}/reservations/${resa}/no-show`)
+        .expect(200);
+      const [gotStaffA, gotWatcher, gotStaffB] = await Promise.all(
+        recs.map((r) => r.done()),
+      );
+      expect(gotStaffA).toEqual([signal()]);
+      expect(gotWatcher).toEqual([]);
+      expect(gotStaffB).toEqual([]);
+    });
+
+    it('payment, then its refund: one signal each, none on a replay', async () => {
+      const { resa, watcher, staffA, staffB } = await setup(
+        ReservationStatus.PENDING_PAYMENT,
+      );
+      const intentId = `pi_${TAG}_${resa}`;
+      await prisma.payment.create({
+        data: {
+          reservationId: resa,
+          amount: 10000,
+          status: PaymentStatus.PENDING,
+          stripePaymentIntentId: intentId,
+          // already known: charge.refunded never has to ask Stripe
+          stripeRefundId: `re_${TAG}_${resa}`,
+        },
+      });
+      const others = [record(watcher, 1500), record(staffB, 1500)];
+      const webhook = (type: string, object: Record<string, unknown>) =>
+        payments.handleWebhookEvent({
+          type,
+          data: { object },
+        } as unknown as Stripe.Event);
+      const succeeded = () =>
+        webhook('payment_intent.succeeded', {
+          id: intentId,
+          amount_received: 10000,
+        });
+
+      for (const act of [
+        succeeded,
+        () =>
+          webhook('charge.refunded', {
+            refunded: true,
+            payment_intent: intentId,
+          }),
+      ]) {
+        const rec = record(staffA);
+        await act();
+        expect(await rec.done()).toEqual([signal()]);
+      }
+      const replay = record(staffA);
+      await succeeded();
+      expect(await replay.done()).toEqual([]);
+      for (const r of others) expect(await r.done()).toEqual([]);
     });
   });
 
