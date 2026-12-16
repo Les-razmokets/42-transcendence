@@ -88,6 +88,8 @@ deploy:
 
 vault-secrets:
 	@$(VAULT_SECRETS)
+	$(call spin,🐳 Restarting container backend & stripe..., $(COMPOSE) stop backend stripe-cli vault-agent-backend vault-agent-stripe-cli \
+	 && $(COMPOSE) up -d --wait )
 
 testback:
 	@$(TESTBACK)

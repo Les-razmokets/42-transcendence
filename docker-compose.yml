@@ -66,12 +66,14 @@ services:
     depends_on:
       backend:
         condition: service_healthy
-    env_file:
-      - .env
-    environment:
-      - STRIPE_API_KEY=${STRIPE_SECRET_KEY}
+      vault-agent-stripe-cli:
+        condition: service_healthy
+    volumes:
+      - secrets-stripe-cli:/run/secret:ro
+      - ./scripts/vault/entrypoint_stripe-cli.sh:/scripts/entrypoint_stripe-cli.sh:ro
     command: >
       listen --events payment_intent.succeeded,payment_intent.payment_failed,charge.refunded --forward-to backend:3000/api/payments/webhook
+    entrypoint: [ "sh", "/scripts/entrypoint_stripe-cli.sh" ]
     restart: unless-stopped
 
   frontend:
@@ -385,6 +387,25 @@ services:
     entrypoint: [ "vault" ]
     restart: unless-stopped
 
+  vault-agent-stripe-cli:
+    image: hashicorp/vault:2.2.2
+    user: "100:100"
+    profiles: [ "stripe" ]
+    healthcheck:
+      test: [ "CMD-SHELL", "test -s /tmpfs/stripe_api_key" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - approle-stripe-cli:/vault/approle-stripe-cli:ro
+      - secrets-stripe-cli:/tmpfs
+      - ./infra/vault/agents/stripe-cli.hcl:/vault/file/stripe-cli.hcl:ro
+    command: [ "agent", "-config", "/vault/file/stripe-cli.hcl" ]
+    depends_on:
+      vault:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   db_data:
   prometheus-data:
@@ -428,4 +449,9 @@ volumes:
     driver_opts:
       type: tmpfs
       o: uid=${HOST_UID:-1000},mode=0700
+      device: tmpfs
+  secrets-stripe-cli:
+    driver_opts:
+      type: tmpfs
+      o: uid=100,mode=0700
       device: tmpfs
