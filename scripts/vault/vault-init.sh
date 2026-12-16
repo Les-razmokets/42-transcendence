@@ -95,7 +95,7 @@ if [ "$code" -eq 2 ]; then
 	vault kv put secret/backup BACKUP_DB_PASSWORD="$(gen)" || { echo "Error : impossible to write in secret/backup" >&2; exit 1; }
 	vault kv put secret/metrics-db METRICS_DB_PASSWORD="$(gen)" || { echo "Error : impossible to write in secret/metrics-db" >&2; exit 1; }
 	vault kv put secret/grafana GRAFANA_ADMIN_PASSWORD="$(gen)" || { echo "Error : impossible to write in secret/grafana" >&2; exit 1; }
-	vault kv put secret/backend JWT_SECRET="$(gen)" OAUTH_PENDING_SECRET="$(gen)" FORTY_TWO_SECRET="run_make_vault_secrets" STRIPE_WEBHOOK_SECRET="whsec_run_make_vault_secrets" || { echo "Error : impossible to write in secret/backend" >&2; exit 1; }
+	vault kv put secret/backend JWT_SECRET="$(gen)" OAUTH_PENDING_SECRET="$(gen)" FORTY_TWO_SECRET="run_make_vault_secrets" STRIPE_WEBHOOK_SECRET="whsec_run_make_vault_secrets_$(gen)" || { echo "Error : impossible to write in secret/backend" >&2; exit 1; }
 	vault kv put secret/stripe STRIPE_SECRET_KEY="sk_test_run_make_vault_secrets" || { echo "Error: impossible to create secret for stripe" >&2; exit 1; }
 	vault token revoke -self || { echo "Error: impossible to revoke token root" >&2; exit 1; }
 	unset VAULT_TOKEN

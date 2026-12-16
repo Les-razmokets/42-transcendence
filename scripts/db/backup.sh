@@ -3,8 +3,11 @@
 set -eu
 
 umask 077
-export PGPASSWORD="$(cat /run/secrets/backup_db_password)"
-PGPASSWORD="$(cat /run/secrets/db_password)" psql -v ON_ERROR_STOP=1 -h db -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v mdp="$(cat /run/secrets/backup_db_password)" <<'EOF'
+backup_pw=$(cat /run/secrets/backup_db_password)
+db_pw=$(cat /run/secrets/db_password)
+[ -n "$backup_pw" ] && [ -n "$db_pw" ] || { echo "Error: empty secret file" >&2; exit 1; }
+export PGPASSWORD="$backup_pw"
+PGPASSWORD="$db_pw" psql -v ON_ERROR_STOP=1 -h db -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v mdp="$backup_pw" <<'EOF'
 SELECT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'backup_reader') AS role_exists \gset
 \if :role_exists
 ALTER ROLE backup_reader LOGIN PASSWORD :'mdp';
