@@ -4,14 +4,18 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
 import Stripe from 'stripe';
 import { PaymentStatus, ReservationStatus } from '@transcendence/shared';
+import { DOMAIN_EVENTS } from '../../common/domain-events';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { PAYMENT_DELAY_MS } from '../../reservations/reservations.constants';
 import { PaymentsService } from '../payments.service';
 import { StripeService } from '../stripe.service';
+
+const events = { emit: jest.fn() };
 
 // Pure unit test: Prisma and Stripe are mocked, no DB and no network.
 // Table bigBlind = 2 (units) -> 200 centimes -> buy-in 10000..30000, step 1000.
@@ -52,6 +56,7 @@ describe('PaymentsService.createOrUpdate', () => {
         PaymentsService,
         { provide: PrismaService, useValue: prisma },
         { provide: StripeService, useValue: stripe },
+        { provide: EventEmitter2, useValue: events },
       ],
     }).compile();
     service = moduleRef.get(PaymentsService);
@@ -320,7 +325,7 @@ describe('PaymentsService.createOrUpdate', () => {
 });
 
 // Webhook side: Prisma and Stripe mocked. $transaction is mocked to return
-// the two updateMany counts directly.
+// the result of its two updates directly.
 describe('PaymentsService.handleWebhookEvent', () => {
   const PI_ID = 'pi_webhook';
 
@@ -328,6 +333,7 @@ describe('PaymentsService.handleWebhookEvent', () => {
     $transaction: jest.fn(),
     payment: {
       updateMany: jest.fn(),
+      updateManyAndReturn: jest.fn(),
       findUnique: jest.fn(),
       findMany: jest.fn(),
     },
@@ -353,6 +359,21 @@ describe('PaymentsService.handleWebhookEvent', () => {
       { count: reservation },
     ]);
 
+  // payment_intent.succeeded: the updated payments are returned, not counted.
+  const paid = (payment: 0 | 1, reservation: number) =>
+    prisma.$transaction.mockResolvedValue([
+      payment ? [{ reservationId: 'res-1' }] : [],
+      { count: reservation },
+    ]);
+
+  const expectSignals = (times: number) =>
+    expect(events.emit.mock.calls).toEqual(
+      Array.from({ length: times }, () => [
+        DOMAIN_EVENTS.RESERVATIONS_CHANGED,
+        { reservationIds: ['res-1'] },
+      ]),
+    );
+
   // The Payment row as findUnique returns it (include: { reservation }).
   const storedPayment = (
     reservationStatus: ReservationStatus,
@@ -361,6 +382,7 @@ describe('PaymentsService.handleWebhookEvent', () => {
   ) =>
     prisma.payment.findUnique.mockResolvedValue({
       id: 'pay-1',
+      reservationId: 'res-1',
       stripePaymentIntentId: PI_ID,
       status,
       stripeRefundId,
@@ -376,6 +398,7 @@ describe('PaymentsService.handleWebhookEvent', () => {
         PaymentsService,
         { provide: PrismaService, useValue: prisma },
         { provide: StripeService, useValue: stripe },
+        { provide: EventEmitter2, useValue: events },
       ],
     }).compile();
     service = moduleRef.get(PaymentsService);
@@ -385,12 +408,12 @@ describe('PaymentsService.handleWebhookEvent', () => {
 
   describe('payment_intent.succeeded', () => {
     it('confirms the reservation and marks the payment SUCCEEDED in one transaction', async () => {
-      counts(1, 1);
+      paid(1, 1);
 
       await service.handleWebhookEvent(succeeded());
 
       expect(prisma.$transaction).toHaveBeenCalledTimes(1);
-      expect(prisma.payment.updateMany).toHaveBeenCalledWith({
+      expect(prisma.payment.updateManyAndReturn).toHaveBeenCalledWith({
         where: {
           stripePaymentIntentId: PI_ID,
           // FAILED too: a retry on the same intent can succeed after a failure
@@ -402,6 +425,7 @@ describe('PaymentsService.handleWebhookEvent', () => {
           paidAt: expect.any(Date),
           amount: 50000,
         },
+        select: { reservationId: true },
       });
       expect(prisma.reservation.updateMany).toHaveBeenCalledWith({
         where: {
@@ -410,13 +434,14 @@ describe('PaymentsService.handleWebhookEvent', () => {
         },
         data: { status: ReservationStatus.CONFIRMED },
       });
+      expectSignals(1);
       // Normal path: no lookup, no refund.
       expect(prisma.payment.findUnique).not.toHaveBeenCalled();
       expect(refunds.create).not.toHaveBeenCalled();
     });
 
     it('does nothing for an unknown intent', async () => {
-      counts(0, 0);
+      paid(0, 0);
       prisma.payment.findUnique.mockResolvedValue(null);
 
       await service.handleWebhookEvent(succeeded());
@@ -435,13 +460,14 @@ describe('PaymentsService.handleWebhookEvent', () => {
     ])(
       'never refunds a replayed event when the reservation is %s',
       async (status) => {
-        counts(0, 0);
+        paid(0, 0);
         storedPayment(status);
 
         await service.handleWebhookEvent(succeeded());
 
         expect(refunds.create).not.toHaveBeenCalled();
-        expect(prisma.payment.updateMany).toHaveBeenCalledTimes(1); // the tx one only
+        expect(prisma.payment.updateMany).not.toHaveBeenCalled();
+        expectSignals(0);
         expect(logSpy).toHaveBeenCalledWith(`Already handled ${PI_ID}`);
       },
     );
@@ -453,7 +479,7 @@ describe('PaymentsService.handleWebhookEvent', () => {
     ])(
       'refunds when the reservation is %s and stores the refund id',
       async (status) => {
-        counts(1, 0);
+        paid(1, 0);
         storedPayment(status);
         refunds.create.mockResolvedValue({ id: 're_1' });
 
@@ -474,13 +500,14 @@ describe('PaymentsService.handleWebhookEvent', () => {
         expect(warnSpy).toHaveBeenCalledWith(
           `Refunded ${PI_ID}: reservation ${status}`,
         );
+        expectSignals(2); // paid, then refund sent
       },
     );
 
     // Refund failed the first time (500 -> Stripe retries): the payment is
     // already SUCCEEDED so the tx counts are 0, the refund must still happen.
     it('retries the refund on replay if the first attempt failed', async () => {
-      counts(0, 0);
+      paid(0, 0);
       storedPayment(ReservationStatus.EXPIRED);
       refunds.create.mockResolvedValue({ id: 're_1' });
 
@@ -490,7 +517,7 @@ describe('PaymentsService.handleWebhookEvent', () => {
     });
 
     it('does not refund twice once the refund id is stored', async () => {
-      counts(0, 0);
+      paid(0, 0);
       storedPayment(ReservationStatus.EXPIRED, 're_1');
 
       await service.handleWebhookEvent(succeeded());
@@ -500,7 +527,7 @@ describe('PaymentsService.handleWebhookEvent', () => {
     });
 
     it('propagates a Stripe refund error so Stripe retries the event', async () => {
-      counts(1, 0);
+      paid(1, 0);
       storedPayment(ReservationStatus.EXPIRED);
       refunds.create.mockRejectedValue(new Error('stripe down'));
 
@@ -508,7 +535,7 @@ describe('PaymentsService.handleWebhookEvent', () => {
         'stripe down',
       );
       // Refund id not stored -> next replay will try again.
-      expect(prisma.payment.updateMany).toHaveBeenCalledTimes(1);
+      expect(prisma.payment.updateMany).not.toHaveBeenCalled();
     });
 
     it('propagates a DB error so Stripe retries the event', async () => {
@@ -654,11 +681,11 @@ describe('PaymentsService.handleWebhookEvent', () => {
       prisma.payment.updateMany.mockResolvedValue({ count: 1 });
       await service.handleWebhookEvent(failed());
 
-      counts(1, 1);
+      paid(1, 1);
       await service.handleWebhookEvent(succeeded());
 
       // the success update accepts a FAILED payment
-      expect(prisma.payment.updateMany).toHaveBeenLastCalledWith(
+      expect(prisma.payment.updateManyAndReturn).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
             status: { in: [PaymentStatus.PENDING, PaymentStatus.FAILED] },
@@ -791,6 +818,7 @@ describe('PaymentsService.handleWebhookEvent', () => {
     const stored = (stripeRefundId: string | null) =>
       prisma.payment.findUnique.mockResolvedValue({
         id: 'pay-1',
+        reservationId: 'res-1',
         stripeRefundId,
       });
 
@@ -802,7 +830,7 @@ describe('PaymentsService.handleWebhookEvent', () => {
 
       expect(prisma.payment.findUnique).toHaveBeenCalledWith({
         where: { stripePaymentIntentId: PI_ID },
-        select: { id: true, stripeRefundId: true },
+        select: { id: true, stripeRefundId: true, reservationId: true },
       });
       expect(refunds.list).not.toHaveBeenCalled();
       expect(prisma.$transaction).toHaveBeenCalledTimes(1);
@@ -814,6 +842,7 @@ describe('PaymentsService.handleWebhookEvent', () => {
           stripeRefundId: 're_app',
         },
       });
+      expectSignals(1);
     });
 
     // Review fix: refund from the Stripe dashboard on a CONFIRMED reservation.
@@ -896,6 +925,7 @@ describe('PaymentsService.handleWebhookEvent', () => {
         service.handleWebhookEvent(refunded()),
       ).resolves.toBeUndefined();
       expect(logSpy).toHaveBeenCalledWith(`Already handled ${PI_ID}`);
+      expectSignals(0);
     });
 
     it('does nothing for an unknown intent', async () => {
@@ -933,11 +963,11 @@ describe('PaymentsService.handleWebhookEvent', () => {
   });
 });
 
-// History routes: only the Prisma queries are checked (shape, filters, totals).
+// History routes: Prisma queries (shape, filters) and totals of the listed items.
 describe('PaymentsService history', () => {
   const CASINO_ID = 'casino-1';
   const prisma = {
-    payment: { findMany: jest.fn(), groupBy: jest.fn(), aggregate: jest.fn() },
+    payment: { findMany: jest.fn() },
   };
   let service: PaymentsService;
 
@@ -948,6 +978,7 @@ describe('PaymentsService history', () => {
         PaymentsService,
         { provide: PrismaService, useValue: prisma },
         { provide: StripeService, useValue: {} },
+        { provide: EventEmitter2, useValue: events },
       ],
     }).compile();
     service = moduleRef.get(PaymentsService);
@@ -972,18 +1003,14 @@ describe('PaymentsService history', () => {
   });
 
   describe('findForCasino', () => {
-    const groups = (rows: Array<[PaymentStatus, number | null]>) =>
-      prisma.payment.groupBy.mockResolvedValue(
-        rows.map(([status, amount]) => ({ status, _sum: { amount } })),
-      );
-
-    const pendingRefunds = (amount: number | null) =>
-      prisma.payment.aggregate.mockResolvedValue({ _sum: { amount } });
+    const payment = (
+      status: PaymentStatus,
+      amount: number,
+      stripeRefundId: string | null = null,
+    ) => ({ status, amount, stripeRefundId });
 
     beforeEach(() => {
       prisma.payment.findMany.mockResolvedValue([]);
-      groups([]);
-      pendingRefunds(null);
     });
 
     const whereOf = () => prisma.payment.findMany.mock.calls[0][0].where;
@@ -998,18 +1025,19 @@ describe('PaymentsService history', () => {
       });
     });
 
-    it('list and totals use the very same where', async () => {
-      await service.findForCasino(CASINO_ID, {
+    it('filters on the status; totals cover the listed items only', async () => {
+      prisma.payment.findMany.mockResolvedValue([
+        payment(PaymentStatus.REFUNDED, 50000, 're_1'),
+      ]);
+
+      const result = await service.findForCasino(CASINO_ID, {
         status: PaymentStatus.REFUNDED,
         from: '2026-12-01',
       });
 
-      expect(prisma.payment.groupBy).toHaveBeenCalledWith({
-        by: ['status'],
-        where: whereOf(),
-        _sum: { amount: true },
-      });
       expect(whereOf().status).toBe(PaymentStatus.REFUNDED);
+      expect(prisma.payment.findMany).toHaveBeenCalledTimes(1);
+      expect(result.totals).toEqual({ collected: 50000, refunded: 50000 });
     });
 
     // Review fix: casino days (05:00 Paris = 04:00Z in winter), like the floor.
@@ -1045,16 +1073,15 @@ describe('PaymentsService history', () => {
         }),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(prisma.payment.findMany).not.toHaveBeenCalled();
-      expect(prisma.payment.groupBy).not.toHaveBeenCalled();
-      expect(prisma.payment.aggregate).not.toHaveBeenCalled();
     });
 
     it('collected = SUCCEEDED + REFUNDED, refunded = REFUNDED; PENDING / FAILED ignored', async () => {
-      groups([
-        [PaymentStatus.SUCCEEDED, 150000],
-        [PaymentStatus.REFUNDED, 50000],
-        [PaymentStatus.PENDING, 70000],
-        [PaymentStatus.FAILED, 90000],
+      prisma.payment.findMany.mockResolvedValue([
+        payment(PaymentStatus.SUCCEEDED, 100000),
+        payment(PaymentStatus.SUCCEEDED, 50000),
+        payment(PaymentStatus.REFUNDED, 50000, 're_1'),
+        payment(PaymentStatus.PENDING, 70000),
+        payment(PaymentStatus.FAILED, 90000),
       ]);
 
       const result = await service.findForCasino(CASINO_ID, {});
@@ -1062,35 +1089,25 @@ describe('PaymentsService history', () => {
       expect(result.totals).toEqual({ collected: 200000, refunded: 50000 });
     });
 
-    it('a status with no row, or a null sum, counts as 0', async () => {
-      groups([[PaymentStatus.SUCCEEDED, null]]);
-
+    it('no payment -> totals at 0', async () => {
       const result = await service.findForCasino(CASINO_ID, {});
 
-      expect(result.totals).toEqual({ collected: 0, refunded: 0 });
+      expect(result).toEqual({
+        items: [],
+        totals: { collected: 0, refunded: 0 },
+      });
     });
 
     // Review fix: a refund sent to Stripe counts as refunded right away.
     it('refunded also counts SUCCEEDED payments whose refund is on its way', async () => {
-      groups([
-        [PaymentStatus.SUCCEEDED, 150000],
-        [PaymentStatus.REFUNDED, 50000],
+      prisma.payment.findMany.mockResolvedValue([
+        payment(PaymentStatus.SUCCEEDED, 120000),
+        payment(PaymentStatus.SUCCEEDED, 30000, 're_pending'),
+        payment(PaymentStatus.REFUNDED, 50000, 're_done'),
       ]);
-      pendingRefunds(30000);
 
-      const result = await service.findForCasino(CASINO_ID, {
-        from: '2026-12-01',
-      });
+      const result = await service.findForCasino(CASINO_ID, {});
 
-      expect(prisma.payment.aggregate).toHaveBeenCalledWith({
-        where: {
-          AND: [
-            whereOf(),
-            { status: PaymentStatus.SUCCEEDED, stripeRefundId: { not: null } },
-          ],
-        },
-        _sum: { amount: true },
-      });
       // collected unchanged: the money was charged
       expect(result.totals).toEqual({ collected: 200000, refunded: 80000 });
     });

@@ -7,5 +7,6 @@
     "^(\\.{1,2}/.*)\\.js$": "$1"
   },
   "setupFiles": ["<rootDir>/setup-env.ts"],
-  "setupFilesAfterEnv": ["<rootDir>/setup-mail.ts"]
+  "setupFilesAfterEnv": ["<rootDir>/setup-mail.ts"],
+  "slowTestThreshold": 0
 }

@@ -184,7 +184,65 @@ services:
       retries: 10
     restart: unless-stopped
 
+  # genere-certif-vault:
+  #   image: alpine:3.24
+  #   command: [ "sh", "-c", "apk add --no-cache openssl && openssl req -x509 -newkey rsa:2048 -keyout  /infra/vault/certs/cert.key -out /infra/vault/certs/cert.crt -days 365 -nodes -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost'" ]
+  #   volumes:
+  #     - ./infra/vault/certs:/infra/vault/certs
+
+  vault:
+    image: hashicorp/vault:2.2.2
+    healthcheck:
+      test: [ "CMD-SHELL", "wget --spider -q http://127.0.0.1:8200/v1/sys/health" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+    volumes:
+      - vault-data:/vault/file
+      - ./infra/vault/config.hcl:/vault/config/config.hcl:ro
+    environment:
+      - VAULT_ADDR=http://vault:8200
+    command: [ "server" ]
+    restart: unless-stopped
+
+  vault-init:
+    image: hashicorp/vault:2.2.2
+    depends_on:
+      vault:
+        condition: service_started
+    volumes:
+      - key-vault:/vault/file
+      - approle-grafana:/vault/approle/grafana
+      - approle-backend:/vault/approle/backend
+      - approle-backup:/vault/approle/backup
+      - approle-create-monitoring-role:/vault/approle/create-monitoring-role
+      - approle-db:/vault/approle/db
+      - approle-postgres-exporter:/vault/approle/postgres-exporter
+      - approle-stripe-cli:/vault/approle/stripe-cli
+      - approle-admin:/vault/approle/admin
+      - ./scripts/vault-init.sh:/vault/script/vault-init.sh:ro
+      - ./scripts/vault-secrets.sh:/vault/script/vault-secrets.sh:ro
+      - ./infra/vault/policies:/vault/policies:ro
+    user: "0:0"
+    environment:
+      - VAULT_ADDR=http://vault:8200
+    command: [ "sh", "/vault/script/vault-init.sh" ]
+    restart: unless-stopped
+
+
 volumes:
   db_data:
   prometheus-data:
   grafana-data:
+  vault-data:
+  key-vault:
+  approle-grafana:
+  approle-backend:
+  approle-backup:
+  approle-create-monitoring-role:
+  approle-db:
+  approle-postgres-exporter:
+  approle-stripe-cli:
+  approle-admin:
+

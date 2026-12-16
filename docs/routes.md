@@ -13,7 +13,7 @@ Toutes les routes sont préfixées par `/api`. La colonne Conditions dit qui peu
 
 ## Routes
 
-46 routes, relevées dans les contrôleurs NestJS de `backend/src`.
+48 routes, relevées dans les contrôleurs NestJS de `backend/src`.
 
 | Méthode | Route | Conditions | Ce qu'elle fait |
 |---|---|---|---|
@@ -63,5 +63,7 @@ Toutes les routes sont préfixées par `/api`. La colonne Conditions dit qui peu
 | GET | `/api/payments/me` | USER | Mes paiements (historique) |
 | POST | `/api/payments/webhook` | Public, signature Stripe | Événements Stripe |
 | GET | `/api/casinos/:casinoId/payments` | FLOOR | Paiements du casino, filtres et totaux |
+| GET | `/api/casinos/:casinoId/stats` | FLOOR | Statistiques du dashboard : totaux, par jour, par table, par statut |
+| GET | `/api/casinos/:casinoId/stats/export` | FLOOR | Mêmes statistiques par jour, en fichier CSV |
 
 Sans route : cinq tâches planifiées tournent dans le backend (paiement expiré et no-show chaque minute, rattrapage des remboursements et des intents ouverts toutes les 5 minutes, fermeture du casino à 5 h, heure de Paris).
