@@ -45,6 +45,7 @@ export const WS_EVENTS = {
   CASINO_DAY_RESET: 'casino:day-reset',
   PING: 'ping',
   PONG: 'pong',
+  STATS_CHANGED: 'stats:changed',
 } as const;
 
 export type WsEventName = (typeof WS_EVENTS)[keyof typeof WS_EVENTS];
@@ -74,6 +75,10 @@ export interface StaffRevokedPayload {
   casinoId: string;
 }
 
+export interface StatsChangedPayload {
+  casinoId: string;
+}
+
 export interface WsClientToServerEvents {
   [WS_EVENTS.TABLE_JOIN]: (
     payload: TableJoinPayload,
@@ -94,4 +99,5 @@ export interface WsServerToClientEvents {
   [WS_EVENTS.TABLE_STATE]: (payload: Table) => void;
   [WS_EVENTS.CASINO_DAY_RESET]: () => void;
   [WS_EVENTS.STAFF_REVOKED]: (payload: StaffRevokedPayload) => void;
+  [WS_EVENTS.STATS_CHANGED]: (payload: StatsChangedPayload) => void;
 }

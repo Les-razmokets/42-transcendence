@@ -30,6 +30,7 @@ export const DOMAIN_EVENTS = {
   // Export / modification du profil (RGPD) : email de confirmation à l'utilisateur.
   USER_EXPORTED: 'user.exported',
   USER_UPDATED: 'user.updated',
+  RESERVATIONS_CHANGED: 'reservations.changed',
 } as const;
 
 export interface TableChangedEvent {
@@ -77,4 +78,8 @@ export interface UserExportedEvent {
   userId: string;
   email: string;
   at: Date;
+}
+
+export interface ReservationsChangedEvent {
+  reservationIds: string[];
 }

@@ -18,6 +18,8 @@ import {
   userRoom,
 } from './utils/rooms';
 import { WsStaffAccessService } from './websockets.staff-access.service';
+import { PrismaService } from '../prisma/prisma.service';
+import type { ReservationsChangedEvent } from '../common/domain-events';
 
 @Injectable()
 export class WebsocketsListener {
@@ -25,6 +27,7 @@ export class WebsocketsListener {
     private readonly gateway: WebsocketsGateway,
     private readonly tables: TablesService,
     private readonly staffAccess: WsStaffAccessService,
+    private readonly prisma: PrismaService,
   ) {}
   private readonly logger: Logger = new Logger(WebsocketsListener.name);
 
@@ -155,6 +158,34 @@ export class WebsocketsListener {
       this.gateway.server.emit(WS_EVENTS.CASINO_DAY_RESET);
     } catch (error) {
       this.logger.error('Day reset on casinos failed.', error);
+    }
+  }
+
+  @OnEvent(DOMAIN_EVENTS.RESERVATIONS_CHANGED)
+  async onReservationsChanged(event: ReservationsChangedEvent): Promise<void> {
+    try {
+      const casinos = await this.prisma.casino.findMany({
+        where: {
+          tables: {
+            some: {
+              seats: {
+                some: {
+                  reservations: { some: { id: { in: event.reservationIds } } },
+                },
+              },
+            },
+          },
+        },
+        select: { id: true },
+      });
+
+      for (const casino of casinos) {
+        this.gateway.server
+          .to(casinoStaffRoom(casino.id))
+          .emit(WS_EVENTS.STATS_CHANGED, { casinoId: casino.id });
+      }
+    } catch (error) {
+      this.logger.error('Stats signal failed.', error);
     }
   }
 

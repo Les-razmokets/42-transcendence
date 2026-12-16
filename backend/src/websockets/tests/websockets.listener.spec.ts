@@ -12,6 +12,7 @@ import { EventEmitter2, EventEmitterModule } from '@nestjs/event-emitter';
 import { tableSchema } from '@transcendence/shared';
 import { WebsocketsListener } from '../websockets.listener';
 import { WebsocketsGateway } from '../websockets.gateway';
+import { PrismaService } from '../../prisma/prisma.service';
 import { TablesService } from '../../tables/tables.service';
 import { DOMAIN_EVENTS } from '../../common/domain-events';
 import { casinoStaffRoom, tableRoom } from '../utils/rooms';
@@ -112,6 +113,11 @@ const logText = (spy: jest.SpiedFunction<Logger['error']>) =>
     v instanceof Error ? v.message : v,
   );
 
+// Only the stats signal reads Prisma: ids of the casinos of the reservations.
+const prisma = {
+  casino: { findMany: jest.fn<() => Promise<{ id: string }[]>>() },
+};
+
 describe('WebsocketsListener (behaviour)', () => {
   let listener: WebsocketsListener;
   let io: FakeIo;
@@ -147,6 +153,7 @@ describe('WebsocketsListener (behaviour)', () => {
         { provide: CasinosAccessService, useValue: {} },
         { provide: WebsocketsGateway, useValue: { server: io } },
         { provide: TablesService, useValue: db },
+        { provide: PrismaService, useValue: prisma },
       ],
     }).compile();
     listener = moduleRef.get(WebsocketsListener);
@@ -162,6 +169,39 @@ describe('WebsocketsListener (behaviour)', () => {
   const bystanders = () => [otherWatcher, otherStaff, idle];
   const roomsOf = () =>
     io.clients.map((c) => `${c.id}:${[...c.rooms].sort().join(',')}`);
+
+  // ===================================================== reservations.changed
+  describe('reservations.changed', () => {
+    const signal = () =>
+      listener.onReservationsChanged({ reservationIds: ['r1', 'r2'] });
+
+    it('the staff of the casino gets stats:changed { casinoId }, nobody else', async () => {
+      prisma.casino.findMany.mockResolvedValue([{ id: CASINO }]);
+      await signal();
+      const message = { event: 'stats:changed', args: [{ casinoId: CASINO }] };
+      for (const c of [staff, both]) expect(c.inbox).toEqual([message]);
+      for (const c of [watcher, ...bystanders()]) expect(c.inbox).toEqual([]);
+    });
+
+    it('several casinos: each staff only gets its own', async () => {
+      prisma.casino.findMany.mockResolvedValue([
+        { id: CASINO },
+        { id: OTHER_CASINO },
+      ]);
+      await signal();
+      expect(staff.inbox.map((m) => m.args)).toEqual([[{ casinoId: CASINO }]]);
+      expect(otherStaff.inbox.map((m) => m.args)).toEqual([
+        [{ casinoId: OTHER_CASINO }],
+      ]);
+    });
+
+    it('DB down: does not throw, nobody gets anything, error logged', async () => {
+      prisma.casino.findMany.mockRejectedValue(new Error('db down'));
+      await expect(signal()).resolves.toBeUndefined();
+      expect(allReceived(io)).toEqual([]);
+      expect(logError).toHaveBeenCalled();
+    });
+  });
 
   // ============================================================ table.changed
   describe('table.changed, table found', () => {
@@ -420,6 +460,7 @@ describe('WebsocketsListener wiring (@OnEvent)', () => {
         { provide: CasinosAccessService, useValue: {} },
         { provide: WebsocketsGateway, useValue: { server: io } },
         { provide: TablesService, useValue: db },
+        { provide: PrismaService, useValue: prisma },
       ],
     }).compile();
     const app = moduleRef.createNestApplication();
