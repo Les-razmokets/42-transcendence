@@ -30,9 +30,14 @@ export function AdminLayout() {
             {t('admin.mesCasinos')}
           </NavLink>
           {user.role === 'ADMIN' && (
-            <NavLink to="/admin/casinos" className={classeLien}>
-              {t('admin.casinos')}
-            </NavLink>
+            <>
+                <NavLink to="/admin/casinos" className={classeLien}>
+                  {t('admin.casinos')}
+                </NavLink>
+                <NavLink to="/admin/users" className={classeLien}>
+                  {t('admin.utilisateurs')}
+                </NavLink>
+            </>
           )}
           <Link to="/" className={styles.lien}>
             {t('admin.retourSite')}
