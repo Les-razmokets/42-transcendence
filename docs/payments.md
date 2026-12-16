@@ -119,17 +119,17 @@ Aucun de ces tests n'appelle Stripe : ils tournent en CI sans réseau ni vraie c
 
 ### De bout en bout contre Stripe (mode test)
 
-`scripts/stripe-test.sh` rejoue un scénario complet contre la stack lancée (`make up` + `stripe-cli`) : il crée le joueur `stripe-test@dev.local`, réserve une place libre, crée le paiement, le confirme avec une carte de test, puis vérifie l'état final en base et chez Stripe.
+`scripts/tests/stripe-test.sh` rejoue un scénario complet contre la stack lancée (`make up` + `stripe-cli`) : il crée le joueur `stripe-test@dev.local`, réserve une place libre, crée le paiement, le confirme avec une carte de test, puis vérifie l'état final en base et chez Stripe.
 
 ```bash
-scripts/stripe-test.sh pay      # paiement réussi          -> CONFIRMED | SUCCEEDED
-scripts/stripe-test.sh fail     # carte refusée            -> PENDING_PAYMENT | FAILED
-scripts/stripe-test.sh retry    # refus puis succès        -> CONFIRMED | SUCCEEDED
-scripts/stripe-test.sh cancel   # annulation du joueur     -> CANCELLED | REFUNDED
-scripts/stripe-test.sh late     # payé après expiration    -> EXPIRED | REFUNDED
-scripts/stripe-test.sh expire   # pas payé, cron 1 min     -> EXPIRED | FAILED, intent annulé
-scripts/stripe-test.sh noshow   # no-show, cron 5 min      -> NO_SHOW | REFUNDED
-scripts/stripe-test.sh all      # tout (environ 7 minutes)
+scripts/tests/stripe-test.sh pay      # paiement réussi          -> CONFIRMED | SUCCEEDED
+scripts/tests/stripe-test.sh fail     # carte refusée            -> PENDING_PAYMENT | FAILED
+scripts/tests/stripe-test.sh retry    # refus puis succès        -> CONFIRMED | SUCCEEDED
+scripts/tests/stripe-test.sh cancel   # annulation du joueur     -> CANCELLED | REFUNDED
+scripts/tests/stripe-test.sh late     # payé après expiration    -> EXPIRED | REFUNDED
+scripts/tests/stripe-test.sh expire   # pas payé, cron 1 min     -> EXPIRED | FAILED, intent annulé
+scripts/tests/stripe-test.sh noshow   # no-show, cron 5 min      -> NO_SHOW | REFUNDED
+scripts/tests/stripe-test.sh all      # tout (environ 7 minutes)
 ```
 
 Le script annule en SQL les réservations actives du joueur de test avant chaque scénario (une seule réservation active par joueur et par jour). Il n'utilise que le mode test : aucun argent réel.

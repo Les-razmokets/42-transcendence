@@ -19,7 +19,7 @@ flowchart LR
 ```
 
 - **vault** est le serveur, en mode serveur (pas en mode dev). Il range ses données, chiffrées, dans le volume `vault-data` (stockage `raft`). Aucun port n'est publié : les conteneurs le joignent sur `http://vault:8200`. L'interface web est activée (`ui = true`). Avec Docker rootless ou Docker Desktop, elle est injoignable depuis la machine. Avec Docker rootful sous Linux, la machine peut joindre directement l'adresse IP du conteneur.
-- **vault-init** est un petit conteneur, avec la même image. Il lance `scripts/vault-init.sh`. Au premier lancement, il initialise et configure Vault, puis génère les secrets internes. Ensuite, il reste allumé et redescelle Vault si besoin. `make vault-secrets` tourne aussi dans ce conteneur.
+- **vault-init** est un petit conteneur, avec la même image. Il lance `scripts/vault/vault-init.sh`. Au premier lancement, il initialise et configure Vault, puis génère les secrets internes. Ensuite, il reste allumé et redescelle Vault si besoin. `make vault-secrets` tourne aussi dans ce conteneur.
 
 **Scellé ou descellé ?** Au démarrage, Vault est scellé : il a ses données, mais pas la clé pour les déchiffrer. Le descellement lui donne cette clé, qu'il garde en mémoire. Chaque redémarrage du conteneur `vault` le rescelle.
 
@@ -35,8 +35,8 @@ flowchart LR
 | Fichier | Rôle |
 |---|---|
 | `infra/vault/config.hcl` | Configuration du serveur : stockage `raft`, écoute HTTP sur le port 8200, `disable_mlock` |
-| `scripts/vault-init.sh` | Initialisation, descellement, KV, policies, AppRole, génération des secrets internes |
-| `scripts/vault-secrets.sh` | Saisie des secrets externes, lancé par `make vault-secrets` |
+| `scripts/vault/vault-init.sh` | Initialisation, descellement, KV, policies, AppRole, génération des secrets internes |
+| `scripts/vault/vault-secrets.sh` | Saisie des secrets externes, lancé par `make vault-secrets` |
 | `infra/vault/policies/*.hcl` | Une policy par rôle : une par service, plus `admin` |
 | `docker-compose.yml` (services `vault` et `vault-init`) | Les deux services et leurs volumes |
 | `.env.example` | Indique le chemin Vault de chaque secret |
@@ -346,14 +346,14 @@ Pour choisir le chemin, suivre la règle de nommage de [Qui lit quoi](#qui-lit-q
 
 **Un secret externe :**
 
-1. Dans `scripts/vault-secrets.sh`, ajouter la saisie avec `ask`, et son test `[ -z ]`.
+1. Dans `scripts/vault/vault-secrets.sh`, ajouter la saisie avec `ask`, et son test `[ -z ]`.
 2. Ajouter son écriture : `kv patch` s'il rejoint un chemin qui a déjà des clés, `kv put` s'il a un chemin à lui.
 3. Si c'est un nouveau chemin, le donner en écriture dans `admin.hcl` et en lecture aux policies des services concernés. Puis [repartir de zéro](#repartir-de-zéro) : les policies ne sont écrites qu'au premier lancement.
 4. Lancer `make vault-secrets`.
 
 **Un secret interne :**
 
-1. Dans `scripts/vault-init.sh`, après la boucle des policies, l'ajouter avec `"$(gen)"` : dans un nouveau `vault kv put`, ou dans le `put` de son chemin.
+1. Dans `scripts/vault/vault-init.sh`, après la boucle des policies, l'ajouter avec `"$(gen)"` : dans un nouveau `vault kv put`, ou dans le `put` de son chemin.
 2. Si c'est un nouveau chemin, le donner en lecture aux policies des services concernés.
 3. [Repartir de zéro](#repartir-de-zéro) : la génération n'a lieu qu'au premier lancement.
 
@@ -395,7 +395,7 @@ Vault est alors réinitialisé : nouvelle clé, nouveaux identifiants pour chaqu
 - **`make vault-secrets` a besoin d'un terminal.** Il échoue dans un script, en CI, ou avec `exec -T`.
 - **Modifier un fichier `.hcl` ne change rien** sur un Vault déjà initialisé : les policies ne sont écrites qu'au premier lancement.
 - **Pas de `set -e` dans le script** : `vault status` et `vault operator init -status` renvoient `2` en fonctionnement normal. Avec `set -e`, le script s'arrêterait en silence, avec le code 2. Chaque commande importante a son propre `|| { ...; exit 1; }`.
-- **Guillemets** : `sh` découpe une variable sans guillemets, `zsh` non. Un test qui marche dans le terminal du Mac peut casser dans le conteneur. Toujours écrire `"$VAR"`, et tester avec `sh -c '...'`. `sh -n scripts/vault-init.sh` vérifie la syntaxe sans rien exécuter.
+- **Guillemets** : `sh` découpe une variable sans guillemets, `zsh` non. Un test qui marche dans le terminal du Mac peut casser dans le conteneur. Toujours écrire `"$VAR"`, et tester avec `sh -c '...'`. `sh -n scripts/vault/vault-init.sh` vérifie la syntaxe sans rien exécuter.
 - **`Permission denied` dans un volume** : l'image tourne en uid 100, et un dossier de montage absent de l'image est créé au nom de root. D'où `user: "0:0"` sur `vault-init`.
 - **`generate-root` refusé** (`403 permission denied`) : depuis Vault 2.x, cet endpoint demande un token. L'ancien comportement se réactive avec `enable_unauthenticated_access = ["generate-root"]` dans `config.hcl`. On ne l'a pas fait : voir le rôle `admin` dans [Choix et justifications](#choix-et-justifications).
 - **Changement de volumes ou de `command:`** dans le compose : il faut `docker compose up -d <service>`, pas `restart`, qui relance l'ancien conteneur.

@@ -41,7 +41,7 @@ Les deux ne sont publiés que sur `127.0.0.1` de la machine. Si une des deux var
 | `infra/grafana/provisioning/dashboards/` | Les dashboards « Backend overview » et « Machine overview », chargés automatiquement |
 | `docker-compose.yml` (service `node-exporter`) | Les montages en lecture seule et les filtres des disques |
 | `backend/src/metrics/` | Définition des métriques côté backend |
-| `scripts/create-monitoring-role.sh` | Crée (ou met à jour) le compte `metrics_reader` utilisé par postgres-exporter |
+| `scripts/db/create-monitoring-role.sh` | Crée (ou met à jour) le compte `metrics_reader` utilisé par postgres-exporter |
 
 Rien n'est à configurer à la main dans Grafana : la source de données et les dashboards sont créés au démarrage.
 

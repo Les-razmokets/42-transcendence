@@ -102,7 +102,7 @@ backup:
 	@$(BACKUP) || { echo "$(RED)✗ Backup failed (see error above)$(RESET)"; exit 1; }
 
 restore:
-	@./scripts/restore.sh "$(file)"
+	@./scripts/db/restore.sh "$(file)"
 
 seed:
 	@$(SEED)
