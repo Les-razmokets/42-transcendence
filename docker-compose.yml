@@ -255,6 +255,12 @@ services:
     depends_on:
       vault:
         condition: service_started
+    healthcheck:
+      test: [ "CMD-SHELL", "test -f /vault/file/cookie_file && vault status > /dev/null" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 60s
     volumes:
       - key-vault:/vault/file
       - approle-grafana:/vault/approle/grafana
@@ -291,6 +297,8 @@ services:
     depends_on:
       vault:
         condition: service_healthy
+      vault-init:
+        condition: service_healthy
     restart: unless-stopped
 
   vault-agent-db:
@@ -308,6 +316,8 @@ services:
     command: [ "agent", "-config", "/vault/file/db.hcl" ]
     depends_on:
       vault:
+        condition: service_healthy
+      vault-init:
         condition: service_healthy
     restart: unless-stopped
 
@@ -327,6 +337,8 @@ services:
     depends_on:
       vault:
         condition: service_healthy
+      vault-init:
+        condition: service_healthy
     restart: unless-stopped
 
   vault-agent-postgres-exporter:
@@ -344,6 +356,8 @@ services:
     command: [ "agent", "-config", "/vault/file/postgres-exporter.hcl" ]
     depends_on:
       vault:
+        condition: service_healthy
+      vault-init:
         condition: service_healthy
     restart: unless-stopped
 
@@ -366,6 +380,8 @@ services:
     depends_on:
       vault:
         condition: service_healthy
+      vault-init:
+        condition: service_healthy
     restart: unless-stopped
 
   vault-agent-backup:
@@ -383,6 +399,8 @@ services:
     command: [ "agent", "-config", "/vault/file/backup.hcl" ]
     depends_on:
       vault:
+        condition: service_healthy
+      vault-init:
         condition: service_healthy
     entrypoint: [ "vault" ]
     restart: unless-stopped
@@ -403,6 +421,8 @@ services:
     command: [ "agent", "-config", "/vault/file/stripe-cli.hcl" ]
     depends_on:
       vault:
+        condition: service_healthy
+      vault-init:
         condition: service_healthy
     restart: unless-stopped
 
