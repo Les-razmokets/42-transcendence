@@ -3,7 +3,7 @@
 # Chaque scénario crée une réservation sur une place libre et un PaymentIntent
 # pour le joueur de test, puis vérifie l'état final en base et chez Stripe.
 #
-# Usage : scripts/stripe-test.sh <scenario>   (depuis la racine du repo)
+# Usage : scripts/tests/stripe-test.sh <scenario>   (depuis la racine du repo)
 #   pay      paiement réussi                     -> CONFIRMED | SUCCEEDED
 #   fail     carte refusée                       -> PENDING_PAYMENT | FAILED
 #   retry    refus puis nouvel essai réussi      -> CONFIRMED | SUCCEEDED
@@ -17,7 +17,7 @@
 # Mode test Stripe uniquement : cartes pm_card_*, aucun argent réel.
 
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 
 API=${API:-https://localhost:8443/api}
 PW='Dev-pass-1234!'

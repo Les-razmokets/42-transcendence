@@ -6,7 +6,7 @@ Toutes les commandes se lancent à la racine du projet.
 
 ## Les sauvegardes
 
-- Le service `backup` fait une sauvegarde à son démarrage, puis toutes les 24 h (`scripts/backup.sh`).
+- Le service `backup` fait une sauvegarde à son démarrage, puis toutes les 24 h (`scripts/db/backup.sh`).
 - `make backup` en fait une à la main.
 - Elles sont dans `backups/`, nommées `mydatabase_AAAAMMJJ_HHMMSS.bak` (heure UTC).
 - Le service `backup` garde les 30 plus récentes.
