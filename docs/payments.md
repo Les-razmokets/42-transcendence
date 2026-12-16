@@ -106,7 +106,7 @@ docker compose logs stripe-cli --tail 5
 
 `stripe-cli` lit sa clé dans Vault : il ne démarre qu'avec une vraie `sk_test_…`. Avec la fausse valeur du premier lancement, il redémarre en boucle (`401`).
 
-Le log affiche `Your webhook signing secret is whsec_…` : c'est la valeur de `STRIPE_WEBHOOK_SECRET`. Comme il faut déjà la clé API pour l'obtenir, on lance `make vault-secrets` deux fois : d'abord avec un webhook provisoire (`whsec_provisoire`), puis avec le vrai (voir « Obtenir le `STRIPE_WEBHOOK_SECRET` » dans `docs/vault.md`). `make vault-secrets` relance lui-même le backend. Le secret reste le même tant que la clé API ne change pas.
+Le log affiche `Your webhook signing secret is whsec_…` : c'est la valeur de `STRIPE_WEBHOOK_SECRET`. Si l'équipe l'a déjà, on le saisit avec les autres clés, en un seul `make vault-secrets`. Sinon, comme il faut déjà la clé API pour l'obtenir, on lance `make vault-secrets` deux fois : d'abord en laissant le webhook vide, puis avec le vrai (voir « Obtenir le `STRIPE_WEBHOOK_SECRET` » dans `docs/vault.md`). `make vault-secrets` relance lui-même le backend. Le secret reste le même tant que la clé API ne change pas.
 
 Sur un serveur joignable depuis internet, on pourrait remplacer `stripe-cli` par un endpoint déclaré dans le dashboard Stripe (URL publique `/api/payments/webhook`, événements `payment_intent.succeeded`, `payment_intent.payment_failed`, `charge.refunded`) et utiliser le secret qu'il donne. Ce n'est pas le cas du projet.
 
