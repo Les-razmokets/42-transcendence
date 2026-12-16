@@ -1,0 +1,21 @@
+vault {
+  address = "http://vault:8200"
+}
+
+auto_auth {
+  method {
+    type      = "approle"
+
+    config = {
+      role_id_file_path = "/vault/approle-db/role_id"
+      secret_id_file_path = "/vault/approle-db/secret_id"
+      remove_secret_id_file_after_reading = false
+    }
+  }
+}
+
+template {
+    contents     = "{{ with secret \"secret/data/db\" }}{{ .Data.data.POSTGRES_PASSWORD }}{{ end }}"
+    destination = "/tmpfs/db_password"
+    perms       = "0400"
+}
