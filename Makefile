@@ -14,6 +14,7 @@ SEED = $(COMPOSE) exec -T db sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"
 BACKUP = tmp=$$(mktemp backups/en_cours.XXXXXX) && $(COMPOSE) exec -T db sh -c 'pg_dump -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' > "$$tmp" && mv "$$tmp" ./backups/mydatabase_$$(date -u +%Y%m%d_%H%M%S).bak
 ROOTLESS := $(findstring rootless,$(shell docker info -f '{{.SecurityOptions}}' 2>/dev/null))
 VAULT_SECRETS = $(COMPOSE) exec vault-init sh /vault/script/vault-secrets.sh
+CHECK_SECRETS = $(COMPOSE) exec -T backend sh -c 'tr "\0" "\n" < /proc/1/environ | grep -q run_make_vault_secrets' && echo "$(YELLOW)⚠️  Stripe and 42 keys are placeholders: run 'make vault-secrets'$(RESET)" || true
 
 ifneq ($(ROOTLESS),)
 export HOST_UID := 0
@@ -52,8 +53,7 @@ endef
 # Rules
 all: up
 	@echo "$(GREEN)🎉 $(NAME) ready! 🎉$(RESET)"
-	@$(COMPOSE) exec -T backend sh -c 'tr "\0" "\n" < /proc/1/environ | grep -q run_make_vault_secrets' \
-	&& echo "$(YELLOW)⚠️  Stripe and 42 keys are placeholders: run 'make vault-secrets'$(RESET)" || true
+	@$(CHECK_SECRETS)
 
 $(BACKDIR)/node_modules: $(BACKDIR)/package-lock.json
 	$(call spin,📦 Installing backend dependencies...,npm ci --prefix $(BACKDIR))
@@ -93,6 +93,7 @@ vault-secrets:
 	@$(VAULT_SECRETS)
 	$(call spin,🐳 Restarting container backend & stripe..., $(COMPOSE) stop backend stripe-cli vault-agent-backend vault-agent-stripe-cli \
 	 && $(COMPOSE) up -d --wait )
+	@$(CHECK_SECRETS)
 
 testback:
 	@$(TESTBACK)
