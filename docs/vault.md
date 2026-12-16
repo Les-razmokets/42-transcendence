@@ -161,7 +161,7 @@ Le backend refuse de démarrer sans ses clés. `backend/src/auth/oauth/forty-two
 
 **Pourquoi une partie aléatoire pour le webhook ?** Le backend se sert de `STRIPE_WEBHOOK_SECRET` pour **vérifier** la signature des webhooks. Avec une valeur fixe, écrite dans le repo, n'importe qui pourrait signer un faux `payment_intent.succeeded` et confirmer une réservation sans payer. La fin `$(gen)` rend la valeur inconnue. Les deux autres fausses clés servent à **appeler** Stripe et 42, qui les refusent : les connaître ne donne rien.
 
-Le site démarre, mais la connexion 42 et les paiements ne marchent pas. Avec le profil `stripe`, `stripe-cli` redémarre en boucle (`401 Invalid API Key`) jusqu'à `make vault-secrets`. Tant que le backend a ces valeurs, `make` finit par :
+Le site démarre, mais la connexion 42 et les paiements ne marchent pas. Avec le profil `stripe`, `stripe-cli` redémarre en boucle (`401 Invalid API Key`) jusqu'à `make vault-secrets`. Tant que le backend a une de ces valeurs, `make` et `make vault-secrets` finissent par :
 
 ```
 ⚠️  Stripe and 42 keys are placeholders: run 'make vault-secrets'
@@ -183,9 +183,9 @@ Il faut l'accès à Docker. L'utilisateur est `GRAFANA_ADMIN_USER`, dans le `.en
 make vault-secrets
 ```
 
-Le script demande les 3 secrets externes, un par un. Ce qu'on tape ne s'affiche pas. Il se connecte ensuite avec le rôle `admin`, écrit les secrets, puis révoque son token.
+Le script demande les 3 secrets externes, un par un. Ce qu'on tape ne s'affiche pas. Le webhook peut être laissé vide (voir [Obtenir le `STRIPE_WEBHOOK_SECRET`](#obtenir-le-stripe_webhook_secret)). Il se connecte ensuite avec le rôle `admin`, écrit les secrets, puis révoque son token.
 
-Ensuite, la cible du Makefile arrête le backend, `stripe-cli` et leurs deux Agents, puis relance `docker compose up -d --wait`. Les Agents réécrivent les fichiers avec les nouvelles valeurs, et le backend les recharge (voir [Pièges connus](#pièges-connus) : un Agent ne relit le KV que toutes les 5 minutes). `stripe-cli` n'est relancé que si `COMPOSE_PROFILES=stripe` est dans le `.env`. Sinon : `docker compose --profile stripe up -d stripe-cli`.
+Ensuite, la cible du Makefile arrête le backend, `stripe-cli` et leurs deux Agents, puis relance `docker compose up -d --wait`. Les Agents réécrivent les fichiers avec les nouvelles valeurs, et le backend les recharge (voir [Pièges connus](#pièges-connus) : un Agent ne relit le KV que toutes les 5 minutes). `stripe-cli` n'est relancé que si `COMPOSE_PROFILES=stripe` est dans le `.env`. Sinon : `docker compose --profile stripe up -d stripe-cli`. Enfin, la cible fait la même vérification que `make` : l'avertissement s'affiche s'il reste une fausse clé.
 
 À lancer :
 
@@ -196,24 +196,26 @@ Ensuite, la cible du Makefile arrête le backend, `stripe-cli` et leurs deux Age
 `make` ne le lance pas : le démarrage reste une seule commande, sans saisie. La CI tourne donc avec les fausses clés.
 
 - **Saisie masquée** : la fonction `ask()` coupe l'écho du terminal (`stty -echo`) pendant la saisie. La question s'affiche sur la sortie d'erreur, car la sortie standard est capturée par `$(ask ...)`.
-- **Valeurs vérifiées** : la fonction `check()` refuse une valeur qui n'a pas le bon préfixe (`sk_test_`, `whsec_`, `s-s4t2ud-`) ou qui contient un caractère hors de `[A-Za-z0-9_-]`. Le script s'arrête avant de se connecter, donc avant d'écrire quoi que ce soit. Deux raisons :
+- **Valeurs vérifiées** : la fonction `check()` refuse une valeur qui n'a pas le bon préfixe (`sk_test_`, `whsec_`, `s-s4t2ud-`) ou qui contient un caractère hors de `[A-Za-z0-9_-]`. Le script s'arrête avant de se connecter, donc avant d'écrire quoi que ce soit. Seul le webhook peut être vide : il n'est alors pas vérifié. Deux raisons :
   - une clé invalide (`pk_test_…` collée à la place de `sk_test_…`) ferait planter le backend en boucle, donc tout le site ;
   - `backend.env` est chargé par `sh` (voir [Service par service](#service-par-service)). Un `"`, un `$` ou un backtick dans une valeur deviendrait du code, exécuté en root dans le backend.
 - **Espaces gardés** : `IFS= read -r` lit la valeur telle quelle. Sans `IFS=`, `read` supprimerait les espaces en début et en fin de valeur. Un espace est ensuite refusé par `check()`.
 - **Erreur d'écriture** : le script révoque son token avant de s'arrêter.
-- **`put` ou `patch`** : `secret/stripe` est écrit avec `kv put`, qui remplace tout le chemin : il n'a qu'une clé. `secret/backend` est complété avec `kv patch`, qui modifie des clés sans toucher aux autres : un `put` effacerait `JWT_SECRET` et `OAUTH_PENDING_SECRET`.
+- **`put` ou `patch`** : `secret/stripe` est écrit avec `kv put`, qui remplace tout le chemin : il n'a qu'une clé. `secret/backend` est complété avec `kv patch`, qui modifie des clés sans toucher aux autres : un `put` effacerait `JWT_SECRET` et `OAUTH_PENDING_SECRET`. Si le webhook est laissé vide, il n'est pas passé au `patch` : Vault garde la fausse valeur, sans que `admin` ait besoin de la lire.
 - **Versions** : chaque écriture crée une nouvelle version du chemin (KV v2). La version 1 contient les fausses clés. Après un premier `make vault-secrets`, `secret/stripe` et `secret/backend` sont en version 2.
 - **Pas de `-T`** pour la saisie : `-T` empêche Docker de donner un terminal au conteneur, et `stty` en a besoin. La saisie ne passe pas non plus par `spin`, qui envoie la sortie dans un fichier : les questions ne s'afficheraient pas. Seul le redémarrage passe par `spin`.
 
 ### Obtenir le `STRIPE_WEBHOOK_SECRET`
 
-Le `whsec_…` est affiché par `stripe listen`, dans les logs de `stripe-cli`. Mais `stripe-cli` ne démarre qu'avec une vraie `sk_test_` dans Vault. Il faut donc deux passes :
+**Cas normal : l'équipe l'a déjà.** Le secret reste le même tant que la clé API ne change pas (voir `docs/payments.md`). Il se saisit donc avec les deux autres clés, en une seule passe. Il se range avec elles, dans le gestionnaire de mots de passe de l'équipe, pas dans le `.env`.
 
-1. `make vault-secrets` avec la vraie `STRIPE_SECRET_KEY`, le vrai `FORTY_TWO_SECRET`, et un webhook provisoire qui passe la vérification (`whsec_provisoire`).
+**Première fois, ou nouvelle clé API.** Le `whsec_…` est affiché par `stripe listen`, dans les logs de `stripe-cli`. Mais `stripe-cli` ne démarre qu'avec une vraie `sk_test_` dans Vault. Il faut donc deux passes :
+
+1. `make vault-secrets` avec la vraie `STRIPE_SECRET_KEY` et le vrai `FORTY_TWO_SECRET`, en laissant le webhook **vide**. Vault garde la fausse valeur de `vault-init`, et l'avertissement reste affiché.
 2. Lire le vrai secret : `docker compose logs stripe-cli | grep -o 'whsec_[A-Za-z0-9]*'`. Si le profil `stripe` n'est pas dans le `.env`, lancer d'abord `docker compose --profile stripe up -d stripe-cli`.
-3. `make vault-secrets` de nouveau, avec les 3 vraies valeurs.
+3. `make vault-secrets` de nouveau, avec les 3 vraies valeurs. L'avertissement disparaît.
 
-Le secret reste le même tant que la clé API ne change pas (voir `docs/payments.md`).
+**Pourquoi un webhook vide, et pas une valeur provisoire ?** Une valeur provisoire écrite dans la doc, comme `whsec_provisoire`, serait connue de tous. Si on oubliait la 3e étape, le backend vérifierait les signatures avec elle, et n'importe qui pourrait confirmer une réservation sans payer. L'avertissement ne la repérerait pas non plus : il ne cherche que `run_make_vault_secrets`. La fausse valeur de `vault-init`, elle, est aléatoire, et elle déclenche l'avertissement.
 
 ## Policies et AppRole
 
@@ -612,7 +614,9 @@ docker compose exec backend sh -c 'tr "\0" "\n" < /proc/1/environ | grep -c run_
 docker compose logs stripe-cli | tail -1
 ```
 
-**Vérification :** `0` : plus aucune fausse clé dans l'environnement du backend. Si le profile `stripe` est actif, `stripe-cli` affiche `Ready!`. Un nouveau `make` n'affiche plus l'avertissement.
+**Vérification :** `0` : plus aucune fausse clé dans l'environnement du backend. Si le profile `stripe` est actif, `stripe-cli` affiche `Ready!`. Ni `make vault-secrets` ni un nouveau `make` n'affichent plus l'avertissement.
+
+Si le webhook a été laissé vide : `1` (la fausse valeur du webhook est restée), et l'avertissement s'affiche à la fin de `make vault-secrets`.
 
 ### 13. Les tokens expirent vite
 
@@ -750,7 +754,7 @@ Limites connues :
 - **Les mots de passe internes ne se changent pas** sans repartir de zéro, y compris celui de Grafana : `admin` n'a pas le droit d'écrire ces chemins. Et changer le mot de passe Grafana dans son interface le désynchronise de Vault.
 - **Repartir de zéro efface la base et Grafana** : voir [Repartir de zéro](#repartir-de-zéro) pour garder les données.
 - La clé de descellement passe en argument de `vault operator unseal`. Pendant cette commande, elle est visible dans la liste des processus de la machine.
-- `make vault-secrets` redemande les 3 valeurs à chaque fois : on ne peut pas en changer une seule.
+- `make vault-secrets` redemande la clé Stripe et le secret 42 à chaque fois : seul le webhook peut être laissé vide.
 - Le rôle `admin` ne lit rien, mais peut remplacer les secrets de `secret/stripe` et `secret/backend`, `JWT_SECRET` compris.
 - Pendant un `vault kv put`, la valeur passe en argument de la commande. Pareil pour le mot de passe des comptes `backup_reader` et `metrics_reader`, passé à `psql -v`. Quelqu'un qui a accès à la machine pourrait le voir un instant dans la liste des processus. Il a de toute façon déjà accès à Docker, donc à tout.
 - **Les secrets du backend et de `stripe-cli` sont dans l'environnement de leur processus.** Ils ne sont pas dans `docker inspect`, mais quelqu'un qui entre dans le conteneur les lit dans `/proc/1/environ`.
