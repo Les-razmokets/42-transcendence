@@ -64,8 +64,8 @@ if [ "$code" -eq 2 ]; then
 	for f in /vault/policies/*.hcl; do
 		NAME_POLICY=$(basename "$f" .hcl)
 		vault policy write "$NAME_POLICY" "$f" || { echo "Error: policy $NAME_POLICY" >&2; exit 1; }
-		vault write auth/approle/role/"$NAME_POLICY" \
-		token_policies="$NAME_POLICY" || { echo "Error: can't administer role $NAME_POLICY" >&2; exit 1; }
+		vault write auth/approle/role/"$NAME_POLICY" token_policies="$NAME_POLICY" \
+		token_ttl=15m token_max_ttl=1h || { echo "Error: can't administer role $NAME_POLICY" >&2; exit 1; }
 		ROLE_ID=$(vault read -field=role_id auth/approle/role/"$NAME_POLICY"/role-id)
 		if [ -z "$ROLE_ID" ]; then
 			echo "ROLE_ID is empty" >&2
