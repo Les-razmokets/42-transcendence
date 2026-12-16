@@ -114,7 +114,7 @@ services:
       - 127.0.0.1:3001:3000
     environment:
       - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:? GRAFANA_ADMIN_USER is missing in .env}
-      - GF_SECURITY_ADMIN_PASSWORD__FILE=/run/secrets/admin_password
+      - GF_SECURITY_ADMIN_PASSWORD=$$__file{/run/secrets/admin_password}
     restart: unless-stopped
     volumes:
       - grafana-data:/var/lib/grafana
