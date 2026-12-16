@@ -10,7 +10,7 @@ import {
 
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { AppModule } from '../src/app.module';
+import { AppModule, DEFAULT_THROTTLE } from '../src/app.module';
 import { configureApp } from '../src/app.config';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { NestExpressApplication } from '@nestjs/platform-express';
@@ -26,7 +26,7 @@ jest.setTimeout(30_000);
 
 const LOGIN_LIMIT = 5;
 const REGISTER_LIMIT = 3;
-const DEFAULT_LIMIT = 100;
+const DEFAULT_LIMIT = DEFAULT_THROTTLE.limit;
 const HEALTH_PATH = '/api/health';
 
 const PASSWORD = 'Correct-Horse-9-Battery!';
