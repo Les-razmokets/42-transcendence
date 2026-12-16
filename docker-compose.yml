@@ -4,16 +4,24 @@ services:
     image: postgres:18.6-alpine3.24
     volumes:
       - db_data:/var/lib/postgresql
+      - secrets-db:/run/db:ro
+    depends_on:
+      vault-agent-db:
+        condition: service_healthy
     healthcheck:
       test: [ "CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}" ]
       interval: 5s
       timeout: 3s
       retries: 10
-    env_file:
-      - .env
+      start_period: 30s
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_DB=${POSTGRES_DB}
+      - POSTGRES_PASSWORD_FILE=/run/db/db_password
     ports:
       - 127.0.0.1:5432:5432
     restart: unless-stopped
+
   backend:
     build:
       context: .
@@ -127,13 +135,14 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      vault-agent-create-monitoring-role:
+        condition: service_healthy
     environment:
       - POSTGRES_DB=${POSTGRES_DB}
       - POSTGRES_USER=${POSTGRES_USER}
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
-      - METRICS_DB_PASSWORD=${METRICS_DB_PASSWORD:?METRICS_DB_PASSWORD is missing in .env}
     volumes:
       - ./scripts/create-monitoring-role.sh:/create-monitoring-role.sh:ro
+      - secrets-create-monitoring-role:/run/secrets:ro
     command: [ "sh", "/create-monitoring-role.sh" ]
 
   postgres-exporter:
@@ -141,13 +150,16 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      vault-agent-postgres-exporter:
+        condition: service_healthy
       create-monitoring-role:
         condition: service_completed_successfully
     environment:
       - DATA_SOURCE_USER=metrics_reader
-      - DATA_SOURCE_PASS=${METRICS_DB_PASSWORD}
+    volumes:
+      - secrets-postgres-exporter:/run/secrets:ro
     restart: unless-stopped
-    command: [ "--datasource.uri=db:5432/${POSTGRES_DB}?sslmode=disable" ]
+    command: [ "--datasource.uri=db:5432/${POSTGRES_DB}?sslmode=disable", "--datasource.pass-file=/run/secrets/db_metrics_password" ]
 
   node-exporter:
     image: prom/node-exporter:v1.13.1
@@ -253,6 +265,60 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  vault-agent-db:
+    image: hashicorp/vault:2.2.2
+    user: "70:70"
+    healthcheck:
+      test: [ "CMD-SHELL", "test -s /tmpfs/db_password" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - approle-db:/vault/approle-db:ro
+      - secrets-db:/tmpfs
+      - ./infra/vault/agents/db.hcl:/vault/file/db.hcl:ro
+    command: [ "agent", "-config", "/vault/file/db.hcl" ]
+    depends_on:
+      vault:
+        condition: service_healthy
+    restart: unless-stopped
+
+  vault-agent-create-monitoring-role:
+    image: hashicorp/vault:2.2.2
+    user: "100:100"
+    healthcheck:
+      test: [ "CMD-SHELL", "test -s /tmpfs/metrics_db_password && test -s /tmpfs/db_password" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - approle-create-monitoring-role:/vault/approle-create-monitoring-role:ro
+      - secrets-create-monitoring-role:/tmpfs
+      - ./infra/vault/agents/create-monitoring-role.hcl:/vault/file/create-monitoring-role.hcl:ro
+    command: [ "agent", "-config", "/vault/file/create-monitoring-role.hcl" ]
+    depends_on:
+      vault:
+        condition: service_healthy
+    restart: unless-stopped
+
+  vault-agent-postgres-exporter:
+    image: hashicorp/vault:2.2.2
+    user: "65534:65534"
+    healthcheck:
+      test: [ "CMD-SHELL", "test -s /tmpfs/db_metrics_password" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - approle-postgres-exporter:/vault/approle-postgres-exporter:ro
+      - secrets-postgres-exporter:/tmpfs
+      - ./infra/vault/agents/postgres-exporter.hcl:/vault/file/postgres-exporter.hcl:ro
+    command: [ "agent", "-config", "/vault/file/postgres-exporter.hcl" ]
+    depends_on:
+      vault:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   db_data:
   prometheus-data:
@@ -272,4 +338,18 @@ volumes:
       type: tmpfs
       o: uid=472,mode=0700
       device: tmpfs
-
+  secrets-db:
+    driver_opts:
+      type: tmpfs
+      o: uid=70,mode=0700
+      device: tmpfs
+  secrets-create-monitoring-role:
+    driver_opts:
+      type: tmpfs
+      o: uid=100,mode=0700
+      device: tmpfs
+  secrets-postgres-exporter:
+    driver_opts:
+      type: tmpfs
+      o: uid=65534,mode=0700
+      device: tmpfs

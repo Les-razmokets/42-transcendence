@@ -83,7 +83,8 @@ if [ "$code" -eq 2 ]; then
 			postgres-exporter) OWNER=65534 ;;
 			backup) OWNER="$HOST_UID" ;;
 			db) OWNER=70 ;;
-			backend|stripe-cli|create-monitoring-role|admin) OWNER=0 ;;
+			create-monitoring-role) OWNER=100 ;;
+			backend|stripe-cli|admin) OWNER=0 ;;
 			*) echo "Error: no owner for role $NAME_POLICY" >&2; exit 1 ;;
 		esac
 		chown "$OWNER" /vault/approle/"$NAME_POLICY"/role_id /vault/approle/"$NAME_POLICY"/secret_id \
