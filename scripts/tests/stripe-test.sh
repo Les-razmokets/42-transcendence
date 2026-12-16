@@ -41,7 +41,7 @@ q() {
 }
 
 stripe() {
-  docker compose exec -T stripe-cli sh -c "stripe $* --api-key \"\$STRIPE_SECRET_KEY\""
+  docker compose exec -T stripe-cli sh -c "STRIPE_API_KEY=\"\$(cat /run/secret/stripe_api_key)\" stripe $*"
 }
 
 state() {
