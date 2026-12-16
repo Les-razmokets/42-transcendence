@@ -73,6 +73,7 @@ services:
     command: >
       listen --events payment_intent.succeeded,payment_intent.payment_failed,charge.refunded --forward-to backend:3000/api/payments/webhook
     restart: unless-stopped
+
   frontend:
     build:
       context: .
@@ -90,11 +91,13 @@ services:
     restart: unless-stopped
     environment:
       - VITE_STRIPE_PUBLISHABLE_KEY=${VITE_STRIPE_PUBLISHABLE_KEY:?VITE_STRIPE_PUBLISHABLE_KEY manquant dans .env}
+
   genere-certif:
     image: alpine:3.24
     command: [ "sh", "-c", "apk add --no-cache openssl && openssl req -x509 -newkey rsa:2048 -keyout  /infra/nginx/certs/cert.key -out /infra/nginx/certs/cert.crt -days 365 -nodes -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost'" ]
     volumes:
       - ./infra/nginx/certs:/infra/nginx/certs
+
   nginx:
     image: nginx:stable-alpine3.24
     depends_on:
@@ -116,6 +119,7 @@ services:
       - "127.0.0.1:${HTTPS_PORT:-8443}:443"
       - "127.0.0.1:${HTTP_PORT:-8080}:80"
     restart: unless-stopped
+
   prometheus:
     image: prom/prometheus:v3.16.0
     healthcheck:
@@ -130,6 +134,7 @@ services:
       - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./infra/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
       - prometheus-data:/prometheus
+
   grafana:
     image: grafana/grafana:13.2.5-distroless
     depends_on:
@@ -197,16 +202,18 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      vault-agent-backup:
+        condition: service_healthy
     environment:
-      - BACKUP_DB_PASSWORD=${BACKUP_DB_PASSWORD:?BACKUP_DB_PASSWORD manquant dans .env}
       - POSTGRES_DB=${POSTGRES_DB}
       - POSTGRES_USER=${POSTGRES_USER}
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
     volumes:
       - ./backups:/backups
       - ./scripts/db/backup.sh:/backup.sh:ro
+      - secrets-backup:/run/secrets:ro
     command: [ "sh", "/backup.sh" ]
     restart: unless-stopped
+
   mailpit:
     image: axllent/mailpit:v1.35.0
     ports:
@@ -359,6 +366,25 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  vault-agent-backup:
+    image: hashicorp/vault:2.2.2
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    healthcheck:
+      test: [ "CMD-SHELL", "test -s /tmpfs/backup_db_password && test -s /tmpfs/db_password" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - approle-backup:/vault/approle-backup:ro
+      - secrets-backup:/tmpfs
+      - ./infra/vault/agents/backup.hcl:/vault/file/backup.hcl:ro
+    command: [ "agent", "-config", "/vault/file/backup.hcl" ]
+    depends_on:
+      vault:
+        condition: service_healthy
+    entrypoint: [ "vault" ]
+    restart: unless-stopped
+
 volumes:
   db_data:
   prometheus-data:
@@ -397,4 +423,9 @@ volumes:
     driver_opts:
       type: tmpfs
       o: uid=100,mode=0700
+      device: tmpfs
+  secrets-backup:
+    driver_opts:
+      type: tmpfs
+      o: uid=${HOST_UID:-1000},mode=0700
       device: tmpfs
