@@ -272,12 +272,13 @@ Les deux cookies OAuth sont `httpOnly` et `sameSite: lax`, comme la session. Leu
 
 | Variable | Exemple | Rôle |
 |---|---|---|
-| `FORTY_TWO_UID`, `FORTY_TWO_SECRET` | – | Identifiants de l'application sur l'intra 42 |
+| `FORTY_TWO_UID` | `u-s4t2ud-…` | Identifiant (public) de l'application sur l'intra 42 |
+| `FORTY_TWO_SECRET` | `s-s4t2ud-…` | Secret de l'application 42. **Dans Vault**, pas dans le `.env` : se saisit avec `make vault-secrets` (voir `docs/vault.md`) |
 | `FORTY_TWO_CALLBACK_URL` | `https://localhost/api/auth/42/callback` | Doit être **identique** à l'URL de redirection déclarée sur l'intra |
 | `FORTY_TWO_BASE_URL` | `https://api.intra.42.fr` | |
 | `FORTY_TWO_AUTHORIZE`, `FORTY_TWO_TOKEN`, `FORTY_TWO_PROFILE` | `/oauth/authorize`, `/oauth/token`, `/v2/me` | Chemins ajoutés à `FORTY_TWO_BASE_URL` |
 | `FORTY_TWO_TIMEOUT` | `5000` | Délai max d'un appel à 42, en ms (entier positif) |
-| `OAUTH_PENDING_SECRET` | `openssl rand -hex 32` | Secret du `pending_token`, **différent** de `JWT_SECRET` |
+| `OAUTH_PENDING_SECRET` | – | Secret du `pending_token`, **différent** de `JWT_SECRET`. **Dans Vault** : généré au premier lancement, comme `JWT_SECRET` |
 | `FRONTEND_URL` | `https://localhost` | Base des redirections. Doit contenir le schéma (`https://`) |
 
 Le backend refuse de démarrer si une de ces variables manque. En test, `backend/test/setup-env.ts` leur donne des valeurs factices : les tests n'appellent jamais 42.
