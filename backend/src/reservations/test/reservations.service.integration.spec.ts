@@ -800,20 +800,17 @@ describe('ReservationsService (intégration)', () => {
       const spyEmit = () =>
         jest.spyOn(moduleRef.get(EventEmitter2, { strict: false }), 'emit');
 
-      it('check-in -> TABLE_CHANGED et RESERVATIONS_CHANGED', async () => {
+      // TSK-99 : le table:state part du listener sur RESERVATIONS_CHANGED, un
+      // TABLE_CHANGED en plus enverrait le même état deux fois.
+      it('check-in -> RESERVATIONS_CHANGED, pas TABLE_CHANGED', async () => {
         const booked = await book('event-seat', tSeatIds[5], new Date());
         const emit = spyEmit();
 
         await service.updateSeatedForFloor(casinoId, booked.id);
 
-        expect(emit).toHaveBeenCalledTimes(2);
-        expect(emit).toHaveBeenCalledWith(DOMAIN_EVENTS.TABLE_CHANGED, {
-          casinoId,
-          tableId: tTableId,
-        });
-        expect(emit).toHaveBeenCalledWith(DOMAIN_EVENTS.RESERVATIONS_CHANGED, {
-          reservationIds: [booked.id],
-        });
+        expect(emit.mock.calls).toEqual([
+          [DOMAIN_EVENTS.RESERVATIONS_CHANGED, { reservationIds: [booked.id] }],
+        ]);
       });
 
       it('check-in refusé (409) -> aucun événement', async () => {
@@ -830,7 +827,9 @@ describe('ReservationsService (intégration)', () => {
         expect(emit).not.toHaveBeenCalled();
       });
 
-      it('départ -> TABLE_CHANGED et RESERVATIONS_CHANGED', async () => {
+      // TSK-99 : le table:state part du listener sur RESERVATIONS_CHANGED, un
+      // TABLE_CHANGED en plus enverrait le même état deux fois.
+      it('départ -> RESERVATIONS_CHANGED, pas TABLE_CHANGED', async () => {
         const booked = await book(
           'event-leave',
           tSeatIds[5],
@@ -845,14 +844,9 @@ describe('ReservationsService (intégration)', () => {
 
         await service.updateLeavedForFloor(casinoId, booked.id);
 
-        expect(emit).toHaveBeenCalledTimes(2);
-        expect(emit).toHaveBeenCalledWith(DOMAIN_EVENTS.TABLE_CHANGED, {
-          casinoId,
-          tableId: tTableId,
-        });
-        expect(emit).toHaveBeenCalledWith(DOMAIN_EVENTS.RESERVATIONS_CHANGED, {
-          reservationIds: [booked.id],
-        });
+        expect(emit.mock.calls).toEqual([
+          [DOMAIN_EVENTS.RESERVATIONS_CHANGED, { reservationIds: [booked.id] }],
+        ]);
       });
 
       it('no-show du floor -> RESERVATIONS_CHANGED, pas TABLE_CHANGED', async () => {
