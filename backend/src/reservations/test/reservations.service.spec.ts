@@ -231,6 +231,64 @@ describe('ReservationsService', () => {
       });
     });
 
+    // TSK-99 : la place devient « réservée » pour les autres joueurs. Le listener
+    // websockets renvoie un table:state sur RESERVATIONS_CHANGED.
+    it('émet RESERVATIONS_CHANGED avec l’id de la réservation créée', async () => {
+      prismaMock.reservation.create.mockResolvedValue({ id: 'reservation-1' });
+
+      await service.create(USER_ID, makeDto());
+
+      expect(eventsMock.emit).toHaveBeenCalledTimes(1);
+      expect(eventsMock.emit).toHaveBeenCalledWith(
+        DOMAIN_EVENTS.RESERVATIONS_CHANGED,
+        { reservationIds: ['reservation-1'] },
+      );
+    });
+
+    it('émet seulement après le commit de la transaction', async () => {
+      prismaMock.reservation.create.mockResolvedValue({ id: 'reservation-1' });
+      let emittedInsideTransaction = true;
+      prismaMock.$transaction.mockImplementationOnce(async (callback) => {
+        const result = await callback(prismaMock);
+        // fin du callback = juste avant le commit : rien ne doit être parti
+        emittedInsideTransaction = eventsMock.emit.mock.calls.length > 0;
+        return result;
+      });
+
+      await service.create(USER_ID, makeDto());
+
+      expect(emittedInsideTransaction).toBe(false);
+      expect(eventsMock.emit).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      [
+        'place introuvable',
+        () => prismaMock.seat.findFirst.mockResolvedValue(null),
+      ],
+      [
+        'place déjà réservée (P2002)',
+        () =>
+          prismaMock.reservation.create.mockRejectedValue(
+            makePrismaError('P2002', 'Reservation_active_seat_key'),
+          ),
+      ],
+    ])('n’émet rien si la création échoue (%s)', async (_label, arrange) => {
+      arrange();
+
+      await expect(service.create(USER_ID, makeDto())).rejects.toBeDefined();
+      expect(eventsMock.emit).not.toHaveBeenCalled();
+    });
+
+    it('n’émet rien si l’arrivée tombe pendant la fermeture', async () => {
+      const dto = makeDto({ arrivalAt: new Date('2030-01-01T05:30:00Z') });
+
+      await expect(service.create(USER_ID, dto)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      expect(eventsMock.emit).not.toHaveBeenCalled();
+    });
+
     it('convertit P2002 sur Reservation_active_seat_key en ConflictException « place »', async () => {
       prismaMock.reservation.create.mockRejectedValue(
         makePrismaError('P2002', 'Reservation_active_seat_key'),
