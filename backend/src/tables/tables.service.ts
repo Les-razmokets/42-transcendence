@@ -19,6 +19,7 @@ import {
 import { casinoDay } from '../reservations/casino-day';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { DOMAIN_EVENTS, TableChangedEvent } from '../common/domain-events';
+import { withReservedSeats } from '../reservations/utils/reserved-seats';
 
 const tableWithSeats = {
   seats: { where: { deletedAt: null }, orderBy: { seatNumber: 'asc' } },
@@ -45,7 +46,7 @@ export class TablesService {
     this.assertValidSeats(dto.variant, dto.maxSeats);
 
     try {
-      return await this.prismaService.pokerTable.create({
+      const table = await this.prismaService.pokerTable.create({
         data: {
           ...dto,
           seats: {
@@ -59,6 +60,10 @@ export class TablesService {
         },
         include: tableWithSeats,
       });
+      const [withReserved] = await withReservedSeats(this.prismaService, [
+        table,
+      ]);
+      return withReserved;
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -71,6 +76,12 @@ export class TablesService {
   }
 
   async findById(casinoId: string, id: string) {
+    const table = await this.findTable(casinoId, id);
+    const [withReserved] = await withReservedSeats(this.prismaService, [table]);
+    return withReserved;
+  }
+
+  private async findTable(casinoId: string, id: string) {
     const table = await this.prismaService.pokerTable.findUnique({
       where: { id, deletedAt: null, casinoId, casino: { deletedAt: null } },
       include: tableWithSeats,
@@ -87,11 +98,11 @@ export class TablesService {
       orderBy: { name: 'asc' },
       include: tableWithSeats,
     });
-    return tables;
+    return withReservedSeats(this.prismaService, tables);
   }
 
   async updateTable(casinoId: string, id: string, dto: PutTableDto) {
-    const table = await this.findById(casinoId, id);
+    const table = await this.findTable(casinoId, id);
     this.assertValidBlinds(dto.smallBlind, dto.bigBlind);
     this.assertValidSeats(dto.variant, dto.maxSeats);
 
@@ -152,12 +163,15 @@ export class TablesService {
         include: tableWithSeats,
       });
     });
+    const [withReserved] = await withReservedSeats(this.prismaService, [
+      updated,
+    ]);
     this.emitTableChanged(casinoId, id);
-    return updated;
+    return withReserved;
   }
 
   async deleteTable(casinoId: string, id: string) {
-    await this.findById(casinoId, id);
+    await this.findTable(casinoId, id);
     await this.prismaService.$transaction(async (tx) => {
       await this.lockSeats(tx, id);
       const occupied = await tx.seat.count({
@@ -183,7 +197,7 @@ export class TablesService {
   }
 
   async updateState(casinoId: string, id: string, dto: TableStateDto) {
-    await this.findById(casinoId, id);
+    await this.findTable(casinoId, id);
     const now = new Date();
     const table = await this.prismaService.pokerTable.update({
       where: { id },
@@ -193,8 +207,9 @@ export class TablesService {
       },
       include: tableWithSeats,
     });
+    const [withReserved] = await withReservedSeats(this.prismaService, [table]);
     this.emitTableChanged(casinoId, id);
-    return table;
+    return withReserved;
   }
 
   async updateSeat(
@@ -203,7 +218,7 @@ export class TablesService {
     seatNumber: number,
     dto: SeatStatusDto,
   ) {
-    const table = await this.findById(casinoId, tableId);
+    const table = await this.findTable(casinoId, tableId);
     if (dto.status === SeatStatus.OCCUPIED && table.status !== TableStatus.OPEN)
       throw new ConflictException('This table is not open');
     const updated = await this.prismaService.$transaction(async (tx) => {
@@ -256,8 +271,11 @@ export class TablesService {
         include: tableWithSeats,
       });
     });
+    const [withReserved] = await withReservedSeats(this.prismaService, [
+      updated,
+    ]);
     this.emitTableChanged(casinoId, tableId);
-    return updated;
+    return withReserved;
   }
 
   // Verrouille les places de la table (numéro > afterSeatNumber) jusqu'au

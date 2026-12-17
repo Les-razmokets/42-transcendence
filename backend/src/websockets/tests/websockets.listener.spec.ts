@@ -69,6 +69,7 @@ const dbTable = (over: Record<string, unknown> = {}): Row => ({
       tableId: TABLE,
       seatNumber: 1,
       status: 'OCCUPIED',
+      reserved: false,
       deletedAt: null,
     },
     {
@@ -76,6 +77,8 @@ const dbTable = (over: Record<string, unknown> = {}): Row => ({
       tableId: TABLE,
       seatNumber: 2,
       status: 'FREE',
+      // physically free but reserved today (TSK-99)
+      reserved: true,
       deletedAt: null,
     },
   ],
@@ -113,9 +116,12 @@ const logText = (spy: jest.SpiedFunction<Logger['error']>) =>
     v instanceof Error ? v.message : v,
   );
 
-// Only the stats signal reads Prisma: ids of the casinos of the reservations.
+// Prisma is read by reservations.changed / user.deleted only: ids of the casinos
+// of the reservations (stats signal) and of their tables (table:state refresh).
+type TableRef = { id: string; casinoId: string };
 const prisma = {
   casino: { findMany: jest.fn<() => Promise<{ id: string }[]>>() },
+  pokerTable: { findMany: jest.fn<(args: unknown) => Promise<TableRef[]>>() },
 };
 
 describe('WebsocketsListener (behaviour)', () => {
@@ -141,6 +147,10 @@ describe('WebsocketsListener (behaviour)', () => {
     db = new FakeTables();
     db.put(dbTable());
     db.put(dbTable({ id: OTHER_TABLE, casinoId: OTHER_CASINO, name: 'Other' }));
+    prisma.casino.findMany.mockReset();
+    prisma.pokerTable.findMany.mockReset();
+    prisma.casino.findMany.mockResolvedValue([]);
+    prisma.pokerTable.findMany.mockResolvedValue([]);
     logError = jest
       .spyOn(Logger.prototype, 'error')
       .mockImplementation(() => undefined);
@@ -200,6 +210,147 @@ describe('WebsocketsListener (behaviour)', () => {
       await expect(signal()).resolves.toBeUndefined();
       expect(allReceived(io)).toEqual([]);
       expect(logError).toHaveBeenCalled();
+    });
+  });
+
+  // ======================== reservations.changed / user.deleted -> table:state
+  // TSK-99: a reservation change can flip a seat's `reserved`, so the tables of
+  // those reservations get a fresh table:state (same path as table.changed).
+  describe('reservations.changed, table refresh', () => {
+    const signal = (reservationIds = ['r1', 'r2']) =>
+      listener.onReservationsChanged({ reservationIds });
+    const tableStates = (c: FakeClient) =>
+      c.got('table:state').map(([t]) => t as { id: string });
+
+    it('the table of the reservations: its room and its staff get ONE table:state', async () => {
+      prisma.pokerTable.findMany.mockResolvedValue([
+        { id: TABLE, casinoId: CASINO },
+      ]);
+      await signal();
+      for (const c of audience()) {
+        expect(tableStates(c).map((t) => t.id)).toEqual([TABLE]);
+      }
+      for (const c of bystanders()) expect(c.got('table:state')).toEqual([]);
+    });
+
+    it('the table:state carries reserved, as findById returns it', async () => {
+      prisma.pokerTable.findMany.mockResolvedValue([
+        { id: TABLE, casinoId: CASINO },
+      ]);
+      await signal();
+      expect(watcher.got('table:state')[0][0]).toStrictEqual(
+        tableSchema.parse(dbTable()),
+      );
+      expect(
+        (watcher.got('table:state')[0][0] as { seats: unknown[] }).seats,
+      ).toEqual([
+        expect.objectContaining({ id: 's1', reserved: false }),
+        expect.objectContaining({ id: 's2', reserved: true }),
+      ]);
+    });
+
+    it('tables of two casinos: each audience gets only its own table', async () => {
+      prisma.pokerTable.findMany.mockResolvedValue([
+        { id: TABLE, casinoId: CASINO },
+        { id: OTHER_TABLE, casinoId: OTHER_CASINO },
+      ]);
+      await signal();
+      expect(tableStates(watcher).map((t) => t.id)).toEqual([TABLE]);
+      expect(tableStates(staff).map((t) => t.id)).toEqual([TABLE]);
+      expect(tableStates(otherWatcher).map((t) => t.id)).toEqual([OTHER_TABLE]);
+      expect(tableStates(otherStaff).map((t) => t.id)).toEqual([OTHER_TABLE]);
+      expect(idle.inbox).toEqual([]);
+    });
+
+    it('one query for all the reservations, deleted tables and casinos left out', async () => {
+      await signal(['r1', 'r2']);
+      expect(prisma.pokerTable.findMany).toHaveBeenCalledTimes(1);
+      expect(prisma.pokerTable.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            deletedAt: null,
+            casino: { deletedAt: null },
+            seats: {
+              some: { reservations: { some: { id: { in: ['r1', 'r2'] } } } },
+            },
+          }),
+        }),
+      );
+    });
+
+    it('no reservation id: no table query, nobody gets a table:state', async () => {
+      await signal([]);
+      expect(prisma.pokerTable.findMany).not.toHaveBeenCalled();
+      expect(allReceived(io).filter((m) => m.event === 'table:state')).toEqual(
+        [],
+      );
+    });
+
+    it('the stats signal still goes out along with the table:state', async () => {
+      prisma.casino.findMany.mockResolvedValue([{ id: CASINO }]);
+      prisma.pokerTable.findMany.mockResolvedValue([
+        { id: TABLE, casinoId: CASINO },
+      ]);
+      await signal();
+      expect(staff.inbox.map((m) => m.event).sort()).toEqual([
+        'stats:changed',
+        'table:state',
+      ]);
+    });
+
+    it('table query down: does not throw, no table:state, error logged; stats still sent', async () => {
+      prisma.casino.findMany.mockResolvedValue([{ id: CASINO }]);
+      prisma.pokerTable.findMany.mockRejectedValue(new Error('db down'));
+      await expect(signal()).resolves.toBeUndefined();
+      expect(allReceived(io).filter((m) => m.event === 'table:state')).toEqual(
+        [],
+      );
+      expect(staff.got('stats:changed')).toEqual([[{ casinoId: CASINO }]]);
+      expect(logError).toHaveBeenCalled();
+    });
+
+    it('stats query down: the table:state still goes out', async () => {
+      prisma.casino.findMany.mockRejectedValue(new Error('db down'));
+      prisma.pokerTable.findMany.mockResolvedValue([
+        { id: TABLE, casinoId: CASINO },
+      ]);
+      await expect(signal()).resolves.toBeUndefined();
+      expect(tableStates(watcher).map((t) => t.id)).toEqual([TABLE]);
+    });
+  });
+
+  describe('user.deleted, table refresh', () => {
+    const deleted = (cancelledIds: string[], expiredIds: string[]) =>
+      listener.onUserDeleted({
+        userId: 'gone-user',
+        cancelledIds,
+        expiredIds,
+        email: 'gone@example.test',
+        at: new Date(),
+      });
+
+    it('the tables of the cancelled AND expired reservations get a table:state', async () => {
+      prisma.pokerTable.findMany.mockResolvedValue([
+        { id: TABLE, casinoId: CASINO },
+      ]);
+      await deleted(['c1'], ['e1']);
+      expect(prisma.pokerTable.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            seats: {
+              some: { reservations: { some: { id: { in: ['c1', 'e1'] } } } },
+            },
+          }),
+        }),
+      );
+      for (const c of audience()) {
+        expect(c.got('table:state')).toHaveLength(1);
+      }
+    });
+
+    it('no reservation to cancel: no table query', async () => {
+      await deleted([], []);
+      expect(prisma.pokerTable.findMany).not.toHaveBeenCalled();
     });
   });
 
@@ -369,7 +520,15 @@ describe('WebsocketsListener (behaviour)', () => {
       ['unknown table status', { status: 'BROKEN' }],
       [
         'seat with an unknown status',
-        { seats: [{ id: 's1', seatNumber: 1, status: 'RESERVED' }] },
+        {
+          seats: [
+            { id: 's1', seatNumber: 1, status: 'RESERVED', reserved: false },
+          ],
+        },
+      ],
+      [
+        'seat without reserved',
+        { seats: [{ id: 's1', seatNumber: 1, status: 'FREE' }] },
       ],
     ])(
       'row breaks the contract (%s): nobody gets anything, error logged with the table id',
