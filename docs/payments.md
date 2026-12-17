@@ -82,12 +82,16 @@ Toutes ces voies passent par la même méthode, `PaymentsService.refundIfOrphan(
 
 ## 4. Configuration
 
-### Variables (`.env`)
+### Secrets (Vault)
 
-| Variable | Rôle |
+Ces deux secrets ne sont pas dans le `.env` : ils sont dans Vault, et se saisissent avec `make vault-secrets` (voir `docs/vault.md`).
+
+| Secret | Rôle |
 |---|---|
 | `STRIPE_SECRET_KEY` | Clé secrète **de test** (`sk_test_…`), dashboard Stripe > Développeurs > Clés API |
 | `STRIPE_WEBHOOK_SECRET` | Secret de signature des webhooks (`whsec_…`), voir ci-dessous |
+
+Au premier lancement, Vault contient des fausses valeurs : le backend démarre, mais les paiements ne marchent pas tant que `make vault-secrets` n'a pas été lancé. La clé publique du front, `VITE_STRIPE_PUBLISHABLE_KEY` (`pk_test_…`), reste dans le `.env` : elle n'est pas secrète.
 
 Le backend refuse de démarrer si l'une des deux manque ou n'a pas le bon préfixe (`backend/src/payments/stripe.config.ts`). **Une clé live (`sk_live_…`) est refusée exprès** : le projet ne tourne qu'en mode test, aucun argent réel ne circule. Le webhook a besoin du **body brut** pour vérifier la signature : `rawBody: true` dans `backend/src/main.ts`.
 
@@ -100,7 +104,9 @@ docker compose --profile stripe up -d stripe-cli
 docker compose logs stripe-cli --tail 5
 ```
 
-Le log affiche `Your webhook signing secret is whsec_…` : c'est la valeur à mettre dans `STRIPE_WEBHOOK_SECRET`, puis `make up` pour relancer le backend. Le secret reste le même tant que la clé API ne change pas.
+`stripe-cli` lit sa clé dans Vault : il ne démarre qu'avec une vraie `sk_test_…`. Avec la fausse valeur du premier lancement, il redémarre en boucle (`401`).
+
+Le log affiche `Your webhook signing secret is whsec_…` : c'est la valeur de `STRIPE_WEBHOOK_SECRET`. Comme il faut déjà la clé API pour l'obtenir, on lance `make vault-secrets` deux fois : d'abord avec un webhook provisoire (`whsec_provisoire`), puis avec le vrai (voir « Obtenir le `STRIPE_WEBHOOK_SECRET` » dans `docs/vault.md`). `make vault-secrets` relance lui-même le backend. Le secret reste le même tant que la clé API ne change pas.
 
 Sur un serveur joignable depuis internet, on pourrait remplacer `stripe-cli` par un endpoint déclaré dans le dashboard Stripe (URL publique `/api/payments/webhook`, événements `payment_intent.succeeded`, `payment_intent.payment_failed`, `charge.refunded`) et utiliser le secret qu'il donne. Ce n'est pas le cas du projet.
 
@@ -119,17 +125,17 @@ Aucun de ces tests n'appelle Stripe : ils tournent en CI sans réseau ni vraie c
 
 ### De bout en bout contre Stripe (mode test)
 
-`scripts/stripe-test.sh` rejoue un scénario complet contre la stack lancée (`make up` + `stripe-cli`) : il crée le joueur `stripe-test@dev.local`, réserve une place libre, crée le paiement, le confirme avec une carte de test, puis vérifie l'état final en base et chez Stripe.
+`scripts/tests/stripe-test.sh` rejoue un scénario complet contre la stack lancée (`make up` + `stripe-cli`) : il crée le joueur `stripe-test@dev.local`, réserve une place libre, crée le paiement, le confirme avec une carte de test, puis vérifie l'état final en base et chez Stripe.
 
 ```bash
-scripts/stripe-test.sh pay      # paiement réussi          -> CONFIRMED | SUCCEEDED
-scripts/stripe-test.sh fail     # carte refusée            -> PENDING_PAYMENT | FAILED
-scripts/stripe-test.sh retry    # refus puis succès        -> CONFIRMED | SUCCEEDED
-scripts/stripe-test.sh cancel   # annulation du joueur     -> CANCELLED | REFUNDED
-scripts/stripe-test.sh late     # payé après expiration    -> EXPIRED | REFUNDED
-scripts/stripe-test.sh expire   # pas payé, cron 1 min     -> EXPIRED | FAILED, intent annulé
-scripts/stripe-test.sh noshow   # no-show, cron 5 min      -> NO_SHOW | REFUNDED
-scripts/stripe-test.sh all      # tout (environ 7 minutes)
+scripts/tests/stripe-test.sh pay      # paiement réussi          -> CONFIRMED | SUCCEEDED
+scripts/tests/stripe-test.sh fail     # carte refusée            -> PENDING_PAYMENT | FAILED
+scripts/tests/stripe-test.sh retry    # refus puis succès        -> CONFIRMED | SUCCEEDED
+scripts/tests/stripe-test.sh cancel   # annulation du joueur     -> CANCELLED | REFUNDED
+scripts/tests/stripe-test.sh late     # payé après expiration    -> EXPIRED | REFUNDED
+scripts/tests/stripe-test.sh expire   # pas payé, cron 1 min     -> EXPIRED | FAILED, intent annulé
+scripts/tests/stripe-test.sh noshow   # no-show, cron 5 min      -> NO_SHOW | REFUNDED
+scripts/tests/stripe-test.sh all      # tout (environ 7 minutes)
 ```
 
 Le script annule en SQL les réservations actives du joueur de test avant chaque scénario (une seule réservation active par joueur et par jour). Il n'utilise que le mode test : aucun argent réel.

@@ -64,8 +64,8 @@ if [ "$code" -eq 2 ]; then
 	for f in /vault/policies/*.hcl; do
 		NAME_POLICY=$(basename "$f" .hcl)
 		vault policy write "$NAME_POLICY" "$f" || { echo "Error: policy $NAME_POLICY" >&2; exit 1; }
-		vault write auth/approle/role/"$NAME_POLICY" \
-		token_policies="$NAME_POLICY" || { echo "Error: can't administer role $NAME_POLICY" >&2; exit 1; }
+		vault write auth/approle/role/"$NAME_POLICY" token_policies="$NAME_POLICY" \
+		token_ttl=15m token_max_ttl=1h || { echo "Error: can't administer role $NAME_POLICY" >&2; exit 1; }
 		ROLE_ID=$(vault read -field=role_id auth/approle/role/"$NAME_POLICY"/role-id)
 		if [ -z "$ROLE_ID" ]; then
 			echo "ROLE_ID is empty" >&2
@@ -78,12 +78,25 @@ if [ "$code" -eq 2 ]; then
 		fi
 		echo "$ROLE_ID" > /vault/approle/"$NAME_POLICY"/role_id || { echo "Error: Unable to write role_id" >&2; exit 1; }
 		echo "$SECRET_ID" > /vault/approle/"$NAME_POLICY"/secret_id || { echo "Error: Unable to write secret_id" >&2; exit 1; }
+		case "$NAME_POLICY" in
+			grafana) OWNER=472 ;;
+			postgres-exporter) OWNER=65534 ;;
+			backup) OWNER="$HOST_UID" ;;
+			db) OWNER=70 ;;
+			create-monitoring-role|backend|stripe-cli) OWNER=100 ;;
+			admin) OWNER=0 ;;
+			*) echo "Error: no owner for role $NAME_POLICY" >&2; exit 1 ;;
+		esac
+		chown "$OWNER" /vault/approle/"$NAME_POLICY"/role_id /vault/approle/"$NAME_POLICY"/secret_id \
+			|| { echo "Error: can't chown $NAME_POLICY" >&2; exit 1; }
 	done
 	gen() { head -c 32 /dev/urandom | base64 | tr -d '/+=\n'; }
 	vault kv put secret/db POSTGRES_PASSWORD="$(gen)" || { echo "Error : impossible to write in secret/db" >&2; exit 1; }
 	vault kv put secret/backup BACKUP_DB_PASSWORD="$(gen)" || { echo "Error : impossible to write in secret/backup" >&2; exit 1; }
 	vault kv put secret/metrics-db METRICS_DB_PASSWORD="$(gen)" || { echo "Error : impossible to write in secret/metrics-db" >&2; exit 1; }
-	vault kv put secret/backend JWT_SECRET="$(gen)" OAUTH_PENDING_SECRET="$(gen)" || { echo "Error : impossible to write in secret/backend" >&2; exit 1; }
+	vault kv put secret/grafana GRAFANA_ADMIN_PASSWORD="$(gen)" || { echo "Error : impossible to write in secret/grafana" >&2; exit 1; }
+	vault kv put secret/backend JWT_SECRET="$(gen)" OAUTH_PENDING_SECRET="$(gen)" FORTY_TWO_SECRET="run_make_vault_secrets" STRIPE_WEBHOOK_SECRET="whsec_run_make_vault_secrets_$(gen)" || { echo "Error : impossible to write in secret/backend" >&2; exit 1; }
+	vault kv put secret/stripe STRIPE_SECRET_KEY="sk_test_run_make_vault_secrets" || { echo "Error: impossible to create secret for stripe" >&2; exit 1; }
 	vault token revoke -self || { echo "Error: impossible to revoke token root" >&2; exit 1; }
 	unset VAULT_TOKEN
 	echo "INIT_STATUS: OK" > /vault/file/cookie_file || { echo "Error: impossible to create cookie_file" >&2; exit 1; }

@@ -6,7 +6,8 @@ BACKDIR = backend
 
 # Commands
 COMPOSE = docker compose
-PRISMA = cd $(BACKDIR) && npx prisma
+DB_URL = postgresql://$$(grep '^POSTGRES_USER=' .env | cut -d'=' -f2-):$$($(COMPOSE) exec -T vault-agent-db cat /tmpfs/db_password)@127.0.0.1:5432/$$(grep '^POSTGRES_DB=' .env | cut -d'=' -f2-)
+PRISMA = export DATABASE_URL="$(DB_URL)" && cd $(BACKDIR) && npx prisma
 TESTBACK = docker compose run --build --rm backend npm test && docker compose run --rm backend npm run test:e2e
 TESTFRONT = docker compose run --build --rm frontend npm test -- --run
 SEED = $(COMPOSE) exec -T db sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -v ON_ERROR_STOP=1' < backend/prisma/seed/seed_dev.sql
@@ -51,6 +52,8 @@ endef
 # Rules
 all: up
 	@echo "$(GREEN)🎉 $(NAME) ready! 🎉$(RESET)"
+	@$(COMPOSE) exec -T backend sh -c 'tr "\0" "\n" < /proc/1/environ | grep -q run_make_vault_secrets' \
+	&& echo "$(YELLOW)⚠️  Stripe and 42 keys are placeholders: run 'make vault-secrets'$(RESET)" || true
 
 $(BACKDIR)/node_modules: $(BACKDIR)/package-lock.json
 	$(call spin,📦 Installing backend dependencies...,npm ci --prefix $(BACKDIR))
@@ -88,6 +91,8 @@ deploy:
 
 vault-secrets:
 	@$(VAULT_SECRETS)
+	$(call spin,🐳 Restarting container backend & stripe..., $(COMPOSE) stop backend stripe-cli vault-agent-backend vault-agent-stripe-cli \
+	 && $(COMPOSE) up -d --wait )
 
 testback:
 	@$(TESTBACK)
@@ -102,7 +107,7 @@ backup:
 	@$(BACKUP) || { echo "$(RED)✗ Backup failed (see error above)$(RESET)"; exit 1; }
 
 restore:
-	@./scripts/restore.sh "$(file)"
+	@./scripts/db/restore.sh "$(file)"
 
 seed:
 	@$(SEED)

@@ -4,16 +4,24 @@ services:
     image: postgres:18.6-alpine3.24
     volumes:
       - db_data:/var/lib/postgresql
+      - secrets-db:/run/secret:ro
+    depends_on:
+      vault-agent-db:
+        condition: service_healthy
     healthcheck:
       test: [ "CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}" ]
       interval: 5s
       timeout: 3s
       retries: 10
-    env_file:
-      - .env
+      start_period: 30s
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_DB=${POSTGRES_DB}
+      - POSTGRES_PASSWORD_FILE=/run/secret/db_password
     ports:
       - 127.0.0.1:5432:5432
     restart: unless-stopped
+
   backend:
     build:
       context: .
@@ -21,31 +29,53 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      vault-agent-backend:
+        condition: service_healthy
     healthcheck:
       test: [ "CMD-SHELL", "wget --spider -q http://127.0.0.1:$${PORT}/api/health " ]
       interval: 5s
       timeout: 3s
       retries: 10
-    env_file:
-      - .env
     environment:
-      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_DB=${POSTGRES_DB}
       - SMTP_HOST=mailpit
       - SMTP_PORT=1025
+      - NODE_ENV=${NODE_ENV}
+      - PORT=${PORT}
+      - FRONTEND_URL=${FRONTEND_URL}
+      - JWT_EXPIRES_IN_SECONDS=${JWT_EXPIRES_IN_SECONDS}
+      - MAIL_FROM=${MAIL_FROM}
+      - FORTY_TWO_UID=${FORTY_TWO_UID}
+      - FORTY_TWO_CALLBACK_URL=${FORTY_TWO_CALLBACK_URL}
+      - FORTY_TWO_BASE_URL=${FORTY_TWO_BASE_URL}
+      - FORTY_TWO_AUTHORIZE=${FORTY_TWO_AUTHORIZE}
+      - FORTY_TWO_TOKEN=${FORTY_TWO_TOKEN}
+      - FORTY_TWO_PROFILE=${FORTY_TWO_PROFILE}
+      - FORTY_TWO_TIMEOUT=${FORTY_TWO_TIMEOUT}
     restart: unless-stopped
+    volumes:
+      - secrets-backend:/run/secret:ro
+      - ./scripts/vault/entrypoint_backend.sh:/scripts/entrypoint_backend.sh:ro
+    command: [ "sh", "-c", "npm run db:migrate && npm run start:prod" ]
+    entrypoint: [ "sh", "/scripts/entrypoint_backend.sh" ]
+
   stripe-cli:
     image: stripe/stripe-cli:v1.55.17
     profiles: [ "stripe" ]
     depends_on:
       backend:
         condition: service_healthy
-    env_file:
-      - .env
-    environment:
-      - STRIPE_API_KEY=${STRIPE_SECRET_KEY}
+      vault-agent-stripe-cli:
+        condition: service_healthy
+    volumes:
+      - secrets-stripe-cli:/run/secret:ro
+      - ./scripts/vault/entrypoint_stripe-cli.sh:/scripts/entrypoint_stripe-cli.sh:ro
     command: >
       listen --events payment_intent.succeeded,payment_intent.payment_failed,charge.refunded --forward-to backend:3000/api/payments/webhook
+    entrypoint: [ "sh", "/scripts/entrypoint_stripe-cli.sh" ]
     restart: unless-stopped
+
   frontend:
     build:
       context: .
@@ -63,11 +93,13 @@ services:
     restart: unless-stopped
     environment:
       - VITE_STRIPE_PUBLISHABLE_KEY=${VITE_STRIPE_PUBLISHABLE_KEY:?VITE_STRIPE_PUBLISHABLE_KEY manquant dans .env}
+
   genere-certif:
     image: alpine:3.24
     command: [ "sh", "-c", "apk add --no-cache openssl && openssl req -x509 -newkey rsa:2048 -keyout  /infra/nginx/certs/cert.key -out /infra/nginx/certs/cert.crt -days 365 -nodes -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost'" ]
     volumes:
       - ./infra/nginx/certs:/infra/nginx/certs
+
   nginx:
     image: nginx:stable-alpine3.24
     depends_on:
@@ -89,6 +121,7 @@ services:
       - "127.0.0.1:${HTTPS_PORT:-8443}:443"
       - "127.0.0.1:${HTTP_PORT:-8080}:80"
     restart: unless-stopped
+
   prometheus:
     image: prom/prometheus:v3.16.0
     healthcheck:
@@ -103,33 +136,39 @@ services:
       - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./infra/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
       - prometheus-data:/prometheus
+
   grafana:
     image: grafana/grafana:13.2.5-distroless
     depends_on:
       prometheus:
         condition: service_healthy
+      vault-agent-grafana:
+        condition: service_healthy
     ports:
       - 127.0.0.1:3001:3000
     environment:
       - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:? GRAFANA_ADMIN_USER is missing in .env}
-      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD is missing in .env}
+      - GF_SECURITY_ADMIN_PASSWORD=$$__file{/run/secrets/admin_password}
     restart: unless-stopped
     volumes:
       - grafana-data:/var/lib/grafana
       - ./infra/grafana/provisioning/datasources/datasource.yml:/etc/grafana/provisioning/datasources/datasource.yml
       - ./infra/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards
+      - secrets-grafana:/run/secrets:ro
+
   create-monitoring-role:
     image: postgres:18.6-alpine3.24
     depends_on:
       db:
         condition: service_healthy
+      vault-agent-create-monitoring-role:
+        condition: service_healthy
     environment:
       - POSTGRES_DB=${POSTGRES_DB}
       - POSTGRES_USER=${POSTGRES_USER}
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
-      - METRICS_DB_PASSWORD=${METRICS_DB_PASSWORD:?METRICS_DB_PASSWORD is missing in .env}
     volumes:
-      - ./scripts/create-monitoring-role.sh:/create-monitoring-role.sh:ro
+      - ./scripts/db/create-monitoring-role.sh:/create-monitoring-role.sh:ro
+      - secrets-create-monitoring-role:/run/secrets:ro
     command: [ "sh", "/create-monitoring-role.sh" ]
 
   postgres-exporter:
@@ -137,13 +176,16 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      vault-agent-postgres-exporter:
+        condition: service_healthy
       create-monitoring-role:
         condition: service_completed_successfully
     environment:
       - DATA_SOURCE_USER=metrics_reader
-      - DATA_SOURCE_PASS=${METRICS_DB_PASSWORD}
+    volumes:
+      - secrets-postgres-exporter:/run/secrets:ro
     restart: unless-stopped
-    command: [ "--datasource.uri=db:5432/${POSTGRES_DB}?sslmode=disable" ]
+    command: [ "--datasource.uri=db:5432/${POSTGRES_DB}?sslmode=disable", "--datasource.pass-file=/run/secrets/db_metrics_password" ]
 
   node-exporter:
     image: prom/node-exporter:v1.13.1
@@ -162,16 +204,18 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      vault-agent-backup:
+        condition: service_healthy
     environment:
-      - BACKUP_DB_PASSWORD=${BACKUP_DB_PASSWORD:?BACKUP_DB_PASSWORD manquant dans .env}
       - POSTGRES_DB=${POSTGRES_DB}
       - POSTGRES_USER=${POSTGRES_USER}
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
     volumes:
       - ./backups:/backups
-      - ./scripts/backup.sh:/backup.sh:ro
+      - ./scripts/db/backup.sh:/backup.sh:ro
+      - secrets-backup:/run/secrets:ro
     command: [ "sh", "/backup.sh" ]
     restart: unless-stopped
+
   mailpit:
     image: axllent/mailpit:v1.35.0
     ports:
@@ -211,6 +255,12 @@ services:
     depends_on:
       vault:
         condition: service_started
+    healthcheck:
+      test: [ "CMD-SHELL", "test -f /vault/file/cookie_file && vault status > /dev/null" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 60s
     volumes:
       - key-vault:/vault/file
       - approle-grafana:/vault/approle/grafana
@@ -221,15 +271,160 @@ services:
       - approle-postgres-exporter:/vault/approle/postgres-exporter
       - approle-stripe-cli:/vault/approle/stripe-cli
       - approle-admin:/vault/approle/admin
-      - ./scripts/vault-init.sh:/vault/script/vault-init.sh:ro
-      - ./scripts/vault-secrets.sh:/vault/script/vault-secrets.sh:ro
+      - ./scripts/vault/vault-init.sh:/vault/script/vault-init.sh:ro
+      - ./scripts/vault/vault-secrets.sh:/vault/script/vault-secrets.sh:ro
       - ./infra/vault/policies:/vault/policies:ro
     user: "0:0"
     environment:
       - VAULT_ADDR=http://vault:8200
+      - HOST_UID=${HOST_UID:-1000}
     command: [ "sh", "/vault/script/vault-init.sh" ]
     restart: unless-stopped
 
+  vault-agent-grafana:
+    image: hashicorp/vault:2.2.2
+    user: "472:472"
+    healthcheck:
+      test: [ "CMD-SHELL", "test -s /tmpfs/admin_password" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - approle-grafana:/vault/approle-grafana:ro
+      - secrets-grafana:/tmpfs
+      - ./infra/vault/agents/grafana.hcl:/vault/file/grafana.hcl:ro
+    command: [ "agent", "-config", "/vault/file/grafana.hcl" ]
+    depends_on:
+      vault:
+        condition: service_healthy
+      vault-init:
+        condition: service_healthy
+    restart: unless-stopped
+
+  vault-agent-db:
+    image: hashicorp/vault:2.2.2
+    user: "70:70"
+    healthcheck:
+      test: [ "CMD-SHELL", "test -s /tmpfs/db_password" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - approle-db:/vault/approle-db:ro
+      - secrets-db:/tmpfs
+      - ./infra/vault/agents/db.hcl:/vault/file/db.hcl:ro
+    command: [ "agent", "-config", "/vault/file/db.hcl" ]
+    depends_on:
+      vault:
+        condition: service_healthy
+      vault-init:
+        condition: service_healthy
+    restart: unless-stopped
+
+  vault-agent-create-monitoring-role:
+    image: hashicorp/vault:2.2.2
+    user: "100:100"
+    healthcheck:
+      test: [ "CMD-SHELL", "test -s /tmpfs/metrics_db_password && test -s /tmpfs/db_password" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - approle-create-monitoring-role:/vault/approle-create-monitoring-role:ro
+      - secrets-create-monitoring-role:/tmpfs
+      - ./infra/vault/agents/create-monitoring-role.hcl:/vault/file/create-monitoring-role.hcl:ro
+    command: [ "agent", "-config", "/vault/file/create-monitoring-role.hcl" ]
+    depends_on:
+      vault:
+        condition: service_healthy
+      vault-init:
+        condition: service_healthy
+    restart: unless-stopped
+
+  vault-agent-postgres-exporter:
+    image: hashicorp/vault:2.2.2
+    user: "65534:65534"
+    healthcheck:
+      test: [ "CMD-SHELL", "test -s /tmpfs/db_metrics_password" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - approle-postgres-exporter:/vault/approle-postgres-exporter:ro
+      - secrets-postgres-exporter:/tmpfs
+      - ./infra/vault/agents/postgres-exporter.hcl:/vault/file/postgres-exporter.hcl:ro
+    command: [ "agent", "-config", "/vault/file/postgres-exporter.hcl" ]
+    depends_on:
+      vault:
+        condition: service_healthy
+      vault-init:
+        condition: service_healthy
+    restart: unless-stopped
+
+  vault-agent-backend:
+    image: hashicorp/vault:2.2.2
+    user: "100:100"
+    healthcheck:
+      test: [ "CMD-SHELL", "test -s /tmpfs/backend.env" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_DB=${POSTGRES_DB}
+    volumes:
+      - approle-backend:/vault/approle-backend:ro
+      - secrets-backend:/tmpfs
+      - ./infra/vault/agents/backend.hcl:/vault/file/backend.hcl:ro
+    command: [ "agent", "-config", "/vault/file/backend.hcl" ]
+    depends_on:
+      vault:
+        condition: service_healthy
+      vault-init:
+        condition: service_healthy
+    restart: unless-stopped
+
+  vault-agent-backup:
+    image: hashicorp/vault:2.2.2
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    healthcheck:
+      test: [ "CMD-SHELL", "test -s /tmpfs/backup_db_password && test -s /tmpfs/db_password" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - approle-backup:/vault/approle-backup:ro
+      - secrets-backup:/tmpfs
+      - ./infra/vault/agents/backup.hcl:/vault/file/backup.hcl:ro
+    command: [ "agent", "-config", "/vault/file/backup.hcl" ]
+    depends_on:
+      vault:
+        condition: service_healthy
+      vault-init:
+        condition: service_healthy
+    entrypoint: [ "vault" ]
+    restart: unless-stopped
+
+  vault-agent-stripe-cli:
+    image: hashicorp/vault:2.2.2
+    user: "100:100"
+    profiles: [ "stripe" ]
+    healthcheck:
+      test: [ "CMD-SHELL", "test -s /tmpfs/stripe_api_key" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - approle-stripe-cli:/vault/approle-stripe-cli:ro
+      - secrets-stripe-cli:/tmpfs
+      - ./infra/vault/agents/stripe-cli.hcl:/vault/file/stripe-cli.hcl:ro
+    command: [ "agent", "-config", "/vault/file/stripe-cli.hcl" ]
+    depends_on:
+      vault:
+        condition: service_healthy
+      vault-init:
+        condition: service_healthy
+    restart: unless-stopped
 
 volumes:
   db_data:
@@ -245,4 +440,38 @@ volumes:
   approle-postgres-exporter:
   approle-stripe-cli:
   approle-admin:
-
+  secrets-grafana:
+    driver_opts:
+      type: tmpfs
+      o: uid=472,mode=0700
+      device: tmpfs
+  secrets-db:
+    driver_opts:
+      type: tmpfs
+      o: uid=70,mode=0700
+      device: tmpfs
+  secrets-create-monitoring-role:
+    driver_opts:
+      type: tmpfs
+      o: uid=100,mode=0700
+      device: tmpfs
+  secrets-postgres-exporter:
+    driver_opts:
+      type: tmpfs
+      o: uid=65534,mode=0700
+      device: tmpfs
+  secrets-backend:
+    driver_opts:
+      type: tmpfs
+      o: uid=100,mode=0700
+      device: tmpfs
+  secrets-backup:
+    driver_opts:
+      type: tmpfs
+      o: uid=${HOST_UID:-1000},mode=0700
+      device: tmpfs
+  secrets-stripe-cli:
+    driver_opts:
+      type: tmpfs
+      o: uid=100,mode=0700
+      device: tmpfs

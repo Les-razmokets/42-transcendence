@@ -23,7 +23,8 @@ import {
 
 // POST /api/reservations/:id/payment through HTTP: auth guard, role guard,
 // DTO and param validation, response serialization (createPaymentResponseSchema).
-// Stripe is replaced by a fake: CI runs with sk_test_change_me and no network.
+// Stripe is replaced by a fake: CI runs with Vault's placeholder key
+// (sk_test_run_make_vault_secrets) and no network.
 describe('POST /api/reservations/:id/payment (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
