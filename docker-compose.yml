@@ -242,6 +242,8 @@ services:
       timeout: 3s
       retries: 10
       start_period: 30s
+    networks:
+      - vault-networks
     volumes:
       - vault-data:/vault/file
       - ./infra/vault/config.hcl:/vault/config/config.hcl:ro
@@ -261,6 +263,8 @@ services:
       timeout: 3s
       retries: 10
       start_period: 60s
+    networks:
+      - vault-networks
     volumes:
       - key-vault:/vault/file
       - approle-grafana:/vault/approle/grafana
@@ -289,6 +293,8 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    networks:
+      - vault-networks
     volumes:
       - approle-grafana:/vault/approle-grafana:ro
       - secrets-grafana:/tmpfs
@@ -309,6 +315,8 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    networks:
+      - vault-networks
     volumes:
       - approle-db:/vault/approle-db:ro
       - secrets-db:/tmpfs
@@ -329,6 +337,8 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    networks:
+      - vault-networks
     volumes:
       - approle-create-monitoring-role:/vault/approle-create-monitoring-role:ro
       - secrets-create-monitoring-role:/tmpfs
@@ -349,6 +359,8 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    networks:
+      - vault-networks
     volumes:
       - approle-postgres-exporter:/vault/approle-postgres-exporter:ro
       - secrets-postgres-exporter:/tmpfs
@@ -369,6 +381,8 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    networks:
+      - vault-networks
     environment:
       - POSTGRES_USER=${POSTGRES_USER}
       - POSTGRES_DB=${POSTGRES_DB}
@@ -392,6 +406,8 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    networks:
+      - vault-networks
     volumes:
       - approle-backup:/vault/approle-backup:ro
       - secrets-backup:/tmpfs
@@ -409,6 +425,8 @@ services:
     image: hashicorp/vault:2.2.2
     user: "100:100"
     profiles: [ "stripe" ]
+    networks:
+      - vault-networks
     healthcheck:
       test: [ "CMD-SHELL", "test -s /tmpfs/stripe_api_key" ]
       interval: 5s
@@ -475,3 +493,7 @@ volumes:
       type: tmpfs
       o: uid=100,mode=0700
       device: tmpfs
+
+networks:
+  vault-networks:
+    internal: true
