@@ -19,7 +19,7 @@ flowchart LR
     certif -->|certificat seul| init & agent
 ```
 
-- **vault** : le serveur, en mode serveur, stockage `raft` dans `vault-data`. Aucun port publié : seuls `vault-init` et les Agents le joignent, sur `https://vault:8200` (voir [Réseau et TLS](#réseau-et-tls)). L'interface web (`ui = true`) n'est joignable que depuis Docker rootful sous Linux, par l'IP du conteneur.
+- **vault** : le serveur, en mode serveur, stockage `raft` dans `vault-data`. Aucun port publié : seuls `vault-init` et les Agents le joignent, sur `https://vault:8200` (voir [Réseau et TLS](#réseau-et-tls)). L'interface web est coupée (`ui = false`) : personne n'a de compte pour s'y connecter.
 - **vault-init** : initialise et configure Vault au premier lancement, puis reste allumé pour le redesceller. `make vault-secrets` tourne aussi dedans.
 - **genere-certif-vault** : crée la clé et le certificat TLS de Vault au premier lancement, puis s'arrête.
 - **vault-agent-&lt;service&gt;** : se connecte avec le badge du service, lit ses secrets et les écrit dans un fichier en RAM que le service lit.
