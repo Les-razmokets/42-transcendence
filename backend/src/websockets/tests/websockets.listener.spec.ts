@@ -15,7 +15,7 @@ import { WebsocketsGateway } from '../websockets.gateway';
 import { PrismaService } from '../../prisma/prisma.service';
 import { TablesService } from '../../tables/tables.service';
 import { DOMAIN_EVENTS } from '../../common/domain-events';
-import { casinoStaffRoom, tableRoom } from '../utils/rooms';
+import { casinoStaffRoom, lobbyRoom, tableRoom } from '../utils/rooms';
 import { UsersService } from '../../users/users.service';
 import { CasinosAccessService } from '../../casinos/casinos-access.service';
 import { WsStaffAccessService } from '../websockets.staff-access.service';
@@ -38,7 +38,11 @@ import { FakeIo, FakeClient, allReceived } from './fake-io';
  *  - any other failure (DB down, adapter down) -> nothing thrown (E8), error
  *    logged, and NEVER reported to clients as "removed";
  *  - casino.day-reset -> every connected socket gets ONE `casino:day-reset`,
- *    no payload, whatever rooms it is in, even with the DB down.
+ *    no payload, whatever rooms it is in, even with the DB down;
+ *  - TSK-101: every socket of the lobby room also gets ONE `lobby:table` (the
+ *    same table as `table:state`, whatever its status) as a SEPARATE event, and
+ *    never a `table:state`; table gone -> `lobby:table-removed { tableId }`, and
+ *    the lobby keeps its sockets; sockets outside the lobby get no lobby event.
  */
 
 const CASINO = '11111111-1111-4111-8111-111111111111';
@@ -560,6 +564,153 @@ describe('WebsocketsListener (behaviour)', () => {
       db.down = null;
       await changed();
       expect(watcher.got('table:state')).toHaveLength(1);
+    });
+  });
+
+  // ================================================================ TSK-101 lobby
+  describe('lobby (TSK-101)', () => {
+    let lobbyOnly: FakeClient; // lobby room only (a player on the lobby page)
+    let lobbyWatcher: FakeClient; // lobby AND this table's room
+    let lobbyStaff: FakeClient; // lobby AND this casino's staff room
+    beforeEach(() => {
+      lobbyOnly = io.connect('lobbyOnly', lobbyRoom());
+      lobbyWatcher = io.connect('lobbyWatcher', lobbyRoom(), tableRoom(TABLE));
+      lobbyStaff = io.connect(
+        'lobbyStaff',
+        lobbyRoom(),
+        casinoStaffRoom(CASINO),
+      );
+    });
+    const lobby = () => [lobbyOnly, lobbyWatcher, lobbyStaff];
+    const notInLobby = () => [...audience(), ...bystanders()];
+    const removed = {
+      event: 'lobby:table-removed',
+      args: [{ tableId: TABLE }],
+    };
+
+    it('table found: every lobby socket gets ONE lobby:table, the table as read from the DB', async () => {
+      await changed();
+      for (const c of lobby()) {
+        expect(c.got('lobby:table')).toEqual([[tableSchema.parse(dbTable())]]);
+      }
+    });
+
+    it('a socket in the lobby only never gets table:state', async () => {
+      await changed();
+      expect(lobbyOnly.inbox.map((m) => m.event)).toEqual(['lobby:table']);
+    });
+
+    it('lobby + table room, lobby + staff room: ONE table:state AND ONE lobby:table each', async () => {
+      await changed();
+      for (const c of [lobbyWatcher, lobbyStaff]) {
+        expect(c.inbox.map((m) => m.event).sort()).toEqual([
+          'lobby:table',
+          'table:state',
+        ]);
+      }
+    });
+
+    it('lobby:table and table:state carry the same table', async () => {
+      await changed();
+      expect(lobbyWatcher.got('lobby:table')).toEqual(
+        lobbyWatcher.got('table:state'),
+      );
+    });
+
+    it('sockets outside the lobby get no lobby event (the room is used, not a broadcast)', async () => {
+      await changed();
+      for (const c of notInLobby()) {
+        expect(c.inbox.filter((m) => m.event.startsWith('lobby:'))).toEqual([]);
+      }
+    });
+
+    it('a PAUSED table is still sent, with its status (the front filters)', async () => {
+      db.put(dbTable({ status: 'PAUSED' }));
+      await changed();
+      const [[table]] = lobbyOnly.got('lobby:table');
+      expect(table).toMatchObject({ id: TABLE, status: 'PAUSED' });
+    });
+
+    it('reserved is carried (free seats = FREE and not reserved)', async () => {
+      await changed();
+      const [[table]] = lobbyOnly.got('lobby:table') as [
+        [{ seats: unknown[] }],
+      ];
+      expect(table.seats).toEqual([
+        expect.objectContaining({
+          id: 's1',
+          status: 'OCCUPIED',
+          reserved: false,
+        }),
+        expect.objectContaining({ id: 's2', status: 'FREE', reserved: true }),
+      ]);
+    });
+
+    it('reservations.changed: the refreshed table reaches the lobby too', async () => {
+      prisma.pokerTable.findMany.mockResolvedValue([
+        { id: TABLE, casinoId: CASINO },
+      ]);
+      await listener.onReservationsChanged({ reservationIds: ['r1'] });
+      expect(lobbyOnly.got('lobby:table')).toEqual([
+        [tableSchema.parse(dbTable())],
+      ]);
+    });
+
+    const gone: [string, () => void][] = [
+      ['deleted', () => db.put(dbTable({ deletedAt: new Date() }))],
+      ['missing', () => db.remove(TABLE)],
+      ['casino deleted', () => db.deletedCasinos.add(CASINO)],
+    ];
+
+    it.each(gone)(
+      '%s -> a lobby-only socket gets exactly lobby:table-removed { tableId }',
+      async (_l, setup) => {
+        setup();
+        await changed();
+        expect(lobbyOnly.inbox).toEqual([removed]);
+      },
+    );
+
+    it.each(gone)(
+      '%s -> a watcher in the lobby gets table:removed AND lobby:table-removed, once each',
+      async (_l, setup) => {
+        setup();
+        await changed();
+        expect(lobbyWatcher.inbox.map((m) => m.event).sort()).toEqual([
+          'lobby:table-removed',
+          'table:removed',
+        ]);
+      },
+    );
+
+    it.each(gone)(
+      '%s -> sockets outside the lobby get no lobby:table-removed',
+      async (_l, setup) => {
+        setup();
+        await changed();
+        for (const c of notInLobby()) {
+          expect(c.got('lobby:table-removed')).toEqual([]);
+        }
+      },
+    );
+
+    it('table gone: the lobby keeps its sockets (only the table room is emptied)', async () => {
+      db.remove(TABLE);
+      await changed();
+      for (const c of lobby()) expect(c.rooms.has(lobbyRoom())).toBe(true);
+      expect(lobbyWatcher.rooms.has(tableRoom(TABLE))).toBe(false);
+    });
+
+    it('DB down: the lobby gets nothing, above all not lobby:table-removed', async () => {
+      db.down = new Error('connection refused');
+      await changed();
+      for (const c of lobby()) expect(c.inbox).toEqual([]);
+    });
+
+    it('a row that breaks the contract: the lobby gets nothing', async () => {
+      db.put(dbTable({ status: 'NOT_A_STATUS' }));
+      await changed();
+      for (const c of lobby()) expect(c.inbox).toEqual([]);
     });
   });
 
