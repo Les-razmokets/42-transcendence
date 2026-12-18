@@ -20,3 +20,7 @@ export function createReservation(seatId: string, arrivalAt: Date) {
 export function createPayment(reservationId: string, amount: number) {
     return request<CreatePaymentResponse>('POST', `/reservations/${reservationId}/payment`, { amount });
 }
+
+export function getMyReservations() {
+    return request<Reservation[]>('GET', '/reservations');
+}

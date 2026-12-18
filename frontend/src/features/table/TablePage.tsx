@@ -8,10 +8,10 @@ import { SceneTable } from '@/three';
 import { formaterJeu, formaterHeure } from '@/lib/format';
 import { buyInLimits } from '@transcendence/shared';
 import { placesTable } from './format';
-import { createPayment, createReservation } from './api';
+import { createPayment, createReservation, getMyReservations } from './api';
 import { LegendePlaces } from './LegendePlaces';
 import { BuyIn } from './BuyIn';
-import { PayementModal } from './PayementModal';
+import { PayementModal, type Prep } from './PayementModal';
 import { useTableEnDirect } from './useTableEnDirect';
 import type { loadTable } from './loader';
 import styles from './TablePage.module.css';
@@ -19,9 +19,17 @@ import { ApiError } from '@/lib/api';
 
 type Etape = 'choix' | 'descente' | 'assis';
 
+// la demande de paiment ce que le joueur veut 
+type Demande = {
+    seatId: string;
+    place: number;
+    montant: number;
+    arrivee: number;
+};
+
+// met en statut pending au clic sur payer 
 type Paiement = {
     reservationId: string;
-    clientSecret:  string;
     seatId: string;
     place: number;
     arrivee: number;
@@ -36,13 +44,10 @@ export function TablePage() {
     const [choisie, setChoisie] = useState<number | null>(null);
     const [etape, setEtape] = useState<Etape>('choix');
     const [assise, setAssise] = useState(false);
-	const [buyIn, setBuyIn] = useState<number | null>(null);
-    const [paiement, setPaiement] = useState<Paiement | null>(null)
-    const [ouverte, setOuverte] = useState(false);
-    const [envoi, setEnvoi] = useState(false);
+	const [demande, setDemande] = useState<Demande | null>(null);
+    const [paiement, setPaiement] = useState<Paiement | null>(null);
     const [erreur, setErreur] = useState<string | null>(null);
-	const [placePerdue, setPlacePerdue] = useState(false);
-
+    const [placePerdue, setPlacePerdue] = useState(false);
 	const {casinoId = '', tableId = ''} = useParams();
 	const direct = useTableEnDirect(casinoId, tableId, donnees?.table ?? null);
 
@@ -67,7 +72,7 @@ export function TablePage() {
 	const enPause = table.status !== 'OPEN';
 
 	const placeChoisie = choisie === null ? undefined : table.seats.find((s) => s.seatNumber === choisie + 1);
-	if (choisie !== null && !ouverte && (enPause || placeChoisie?.status !== 'FREE')) {
+	if (choisie !== null && demande === null && (enPause || placeChoisie?.status !== 'FREE')) {
 		setChoisie(null);
 		setPlacePerdue(!enPause);
 		if (assise) {
@@ -95,6 +100,11 @@ export function TablePage() {
         }
     }
 
+    // reservation en attente durant les 15 min du pending
+    function paiementEnCours(): Paiement | null {
+        return paiement !== null && Date.now() < paiement.expiresAt ? paiement : null;
+    }
+
     function messageErreur(e: unknown): string {
         if (e instanceof ApiError && e.status === 409)
             return t('table.paiement.erreurConflit');
@@ -103,52 +113,72 @@ export function TablePage() {
         return t('table.paiement.erreur');
     }
 
-    async function continuer(montant: number, arrival: Date) {
-        if (choisie === null || envoi)
+    // l'action de continuer ouvre uniquement la modal pas d'appel api la place est pas encore bloquer
+    function continuer(montant: number, arrival: Date) {
+        if (choisie === null)
             return;
         const seat = table.seats.find((s) => s.seatNumber === choisie + 1);
         if (!seat)
             return;
-        const enCours = paiement !== null && Date.now() < paiement.expiresAt ? paiement : null;
-        const same = enCours !== null && enCours.seatId === seat.id && enCours.arrivee === arrival.getTime();
-
-        if (enCours !== null && !same) {
+        
+        const enCours = paiementEnCours();
+        if (enCours !== null && (enCours.seatId !== seat.id || enCours.arrivee !== arrival.getTime())) {
             setErreur(t('table.paiement.erreurEnAttente', {
                 place: enCours.place,
                 heure: formaterHeure(new Date(enCours.arrivee)),
-                fin: formaterHeure(new Date(enCours.expiresAt)),
+                fin: formaterHeure(new Date(enCours. expiresAt)),
             }));
             return;
         }
-
         setErreur(null);
-        setEnvoi(true);
+        setDemande({ seatId: seat.id, place: seat.seatNumber, montant, arrivee: arrival.getTime()});
+    }
+
+	//creer la resa ou retrouver celle en attente
+    async function reserver(d: Demande): Promise<string | null> {
         try {
-            const reservationId = same ? enCours.reservationId : (await createReservation(seat.id, arrival)).id;
-            const { clientSecret, expiresAt } = await createPayment(reservationId, montant);
-            setBuyIn(montant);
-            setPaiement({
-                reservationId,
-                clientSecret,
-                seatId: seat.id,
-                place: seat.seatNumber,
-                arrivee: arrival.getTime(),
-                expiresAt: new Date(expiresAt).getTime(),
-            });
-            setOuverte(true);
+            return (await createReservation(d.seatId, new Date(d.arrivee))).id;
         } catch (e) {
-            if (same && e instanceof ApiError && e.status === 409)
-                setPaiement(null);
-            setErreur(messageErreur(e));
-        } finally {
-            setEnvoi(false);
+            //409 peut venir d'une resa en attente
+            if (!(e instanceof ApiError) || e.status !== 409)
+                throw e;
+            //si la page oubli la resa on la redemande au back
+            const enAttente = (await getMyReservations()).find((r) => r.status === 'PENDING_PAYMENT');
+            //aucune en attente
+            if (!enAttente)
+                throw e;
+            if (enAttente.seatId === d.seatId && new Date(enAttente.arrivalAt).getTime() === d.arrivee)
+                return enAttente.id;
+            return null;
         }
     }
 
-	function paye() {
-        if (paiement === null)
-            return;
-        navigate(`/reservations/${paiement.reservationId}`);
+    //a partir d'ici au clique le pending est créer 
+    async function preparer(d: Demande): Promise<Prep> {
+        try {
+            const enCours = paiementEnCours();
+            const same = enCours !== null && enCours.seatId === d.seatId && enCours.arrivee === d.arrivee;
+            const reservationId = same ? enCours.reservationId : await reserver(d);
+            if (reservationId === null)
+                return { ok: false, message: t('table.paiement.erreurAutreEnAttente')};
+            const { clientSecret, expiresAt } = await createPayment(reservationId, d.montant);
+            setPaiement({
+                reservationId,
+                seatId: d.seatId,
+                place: d.place,
+                arrivee: d.arrivee,
+                expiresAt: new Date(expiresAt).getTime(),
+            });
+            return { ok: true, reservationId, clientSecret};
+        }  catch (e) {
+            if (e instanceof ApiError && e.status === 409)
+                setPaiement(null);
+            return { ok: false, message: messageErreur(e)};
+        }      
+    }
+
+    function paye(reservationId: string) {
+        navigate(`/reservations/${reservationId}`);
     }
 
     const titre = etape === 'assis' && choisie !== null
@@ -157,6 +187,11 @@ export function TablePage() {
     const details = etape === 'assis'
         ? `${casino.name} · ${formaterJeu(table)}`
         : `${table.name} · ${formaterJeu(table)}`;
+    //place garder
+    const gardee = demande !== null && paiement !== null 
+        && paiement.seatId === demande.seatId && paiement.arrivee === demande.arrivee
+        ? paiement.expiresAt
+        : null; 
 
     return (
         <div className={`${styles.page} ${assise ? styles.pageAssise : ''}`}>
@@ -210,21 +245,20 @@ export function TablePage() {
                     <BuyIn
 						details={details}
 						{...buyInLimits(table.bigBlind * 100)}
-                        onContinue={(montant, arrival) => void continuer(montant, arrival)}
+                        onContinue={continuer}
 					/>
                     </>
 				)}
-				{ouverte && paiement !== null && buyIn !== null && choisie !== null && (
+				{demande !== null && (
                     <PayementModal
-                        key={paiement.clientSecret}
-                        clientSecret={paiement.clientSecret}
-                        returnUrl={`${window.location.origin}/reservations/${paiement.reservationId}`}
+                        key={`${demande.seatId}-${demande.arrivee}-${demande.montant}`}
                         casino={casino.name}
-                        place={t('table.paiement.valeurPlace', {table: table.name, place: choisie + 1})}
+                        place={t('table.paiement.valeurPlace', {table: table.name, place: demande.place})}
                         game={formaterJeu(table)}
-                        amount={buyIn}
-                        expireAt={paiement.expiresAt}
-                        onCancel={() => setOuverte(false)}
+                        amount={demande.montant}
+                        expireAt={gardee}
+                        preparer={() => preparer(demande)}
+                        onCancel={() => setDemande(null)}
                         onPaid={paye}
                     />
                 )}
