@@ -46,6 +46,8 @@ export const WS_EVENTS = {
   PING: 'ping',
   PONG: 'pong',
   STATS_CHANGED: 'stats:changed',
+  LOBBY_TABLE: 'lobby:table',
+  LOBBY_TABLE_REMOVED: 'lobby:table-removed',
 } as const;
 
 export type WsEventName = (typeof WS_EVENTS)[keyof typeof WS_EVENTS];
@@ -100,4 +102,6 @@ export interface WsServerToClientEvents {
   [WS_EVENTS.CASINO_DAY_RESET]: () => void;
   [WS_EVENTS.STAFF_REVOKED]: (payload: StaffRevokedPayload) => void;
   [WS_EVENTS.STATS_CHANGED]: (payload: StatsChangedPayload) => void;
+  [WS_EVENTS.LOBBY_TABLE_REMOVED]: (payload: TableRemovedPayload) => void;
+  [WS_EVENTS.LOBBY_TABLE]: (payload: Table) => void;
 }
