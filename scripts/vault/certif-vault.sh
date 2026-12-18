@@ -3,8 +3,8 @@
 set -e
 umask 077
 
-KEY=/vault/tls-key/vault.key
-CRT=/vault/tls-cert/vault.crt
+KEY=/vault/key-tls/vault.key
+CRT=/vault/cert-tls/vault.crt
 
 if [ -f "$KEY" ] && [ -f "$CRT" ]; then
 	echo "Certificate already exists"

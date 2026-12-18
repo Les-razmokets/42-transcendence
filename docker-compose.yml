@@ -231,18 +231,24 @@ services:
   vault:
     image: hashicorp/vault:2.2.2
     healthcheck:
-      test: [ "CMD-SHELL", "wget --spider -q http://127.0.0.1:8200/v1/sys/health" ]
+      test: [ "CMD-SHELL", "vault status > /dev/null" ]
       interval: 5s
       timeout: 3s
       retries: 10
       start_period: 30s
     networks:
       - vault-networks
+    depends_on:
+      genere-certif-vault:
+        condition: service_completed_successfully
     volumes:
       - vault-data:/vault/file
       - ./infra/vault/config.hcl:/vault/config/config.hcl:ro
+      - certif-tls-vault:/vault/cert-tls:ro
+      - key-tls-vault:/vault/key-tls:ro
     environment:
-      - VAULT_ADDR=http://vault:8200
+      - VAULT_ADDR=https://vault:8200
+      - VAULT_CACERT=/vault/cert-tls/vault.crt
     command: [ "server" ]
     restart: unless-stopped
 
@@ -272,10 +278,12 @@ services:
       - ./scripts/vault/vault-init.sh:/vault/script/vault-init.sh:ro
       - ./scripts/vault/vault-secrets.sh:/vault/script/vault-secrets.sh:ro
       - ./infra/vault/policies:/vault/policies:ro
+      - certif-tls-vault:/vault/cert-tls:ro
     user: "0:0"
     environment:
-      - VAULT_ADDR=http://vault:8200
+      - VAULT_ADDR=https://vault:8200
       - HOST_UID=${HOST_UID:-1000}
+      - VAULT_CACERT=/vault/cert-tls/vault.crt
     command: [ "sh", "/vault/script/vault-init.sh" ]
     restart: unless-stopped
 
@@ -293,6 +301,7 @@ services:
       - approle-grafana:/vault/approle-grafana:ro
       - secrets-grafana:/tmpfs
       - ./infra/vault/agents/grafana.hcl:/vault/file/grafana.hcl:ro
+      - certif-tls-vault:/vault/cert-tls:ro
     command: [ "agent", "-config", "/vault/file/grafana.hcl" ]
     depends_on:
       vault:
@@ -315,6 +324,7 @@ services:
       - approle-db:/vault/approle-db:ro
       - secrets-db:/tmpfs
       - ./infra/vault/agents/db.hcl:/vault/file/db.hcl:ro
+      - certif-tls-vault:/vault/cert-tls:ro
     command: [ "agent", "-config", "/vault/file/db.hcl" ]
     depends_on:
       vault:
@@ -337,6 +347,7 @@ services:
       - approle-create-monitoring-role:/vault/approle-create-monitoring-role:ro
       - secrets-create-monitoring-role:/tmpfs
       - ./infra/vault/agents/create-monitoring-role.hcl:/vault/file/create-monitoring-role.hcl:ro
+      - certif-tls-vault:/vault/cert-tls:ro
     command: [ "agent", "-config", "/vault/file/create-monitoring-role.hcl" ]
     depends_on:
       vault:
@@ -359,6 +370,7 @@ services:
       - approle-postgres-exporter:/vault/approle-postgres-exporter:ro
       - secrets-postgres-exporter:/tmpfs
       - ./infra/vault/agents/postgres-exporter.hcl:/vault/file/postgres-exporter.hcl:ro
+      - certif-tls-vault:/vault/cert-tls:ro
     command: [ "agent", "-config", "/vault/file/postgres-exporter.hcl" ]
     depends_on:
       vault:
@@ -384,6 +396,7 @@ services:
       - approle-backend:/vault/approle-backend:ro
       - secrets-backend:/tmpfs
       - ./infra/vault/agents/backend.hcl:/vault/file/backend.hcl:ro
+      - certif-tls-vault:/vault/cert-tls:ro
     command: [ "agent", "-config", "/vault/file/backend.hcl" ]
     depends_on:
       vault:
@@ -406,6 +419,7 @@ services:
       - approle-backup:/vault/approle-backup:ro
       - secrets-backup:/tmpfs
       - ./infra/vault/agents/backup.hcl:/vault/file/backup.hcl:ro
+      - certif-tls-vault:/vault/cert-tls:ro
     command: [ "agent", "-config", "/vault/file/backup.hcl" ]
     depends_on:
       vault:
@@ -430,6 +444,7 @@ services:
       - approle-stripe-cli:/vault/approle-stripe-cli:ro
       - secrets-stripe-cli:/tmpfs
       - ./infra/vault/agents/stripe-cli.hcl:/vault/file/stripe-cli.hcl:ro
+      - certif-tls-vault:/vault/cert-tls:ro
     command: [ "agent", "-config", "/vault/file/stripe-cli.hcl" ]
     depends_on:
       vault:
@@ -442,8 +457,8 @@ services:
     image: alpine:3.24
     volumes:
       - ./scripts/vault/certif-vault.sh:/vault/script/certif/vault.sh:ro
-      - key-tls-vault:/vault/tls-key
-      - certif-tls-vault:/vault/tls-cert
+      - key-tls-vault:/vault/key-tls
+      - certif-tls-vault:/vault/cert-tls
     command: [ "sh", "-c", "/vault/script/certif/vault.sh" ]
 
 volumes:
@@ -497,7 +512,6 @@ volumes:
       device: tmpfs
   key-tls-vault:
   certif-tls-vault:
-
 
 networks:
   vault-networks:

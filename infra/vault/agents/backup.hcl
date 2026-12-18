@@ -1,5 +1,6 @@
 vault {
-  address = "http://vault:8200"
+  address = "https://vault:8200"
+  ca_cert = "/vault/cert-tls/vault.crt"
 }
 
 auto_auth {

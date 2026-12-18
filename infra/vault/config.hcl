@@ -1,6 +1,6 @@
 ui = true
-cluster_addr = "http://vault:8201"
-api_addr = "http://vault:8200"
+cluster_addr = "https://vault:8201"
+api_addr = "https://vault:8200"
 disable_mlock = true
 
 storage "raft" {
@@ -10,7 +10,8 @@ storage "raft" {
 
 listener "tcp" {
 	address = "0.0.0.0:8200"
-	tls_disable = true
-	# tls_cert_file = /certs/cert-vault.crt
-	# tls_key_file = /certs/cert-vault.key
+	tls_disable = false
+	tls_min_version= "tls13"
+	tls_cert_file = "/vault/cert-tls/vault.crt"
+	tls_key_file = "/vault/key-tls/vault.key"
 }
