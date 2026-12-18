@@ -36,6 +36,37 @@ flowchart TD
 
 **Pourquoi ?** Pour que chaque domaine puisse évoluer seul. Si `table` dépendait d'un composant interne d'`account`, le renommer casserait la réservation.
 
+## Le parcours de paiement (`table/`)
+
+Le back garde une réservation `PENDING_PAYMENT` pendant 15 min et n'autorise qu'une réservation active par joueur. Le front crée donc cette réservation **le plus tard possible** : un joueur qui ouvre la modale puis la ferme ne bloque rien.
+
+```mermaid
+sequenceDiagram
+    actor J as Joueur
+    participant P as TablePage
+    participant M as PayementModal
+    participant B as Back
+    participant S as Stripe
+    J->>P: Continuer (place, buy-in, heure)
+    P->>M: ouvre la modale (aucun appel API)
+    J->>M: Payer
+    M->>S: elements.submit() (vérifie la carte)
+    M->>P: preparer()
+    P->>B: POST /reservations (PENDING_PAYMENT)
+    P->>B: POST /reservations/:id/payment
+    B-->>P: clientSecret
+    M->>S: confirmPayment(clientSecret)
+    M->>P: onPaid → /reservations/:id
+```
+
+- **« Continuer »** remplit seulement l'état `demande`. Le formulaire Stripe s'affiche sans `clientSecret` (mode intent différé : `mode: 'payment'`, `amount`, `currency`).
+- **« Payer »** : si la carte est mal saisie, rien n'est créé. Sinon `preparer()` crée la réservation puis le paiement, et la modale confirme avec le `clientSecret` reçu.
+- **Relancer un paiement** : l'état `paiement` garde la réservation créée. Même place et même heure (après une carte refusée par exemple) → on la réutilise, le back met à jour l'intent existant. Si la page l'a oubliée (rechargement, changement de page), le 409 du back déclenche un `GET /reservations` pour la retrouver.
+- **Autre réservation en attente** (autre place ou autre heure) → message `table.paiement.erreurAutreEnAttente` : elle se libère seule en 15 min au plus.
+
+> [!NOTE]
+> Limite connue : une réservation abandonnée **après** le clic sur « Payer » (carte refusée, 3DS annulé) bloque encore jusqu'à 15 min, car le back n'accepte `DELETE /reservations/:id` que sur une réservation `CONFIRMED`.
+
 ## Organisation interne d'une feature (proposition)
 
 Une feature commence petite. On ne crée les sous-dossiers que quand ils deviennent utiles :
