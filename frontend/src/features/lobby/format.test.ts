@@ -27,9 +27,34 @@ describe('toPlaces', () => {
   it('renvoie une liste vide si la table n’a pas de sièges', () => {
     expect(toPlaces(table({ seats: [] }))).toEqual([]);
   });
+
+  it('affiche une place reservee comme occupee, meme si personne n’est assis', () => {
+    const avecReservation = table({
+      seats: tables[0].seats.map((s) => (s.seatNumber === 2 ? { ...s, reserved: true } : s)),
+    });
+
+    expect(toPlaces(avecReservation)[1]).toBe('occupee');
+    expect(toPlaces(avecReservation)[4]).toBe('libre');
+  });
 });
 
 describe('details', () => {
+  it('ne compte pas les places reservees comme libres', () => {
+    const avecReservation = table({
+      seats: tables[0].seats.map((s) => (s.seatNumber === 2 ? { ...s, reserved: true } : s)),
+    });
+
+    expect(details(avecReservation, t)).toContain(' · 2 libres');
+  });
+
+  it('table complete si toutes les places libres sont reservees', () => {
+    const toutReserve = table({
+      seats: tables[0].seats.map((s) => ({ ...s, reserved: s.status === 'FREE' ? true : s.reserved })),
+    });
+
+    expect(details(toutReserve, t)).toContain('Complète');
+  });
+
   it('affiche variante, blinds en CHF, places libres et argent en jeu', () => {
     // table-1 : NLH 100/200 centimes, 3 libres, 450 000 centimes en jeu
     expect(details(table(), t)).toBe(`NLH 1/2 · 3 libres · 4'500${NBSP}CHF en jeu`);
