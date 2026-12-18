@@ -42,16 +42,15 @@ No real money is used in this project.
 cp .env.example .env
 ```
 
-3. Fill in the values:
+3. Fill in the values. The `.env` file only contains configuration, the secrets are in Vault:
 
 | Variables | Use |
 | --- | --- |
-| `POSTGRES_*`, `DATABASE_URL` | Database access. The password must be the same in both. |
-| `BACKUP_DB_PASSWORD`, `METRICS_DB_PASSWORD` | Database accounts for backups and monitoring |
-| `JWT_SECRET`, `OAUTH_PENDING_SECRET` | Random secrets for the sessions |
-| `FORTY_TWO_*` | 42 API application |
-| `STRIPE_*`, `VITE_STRIPE_PUBLISHABLE_KEY` | Stripe test keys, see [docs/payments.md](docs/payments.md) |
-| `GRAFANA_ADMIN_*` | Grafana login |
+| `POSTGRES_USER`, `POSTGRES_DB` | Database user and name, the default values work |
+| `FORTY_TWO_UID` | Public ID of the 42 API application |
+| `VITE_STRIPE_PUBLISHABLE_KEY` | Stripe publishable key (`pk_test_…`), see [docs/payments.md](docs/payments.md) |
+| `COMPOSE_PROFILES` | Uncomment it to receive the Stripe webhooks locally |
+| `GRAFANA_ADMIN_USER` | Grafana login |
 | `SMTP_*`, `MAIL_FROM` | Emails, the default values work locally |
 
 4. Start the project:
@@ -60,7 +59,17 @@ cp .env.example .env
 make
 ```
 
-5. Optional, add test data:
+The first start generates the passwords and the session secrets in Vault. The Stripe and 42 keys are placeholders: the site works, but not the payments and the 42 login.
+
+5. Store the real Stripe and 42 keys in Vault:
+
+```bash
+make vault-secrets
+```
+
+It asks for `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `FORTY_TWO_SECRET`. See [docs/vault.md](docs/vault.md).
+
+6. Optional, add test data:
 
 ```bash
 make seed
@@ -79,6 +88,12 @@ The accounts created by the seed are listed at the top of `backend/prisma/seed/s
 
 The HTTPS certificate is self-signed, so the browser shows a warning the first time.
 
+The Grafana password is generated in Vault. To read it:
+
+```bash
+docker compose exec vault-agent-grafana cat /tmpfs/admin_password
+```
+
 ### Useful commands
 
 | Command | Effect |
@@ -86,9 +101,9 @@ The HTTPS certificate is self-signed, so the browser shows a warning the first t
 | `make down` | Stop the containers |
 | `make logs` | Show the logs |
 | `make test` | Run the backend and frontend tests |
-| `make vault-secrets` | Store the external secrets (Stripe, 42, SMTP…) in Vault |
+| `make vault-secrets` | Store the external secrets (Stripe and 42) in Vault |
 | `make backup` | Save the database |
-| `make restore` | Restore the last backup |
+| `make restore file=backups/<name>.bak` | Restore a backup. After `make re`, always give the file: the latest backup is empty. |
 | `make re` | Restart from zero. This deletes the database. |
 
 ## Team Information
@@ -209,7 +224,7 @@ Major = 2 points, Minor = 1 point. 14 points are required.
 | Advanced permissions | Major | 2 | Done | Frédéric, Léo, Lylah |
 | Analytics dashboard | Major | 2 | In progress (backend done, page to do) | Frédéric, TODO |
 | Additional browsers | Minor | 1 | To do | TODO |
-| WAF and Vault | Major | 2 | In progress (Vault set up but not used by the services, WAF to do) | Lucas |
+| WAF and Vault | Major | 2 | In progress (Vault done, WAF to do) | Lucas |
 
 Done: 20 points. Total if everything is finished: 25 points. The subject counts at most 19 (14 required + 5 bonus).
 
@@ -245,7 +260,7 @@ TODO: remove the modules that are not finished before the evaluation.
 
 **Additional browsers.** TODO: list the tested browsers and the known limits.
 
-**WAF and Vault.** TODO: describe it when it is finished. Vault is set up but the services still read their secrets from `.env`, and the WAF is not started. Both parts are needed to get the points.
+**WAF and Vault.** The secrets are stored encrypted in HashiCorp Vault, not in the `.env` file. Each service that needs secrets has its own Vault Agent, which can only read the secrets of that service and gives them to it in a file kept in memory. Vault is on its own Docker network and only accepts TLS 1.3. The choices, tests and limits are in [docs/vault.md](docs/vault.md). TODO: the WAF is not started. Both parts are needed to get the points.
 
 ### Module of choice: online payment with Stripe
 
@@ -320,7 +335,7 @@ Challenge: TODO
 - GitHub Actions
 - Prometheus and Grafana
 - Status page, backups and restore
-- Vault: server, unsealing, AppRole for each service and secret generation (the services do not read it yet)
+- Vault: server, unsealing, secret generation, one AppRole and one Vault Agent for each service, dedicated network and TLS
 
 Challenge: TODO
 
@@ -329,7 +344,6 @@ Challenge: TODO
 - Stripe only works in test mode.
 - Emails are kept in Mailpit and are not really sent.
 - The password cannot be reset or changed.
-- Vault is not used by the services yet: the secrets come from the `.env` file.
 
 ## Resources
 
