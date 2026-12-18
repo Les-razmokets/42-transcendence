@@ -76,12 +76,12 @@ describe('TablesService', () => {
 
   describe('create', () => {
     it('renvoie la table créée par Prisma avec maxSeats sièges numérotés à partir de 1', async () => {
-      const fakeTable = { id: 'table-1' };
+      const fakeTable = { id: 'table-1', seats: [] };
       prismaMock.pokerTable.create.mockResolvedValue(fakeTable);
 
       const created = await service.create(casinoId, makeDto({ maxSeats: 3 }));
 
-      expect(created).toBe(fakeTable);
+      expect(created).toEqual(fakeTable);
       expect(prismaMock.pokerTable.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
@@ -105,7 +105,10 @@ describe('TablesService', () => {
     });
 
     it('accepte bigBlind === smallBlind', async () => {
-      prismaMock.pokerTable.create.mockResolvedValue({ id: 'table-1' });
+      prismaMock.pokerTable.create.mockResolvedValue({
+        id: 'table-1',
+        seats: [],
+      });
 
       await expect(
         service.create(casinoId, makeDto({ smallBlind: 5, bigBlind: 5 })),
@@ -123,7 +126,10 @@ describe('TablesService', () => {
     });
 
     it('accepte OMAHA avec 8 sièges', async () => {
-      prismaMock.pokerTable.create.mockResolvedValue({ id: 'table-1' });
+      prismaMock.pokerTable.create.mockResolvedValue({
+        id: 'table-1',
+        seats: [],
+      });
 
       await expect(
         service.create(
@@ -134,7 +140,10 @@ describe('TablesService', () => {
     });
 
     it('accepte TEXAS_HOLDEM avec 10 sièges', async () => {
-      prismaMock.pokerTable.create.mockResolvedValue({ id: 'table-1' });
+      prismaMock.pokerTable.create.mockResolvedValue({
+        id: 'table-1',
+        seats: [],
+      });
 
       await expect(
         service.create(casinoId, makeDto({ maxSeats: 10 })),
@@ -159,10 +168,10 @@ describe('TablesService', () => {
 
   describe('findById', () => {
     it('renvoie la table en filtrant les tables supprimées', async () => {
-      const fakeTable = { id: 'table-1' };
+      const fakeTable = { id: 'table-1', seats: [] };
       prismaMock.pokerTable.findUnique.mockResolvedValue(fakeTable);
 
-      await expect(service.findById(casinoId, 'table-1')).resolves.toBe(
+      await expect(service.findById(casinoId, 'table-1')).resolves.toEqual(
         fakeTable,
       );
       expect(prismaMock.pokerTable.findUnique).toHaveBeenCalledWith(
@@ -184,18 +193,57 @@ describe('TablesService', () => {
         service.findById(casinoId, 'inconnue'),
       ).rejects.toBeInstanceOf(NotFoundException);
     });
+
+    it('ajoute reserved à chaque place selon les réservations du jour', async () => {
+      prismaMock.pokerTable.findUnique.mockResolvedValue({
+        id: 'table-1',
+        seats: [{ id: 's1' }, { id: 's2' }],
+      });
+      prismaMock.reservation.findMany.mockResolvedValue([{ seatId: 's2' }]);
+
+      await expect(service.findById(casinoId, 'table-1')).resolves.toEqual({
+        id: 'table-1',
+        seats: [
+          { id: 's1', reserved: false },
+          { id: 's2', reserved: true },
+        ],
+      });
+      expect(prismaMock.reservation.findMany).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('findAll', () => {
     it('renvoie les tables non supprimées triées par nom', async () => {
-      const fakeTables = [{ id: 'table-1' }, { id: 'table-2' }];
+      const fakeTables = [
+        { id: 'table-1', seats: [] },
+        { id: 'table-2', seats: [] },
+      ];
       prismaMock.pokerTable.findMany.mockResolvedValue(fakeTables);
 
-      await expect(service.findAll(casinoId)).resolves.toBe(fakeTables);
+      await expect(service.findAll(casinoId)).resolves.toEqual(fakeTables);
       expect(prismaMock.pokerTable.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { deletedAt: null, casinoId, casino: { deletedAt: null } },
           orderBy: { name: 'asc' },
+        }),
+      );
+    });
+
+    it('lit les réservations de toutes les tables en une seule requête', async () => {
+      prismaMock.pokerTable.findMany.mockResolvedValue([
+        { id: 'table-1', seats: [{ id: 's1' }] },
+        { id: 'table-2', seats: [{ id: 's2' }] },
+      ]);
+      prismaMock.reservation.findMany.mockResolvedValue([{ seatId: 's1' }]);
+
+      await expect(service.findAll(casinoId)).resolves.toEqual([
+        { id: 'table-1', seats: [{ id: 's1', reserved: true }] },
+        { id: 'table-2', seats: [{ id: 's2', reserved: false }] },
+      ]);
+      expect(prismaMock.reservation.findMany).toHaveBeenCalledTimes(1);
+      expect(prismaMock.reservation.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ seatId: { in: ['s1', 's2'] } }),
         }),
       );
     });
@@ -209,6 +257,7 @@ describe('TablesService', () => {
       smallBlind: 5,
       bigBlind: 10,
       maxSeats: 6,
+      seats: [],
     };
 
     beforeEach(() => {
@@ -267,13 +316,13 @@ describe('TablesService', () => {
     });
 
     it('remplace toute la configuration et renvoie la table mise à jour', async () => {
-      const updated = { id: 'table-1' };
+      const updated = { id: 'table-1', seats: [] };
       prismaMock.pokerTable.update.mockResolvedValue(updated);
       const dto = makeDto({ name: 'Renommée', smallBlind: 2, bigBlind: 4 });
 
-      await expect(service.updateTable(casinoId, 'table-1', dto)).resolves.toBe(
-        updated,
-      );
+      await expect(
+        service.updateTable(casinoId, 'table-1', dto),
+      ).resolves.toEqual(updated);
       expect(prismaMock.pokerTable.update).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: 'table-1' },
@@ -283,7 +332,10 @@ describe('TablesService', () => {
     });
 
     it('émet TABLE_CHANGED après la mise à jour', async () => {
-      prismaMock.pokerTable.update.mockResolvedValue({ id: 'table-1' });
+      prismaMock.pokerTable.update.mockResolvedValue({
+        id: 'table-1',
+        seats: [],
+      });
 
       await service.updateTable(casinoId, 'table-1', makeDto());
 
@@ -309,7 +361,10 @@ describe('TablesService', () => {
 
   describe('updateState', () => {
     beforeEach(() => {
-      prismaMock.pokerTable.findUnique.mockResolvedValue({ id: 'table-1' });
+      prismaMock.pokerTable.findUnique.mockResolvedValue({
+        id: 'table-1',
+        seats: [],
+      });
     });
 
     it('lève NotFoundException sans appeler update si la table n’existe pas', async () => {
@@ -324,14 +379,14 @@ describe('TablesService', () => {
     });
 
     it('change le statut sans toucher moneyUpdatedAt si moneyOnTable est absent', async () => {
-      const updated = { id: 'table-1' };
+      const updated = { id: 'table-1', seats: [] };
       prismaMock.pokerTable.update.mockResolvedValue(updated);
 
       await expect(
         service.updateState(casinoId, 'table-1', {
           status: TableStatus.PAUSED,
         }),
-      ).resolves.toBe(updated);
+      ).resolves.toEqual(updated);
       expect(prismaMock.pokerTable.update).toHaveBeenCalledTimes(1);
       expect(prismaMock.pokerTable.update).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -342,7 +397,10 @@ describe('TablesService', () => {
     });
 
     it('met à jour moneyUpdatedAt quand moneyOnTable est fourni, même à 0', async () => {
-      prismaMock.pokerTable.update.mockResolvedValue({ id: 'table-1' });
+      prismaMock.pokerTable.update.mockResolvedValue({
+        id: 'table-1',
+        seats: [],
+      });
 
       await service.updateState(casinoId, 'table-1', { moneyOnTable: 0 });
 
@@ -355,7 +413,10 @@ describe('TablesService', () => {
     });
 
     it('renvoie la table avec ses sièges', async () => {
-      prismaMock.pokerTable.update.mockResolvedValue({ id: 'table-1' });
+      prismaMock.pokerTable.update.mockResolvedValue({
+        id: 'table-1',
+        seats: [],
+      });
 
       await service.updateState(casinoId, 'table-1', {
         status: TableStatus.OPEN,
@@ -373,7 +434,10 @@ describe('TablesService', () => {
       ['argent seul', { moneyOnTable: 500 }],
       ['statut + argent', { status: TableStatus.OPEN, moneyOnTable: 0 }],
     ])('%s : un seul TABLE_CHANGED', async (_label, dto) => {
-      prismaMock.pokerTable.update.mockResolvedValue({ id: 'table-1' });
+      prismaMock.pokerTable.update.mockResolvedValue({
+        id: 'table-1',
+        seats: [],
+      });
 
       await service.updateState(casinoId, 'table-1', dto);
 
@@ -399,7 +463,10 @@ describe('TablesService', () => {
 
   describe('deleteTable', () => {
     beforeEach(() => {
-      prismaMock.pokerTable.findUnique.mockResolvedValue({ id: 'table-1' });
+      prismaMock.pokerTable.findUnique.mockResolvedValue({
+        id: 'table-1',
+        seats: [],
+      });
       prismaMock.reservation.findMany.mockResolvedValue([]);
       prismaMock.seat.count.mockResolvedValue(0);
     });

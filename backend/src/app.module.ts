@@ -27,6 +27,10 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { MailModule } from './mail/mail.module';
 import { StatsModule } from './stats/stats.module';
 
+// Global HTTP rate limit, per IP and per route (ttl in ms). Routes with their own
+// @Throttle (auth) keep their stricter limit. Read by test/auth.throttle.e2e-spec.ts.
+export const DEFAULT_THROTTLE = { ttl: 60_000, limit: 300 };
+
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -34,7 +38,7 @@ import { StatsModule } from './stats/stats.module';
       isGlobal: true,
     }),
     ThrottlerModule.forRoot({
-      throttlers: [{ ttl: 600000, limit: 100 }],
+      throttlers: [DEFAULT_THROTTLE],
       skipIf: () => process.env.THROTTLE_DISABLED === 'true',
     }),
     // Crons off when SCHEDULER_DISABLED=true (tests: avoids extra crons on the shared DB)

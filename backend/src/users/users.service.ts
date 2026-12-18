@@ -216,12 +216,10 @@ export class UsersService {
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       );
     } catch (error) {
-      // P2034 = Postgres aborted the transaction because of a concurrent one. Nothing was written.
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2034'
-      )
-        throw new ConflictException('Please retry');
+      // Postgres aborted the transaction because of a concurrent one (40001 /
+      // 40P01). Nothing was written. Prisma reports it as P2034, or, when it
+      // happens at COMMIT, as the raw adapter error.
+      if (isWriteConflict(error)) throw new ConflictException('Please retry');
       throw error;
     }
     // After the commit only: listeners refund / cancel Stripe intents (payments) and close sockets (websockets).
@@ -347,4 +345,15 @@ export class UsersService {
     } satisfies UserUpdatedEvent);
     return myProfile;
   }
+}
+
+function isWriteConflict(error: unknown): boolean {
+  if (error instanceof Prisma.PrismaClientKnownRequestError)
+    return error.code === 'P2034';
+  return (
+    error instanceof Error &&
+    error.name === 'DriverAdapterError' &&
+    (error.cause as { kind?: string } | undefined)?.kind ===
+      'TransactionWriteConflict'
+  );
 }

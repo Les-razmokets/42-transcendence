@@ -134,9 +134,13 @@ describe('UsersService.deleteAccount (intégration)', () => {
     // undefined. Un faux serveur vide évite que le listener websockets logue une
     // erreur à chaque suppression (ses propres tests sont à part).
     const gateway = moduleRef.get(WebsocketsGateway, { strict: false });
-    const noSockets = {
+    // to().to().emit() : depuis TSK-99, une suppression renvoie aussi le
+    // table:state des tables dont des réservations ont été annulées.
+    const noSockets: Record<string, unknown> = {
       fetchSockets: async () => [],
       disconnectSockets: () => undefined,
+      to: () => noSockets,
+      emit: () => true,
     };
     (gateway as unknown as { server: unknown }).server = {
       in: () => noSockets,

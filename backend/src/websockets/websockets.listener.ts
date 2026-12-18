@@ -150,6 +150,10 @@ export class WebsocketsListener {
     } catch (error) {
       this.logger.error(`Removing user=${event.userId} failed to end.`, error);
     }
+    await this.broadcastTablesByReservationIds([
+      ...event.cancelledIds,
+      ...event.expiredIds,
+    ]);
   }
 
   @OnEvent(DOMAIN_EVENTS.CASINO_DAY_RESET)
@@ -187,6 +191,7 @@ export class WebsocketsListener {
     } catch (error) {
       this.logger.error('Stats signal failed.', error);
     }
+    await this.broadcastTablesByReservationIds(event.reservationIds);
   }
 
   private removeTable(tableId: string, casinoId: string) {
@@ -203,6 +208,29 @@ export class WebsocketsListener {
         `Removing table=${tableId} from casino=${casinoId} failed.`,
         error,
       );
+    }
+  }
+
+  private async broadcastTablesByReservationIds(reservationIds: string[]) {
+    if (reservationIds.length === 0) return;
+    try {
+      const tables = await this.prisma.pokerTable.findMany({
+        where: {
+          deletedAt: null,
+          casino: { deletedAt: null },
+          seats: {
+            some: { reservations: { some: { id: { in: reservationIds } } } },
+          },
+        },
+        select: { id: true, casinoId: true },
+      });
+      await Promise.all(
+        tables.map((table) =>
+          this.onTableChanged({ tableId: table.id, casinoId: table.casinoId }),
+        ),
+      );
+    } catch (error) {
+      this.logger.error('Table refresh after reservations failed.', error);
     }
   }
 }

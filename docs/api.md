@@ -144,7 +144,7 @@ Un `ThrottlerGuard` global limite le nombre de requêtes par IP (`backend/src/ap
 
 | Portée | Limite |
 |---|---|
-| Par défaut | 100 requêtes par 10 minutes |
+| Par défaut | 300 requêtes par minute |
 | `POST /api/auth/register` | 3 par minute |
 | `POST /api/auth/login` | 5 par minute (protection contre le brute-force) |
 | `GET /api/auth/42`, `GET /api/auth/42/callback`, `POST /api/auth/42/complete` | 5 par minute chacune |

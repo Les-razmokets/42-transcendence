@@ -63,9 +63,9 @@ function table(partiel: Partial<Table>): Table {
     status: 'OPEN',
     moneyOnTable: 450000,
     seats: [
-      { id: 's1', seatNumber: 1, status: 'FREE' },
-      { id: 's2', seatNumber: 2, status: 'OCCUPIED' },
-      { id: 's3', seatNumber: 3, status: 'FREE' },
+      { id: 's1', seatNumber: 1, status: 'FREE', reserved: false },
+      { id: 's2', seatNumber: 2, status: 'OCCUPIED', reserved: false },
+      { id: 's3', seatNumber: 3, status: 'FREE', reserved: false },
     ],
     ...partiel,
   };
@@ -80,8 +80,8 @@ const tables: Table[] = [
     status: 'PAUSED',
     moneyOnTable: 0,
     seats: [
-      { id: 's4', seatNumber: 1, status: 'FREE' },
-      { id: 's5', seatNumber: 2, status: 'FREE' },
+      { id: 's4', seatNumber: 1, status: 'FREE', reserved: false },
+      { id: 's5', seatNumber: 2, status: 'FREE', reserved: false },
     ],
   }),
 ];
