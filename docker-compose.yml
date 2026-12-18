@@ -228,12 +228,6 @@ services:
       retries: 10
     restart: unless-stopped
 
-  genere-certif-vault:
-    image: alpine:3.24
-    command: [ "sh", "-c", "apk add --no-cache openssl && openssl req -x509 -newkey rsa:2048 -keyout  /infra/vault/certs/cert.key -out /infra/vault/certs/cert.crt -days 365 -nodes -subj '/CN=localhost' -addext 'subjectAltName=DNS:vault'" ]
-    volumes:
-      - ./infra/vault/certs:/infra/vault/certs
-
   vault:
     image: hashicorp/vault:2.2.2
     healthcheck:
@@ -444,6 +438,14 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  genere-certif-vault:
+    image: alpine:3.24
+    volumes:
+      - ./scripts/vault/certif-vault.sh:/vault/script/certif/vault.sh:ro
+      - key-tls-vault:/vault/tls-key
+      - certif-tls-vault:/vault/tls-cert
+    command: [ "sh", "-c", "/vault/script/certif/vault.sh" ]
+
 volumes:
   db_data:
   prometheus-data:
@@ -494,15 +496,8 @@ volumes:
       o: uid=100,mode=0700
       device: tmpfs
   key-tls-vault:
-    driver_opts:
-      type: tmpfs
-      o: uid=100,mode0400
-      device: tmpfs
   certif-tls-vault:
-    driver_opts:
-      type: tmpfs
-      o: uid=100,mode0400
-      device: tmpfs
+
 
 networks:
   vault-networks:
