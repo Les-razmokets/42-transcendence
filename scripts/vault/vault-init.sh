@@ -50,7 +50,7 @@ if [ "$code" -eq 2 ]; then
 	export VAULT_TOKEN="$TOKEN_ROOT"
 	vault operator unseal "$(cat /vault/file/.key_unseal)" || { echo "Error: can't unseal by this key" >&2 ; exit 1; }
 	for i in $(seq 1 15); do
-		if wget --spider -q http://vault:8200/v1/sys/health >&2; then
+		if vault status | grep -q 'HA Mode.*active'; then
 			break
 		fi
 		if [ "$i" -eq 15 ]; then
