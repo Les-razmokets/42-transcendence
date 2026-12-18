@@ -89,6 +89,7 @@ function Contenu(props: PayementModalProps) {
         <Modale
             open
             onClose={onCancel}
+            fermable={!envoi}
             title={t('table.paiement.titre')}
             beforeTitle={<Bandes variante="fine" />}
             actions={

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, type MouseEvent, type ReactNode, type SyntheticEvent } from "react";
 import styles from "./Modale.module.css";
 
 type ModaleProps = {
@@ -8,10 +8,11 @@ type ModaleProps = {
     beforeTitle?: ReactNode;
     children: ReactNode;
     actions?: ReactNode;
+    fermable?: boolean;
 };
 
 export function Modale(props: ModaleProps) {
-    const { open, onClose, title, beforeTitle,children, actions} = props;
+    const { open, onClose, title, beforeTitle,children, actions, fermable = true} = props;
     const dialog = useRef<HTMLDialogElement>(null);
 
     useEffect(() => {
@@ -24,13 +25,26 @@ export function Modale(props: ModaleProps) {
             d.close();
     }, [open]);
 
+    //touche echap
+    function annulation(e: SyntheticEvent<HTMLDialogElement>) {
+        if (!fermable)
+            e.preventDefault();
+    }
+
+    function fermeture() {
+        if (fermable)
+            onClose();
+        else if (open)
+            dialog.current?.showModal();
+    }
+
     function clic(e: MouseEvent<HTMLDialogElement>) {
-        if (e.target === e.currentTarget)
+       if (fermable && e.target === e.currentTarget)
             onClose();
     }
 
     return (
-        <dialog ref={dialog} className={styles.modale} onClose={onClose} onClick={clic}>
+        <dialog ref={dialog} className={styles.modale} onCancel={annulation} onClose={fermeture} onClick={clic}>
             <div className={styles.contenu}>
                 {beforeTitle}
                 <h2 className="typo-titre-2">{title}</h2>

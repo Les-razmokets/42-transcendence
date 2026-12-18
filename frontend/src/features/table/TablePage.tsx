@@ -19,6 +19,8 @@ import { ApiError } from '@/lib/api';
 
 type Etape = 'choix' | 'descente' | 'assis';
 
+const DELAI_PAIEMENT = 15 * 60 * 1000;
+
 // la demande de paiment ce que le joueur veut 
 type Demande = {
     seatId: string;
@@ -105,6 +107,15 @@ export function TablePage() {
         return paiement !== null && Date.now() < paiement.expiresAt ? paiement : null;
     }
 
+    //dit au joueur quelle reservation l'attend
+    function messageEnAttente(p: Paiement): string {
+        return t('table.paiement.erreurEnAttente', {
+            place: p.place,
+            heure: formaterHeure(new Date(p.arrivee)),
+            fin: formaterHeure(new Date(p.expiresAt)),
+        });
+    }
+
     function messageErreur(e: unknown): string {
         if (e instanceof ApiError && e.status === 409)
             return t('table.paiement.erreurConflit');
@@ -123,11 +134,7 @@ export function TablePage() {
         
         const enCours = paiementEnCours();
         if (enCours !== null && (enCours.seatId !== seat.id || enCours.arrivee !== arrival.getTime())) {
-            setErreur(t('table.paiement.erreurEnAttente', {
-                place: enCours.place,
-                heure: formaterHeure(new Date(enCours.arrivee)),
-                fin: formaterHeure(new Date(enCours. expiresAt)),
-            }));
+            setErreur(messageEnAttente(enCours));
             return;
         }
         setErreur(null);
@@ -135,7 +142,7 @@ export function TablePage() {
     }
 
 	//creer la resa ou retrouver celle en attente
-    async function reserver(d: Demande): Promise<string | null> {
+    async function reserver(d: Demande): Promise<string | Paiement | null> {
         try {
             return (await createReservation(d.seatId, new Date(d.arrivee))).id;
         } catch (e) {
@@ -149,7 +156,18 @@ export function TablePage() {
                 throw e;
             if (enAttente.seatId === d.seatId && new Date(enAttente.arrivalAt).getTime() === d.arrivee)
                 return enAttente.id;
-            return null;
+            const seat = table.seats.find((s) => s.id === enAttente.seatId);
+            if (!seat)
+                return null;
+            const attente: Paiement = {
+                reservationId: enAttente.id,
+                seatId: enAttente.seatId,
+                place: seat.seatNumber,
+                arrivee: new Date(enAttente.arrivalAt).getTime(),
+                expiresAt: new Date(enAttente.createdAt).getTime() + DELAI_PAIEMENT,
+            };
+            setPaiement(attente);
+            return attente;
         }
     }
 
@@ -158,9 +176,10 @@ export function TablePage() {
         try {
             const enCours = paiementEnCours();
             const same = enCours !== null && enCours.seatId === d.seatId && enCours.arrivee === d.arrivee;
-            const reservationId = same ? enCours.reservationId : await reserver(d);
-            if (reservationId === null)
-                return { ok: false, message: t('table.paiement.erreurAutreEnAttente')};
+            const resulat = same ? enCours.reservationId : await reserver(d);
+            if (typeof resulat !== 'string')
+                return { ok: false, message: resulat ? messageEnAttente(resulat) : t('table.paiement.erreurAutreEnAttente')};
+            const reservationId = resulat;
             const { clientSecret, expiresAt } = await createPayment(reservationId, d.montant);
             setPaiement({
                 reservationId,
