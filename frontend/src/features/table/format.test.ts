@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Table } from '@transcendence/shared';
 import { placesTable } from './format';
 
-const seat = (seatNumber: number, status: 'FREE' | 'OCCUPIED') => ({ id: `s${seatNumber}`, seatNumber, status });
+const seat = (seatNumber: number, status: 'FREE' | 'OCCUPIED') => ({ id: `s${seatNumber}`, seatNumber, status, reserved: false });
 
 const table = (seats: Table['seats']): Table => ({
     id: 't1', casinoId: 'c1', name: 'Table 1', smallBlind: 1, bigBlind: 2,

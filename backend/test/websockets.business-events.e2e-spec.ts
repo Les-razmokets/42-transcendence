@@ -25,6 +25,11 @@ import { PaymentsService } from '../src/payments/payments.service';
 import { TablesService } from '../src/tables/tables.service';
 import { tableRoom } from '../src/websockets/utils/rooms';
 import {
+  casinoDay,
+  casinoDayStart,
+  isCasinoClosed,
+} from '../src/reservations/casino-day';
+import {
   CasinoRole,
   PaymentStatus,
   ReservationStatus,
@@ -42,7 +47,10 @@ import {
  *  - other tables, other casinos, sockets in no room: nothing;
  *  - refused transitions (404, 409, 403): nothing;
  *  - a reservation or payment change -> `stats:changed { casinoId }` to the staff
- *    room of THAT casino only; a no-show sends nothing else;
+ *    room of THAT casino only, plus a `table:state` of its table (TSK-99: the
+ *    seat's `reserved` may have changed);
+ *  - a seat with a PENDING_PAYMENT or CONFIRMED reservation on the current
+ *    casino day is `reserved: true` in the GET and in every `table:state`;
  *  - DELETE -> `table:removed { tableId }` to both rooms, then the table room is empty;
  *  - 5 a.m. close -> `casino:day-reset` (no payload) to EVERY socket;
  *  - a broken socket layer never turns a committed HTTP change into an error.
@@ -76,7 +84,12 @@ type TableMsg = {
   smallBlind: number;
   bigBlind: number;
   name: string;
-  seats: { id: string; seatNumber: number; status: string }[];
+  seats: {
+    id: string;
+    seatNumber: number;
+    status: string;
+    reserved: boolean;
+  }[];
 };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -250,17 +263,34 @@ describe('WebSocket business events (e2e)', () => {
     return { id: t.id, seats: t.seats };
   };
 
-  const createReservation = async (seatId: string, status: ReservationStatus) =>
+  const createReservation = async (
+    seatId: string,
+    status: ReservationStatus,
+    arrivalAt = new Date(),
+    createdAt?: Date,
+  ) =>
     (
       await prisma.reservation.create({
         data: {
           userId: logged.player.id,
           seatId,
           status,
-          arrivalAt: new Date(),
+          arrivalAt,
+          ...(createdAt && { createdAt }),
         },
       })
     ).id;
+
+  // A bookable arrival on the CURRENT casino day: in 2 minutes, or 08:30 Paris
+  // if that falls in the 5-8 a.m. closing. (Only wrong in the last 2 minutes
+  // before 5 a.m., when the casino day itself changes.)
+  const todayArrival = () => {
+    const soon = new Date(Date.now() + 2 * 60 * 1000);
+    if (!isCasinoClosed(soon)) return soon;
+    return new Date(
+      casinoDayStart(casinoDay(soon)).getTime() + 3.5 * 60 * 60 * 1000,
+    );
+  };
 
   const cleanFixtures = async () => {
     const inTag = { casino: { name: { startsWith: TAG } } };
@@ -685,7 +715,7 @@ describe('WebSocket business events (e2e)', () => {
       args: [{ casinoId: casinoA }],
     });
 
-    it('no-show: only the staff of this casino hears it, and nothing else (E7)', async () => {
+    it('no-show: stats only to the staff of this casino, plus the table state (TSK-99)', async () => {
       const { resa, watcher, staffA, staffB } = await setup(
         ReservationStatus.CONFIRMED,
       );
@@ -696,8 +726,12 @@ describe('WebSocket business events (e2e)', () => {
       const [gotStaffA, gotWatcher, gotStaffB] = await Promise.all(
         recs.map((r) => r.done()),
       );
-      expect(gotStaffA).toEqual([signal()]);
-      expect(gotWatcher).toEqual([]);
+      expect(gotStaffA.map((m) => m.event).sort()).toEqual([
+        'stats:changed',
+        'table:state',
+      ]);
+      expect(gotStaffA).toContainEqual(signal());
+      expect(gotWatcher.map((m) => m.event)).toEqual(['table:state']);
       expect(gotStaffB).toEqual([]);
     });
 
@@ -716,7 +750,8 @@ describe('WebSocket business events (e2e)', () => {
           stripeRefundId: `re_${TAG}_${resa}`,
         },
       });
-      const others = [record(watcher, 1500), record(staffB, 1500)];
+      const watched = record(watcher, 1500);
+      const otherStaff = record(staffB, 1500);
       const webhook = (type: string, object: Record<string, unknown>) =>
         payments.handleWebhookEvent({
           type,
@@ -738,12 +773,174 @@ describe('WebSocket business events (e2e)', () => {
       ]) {
         const rec = record(staffA);
         await act();
-        expect(await rec.done()).toEqual([signal()]);
+        const got = await rec.done();
+        // TSK-99: the table state comes along with the stats signal
+        expect(got.map((m) => m.event).sort()).toEqual([
+          'stats:changed',
+          'table:state',
+        ]);
+        expect(got).toContainEqual(signal());
       }
       const replay = record(staffA);
       await succeeded();
       expect(await replay.done()).toEqual([]);
-      for (const r of others) expect(await r.done()).toEqual([]);
+      // payment then refund: one table state each, none on the replay
+      expect((await watched.done()).map((m) => m.event)).toEqual([
+        'table:state',
+        'table:state',
+      ]);
+      expect(await otherStaff.done()).toEqual([]);
+    });
+  });
+
+  // ============================================== reserved seat (TSK-99)
+  describe('reserved seat (TSK-99)', () => {
+    const seatOf = (state: TableMsg, seatNumber: number) =>
+      state.seats.find((s) => s.seatNumber === seatNumber)!;
+    const getTable = async (who: UserKey, tableId: string) =>
+      (await http(who).get(`/casinos/${casinoA}/tables/${tableId}`).expect(200))
+        .body as TableMsg;
+
+    it('a player books (HTTP) -> watcher and staff get the seat reserved, the GET of another player agrees', async () => {
+      const t = await createTable(casinoA);
+      const seat = t.seats.find((s) => s.seatNumber === 3)!;
+      const watcher = await watchTable('other', casinoA, t.id);
+      const staffA = await watchStaff('floorA', casinoA);
+      const forWatcher = next<TableMsg>(watcher, 'table:state');
+      const forStaff = next<TableMsg>(staffA, 'table:state');
+
+      await http('player')
+        .post('/reservations', {
+          seatId: seat.id,
+          arrivalAt: todayArrival().toISOString(),
+        })
+        .expect(201);
+
+      for (const [state] of [await forWatcher, await forStaff]) {
+        expect(seatOf(state, 3)).toMatchObject({
+          status: 'FREE',
+          reserved: true,
+        });
+        expect(
+          state.seats.filter((s) => s.reserved).map((s) => s.seatNumber),
+        ).toEqual([3]);
+      }
+      const fromGet = await getTable('other', t.id);
+      expect(seatOf(fromGet, 3).reserved).toBe(true);
+    });
+
+    it('who reserved is never exposed: a seat has exactly id, seatNumber, status, reserved', async () => {
+      const t = await createTable(casinoA);
+      await createReservation(
+        t.seats[0].id,
+        ReservationStatus.CONFIRMED,
+        todayArrival(),
+      );
+      const fromGet = await getTable('other', t.id);
+      for (const seat of fromGet.seats) {
+        expect(Object.keys(seat).sort()).toEqual([
+          'id',
+          'reserved',
+          'seatNumber',
+          'status',
+        ]);
+      }
+    });
+
+    it('the lobby (GET all tables) carries reserved too', async () => {
+      const t = await createTable(casinoA);
+      await createReservation(
+        t.seats[1].id,
+        ReservationStatus.PENDING_PAYMENT,
+        todayArrival(),
+      );
+      const res = await http('other')
+        .get(`/casinos/${casinoA}/tables`)
+        .expect(200);
+      const lobbyTable = (res.body as TableMsg[]).find((x) => x.id === t.id)!;
+      expect(
+        lobbyTable.seats.filter((s) => s.reserved).map((s) => s.seatNumber),
+      ).toEqual([2]);
+    });
+
+    it('the player cancels -> reserved back to false, live and in the GET', async () => {
+      const t = await createTable(casinoA);
+      const seat = t.seats[0];
+      const resa = await createReservation(
+        seat.id,
+        ReservationStatus.CONFIRMED,
+        todayArrival(),
+      );
+      expect(seatOf(await getTable('other', t.id), 1).reserved).toBe(true);
+      const watcher = await watchTable('other', casinoA, t.id);
+      const msg = next<TableMsg>(watcher, 'table:state');
+
+      await http('player').delete(`/reservations/${resa}`).expect(200);
+
+      const [state] = await msg;
+      expect(seatOf(state, 1).reserved).toBe(false);
+      expect(seatOf(await getTable('other', t.id), 1).reserved).toBe(false);
+    });
+
+    it('unpaid in time (payment cron) -> reserved back to false', async () => {
+      const t = await createTable(casinoA);
+      await createReservation(
+        t.seats[0].id,
+        ReservationStatus.PENDING_PAYMENT,
+        todayArrival(),
+        new Date(Date.now() - 20 * 60 * 1000), // created 20 min ago > 15 min
+      );
+      const watcher = await watchTable('other', casinoA, t.id);
+      const msg = next<TableMsg>(watcher, 'table:state');
+
+      await reservations.expirePendingPayments();
+
+      const [state] = await msg;
+      expect(seatOf(state, 1).reserved).toBe(false);
+    });
+
+    it('a reservation on ANOTHER casino day does not reserve the seat today', async () => {
+      const t = await createTable(casinoA);
+      await createReservation(
+        t.seats[0].id,
+        ReservationStatus.CONFIRMED,
+        new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
+      );
+      expect(seatOf(await getTable('other', t.id), 1).reserved).toBe(false);
+    });
+
+    it('a SEATED reservation: the seat is OCCUPIED, not reserved', async () => {
+      const t = await createTable(casinoA);
+      await prisma.seat.update({
+        where: { id: t.seats[0].id },
+        data: { status: 'OCCUPIED' },
+      });
+      await createReservation(t.seats[0].id, ReservationStatus.SEATED);
+      expect(seatOf(await getTable('other', t.id), 1)).toMatchObject({
+        status: 'OCCUPIED',
+        reserved: false,
+      });
+    });
+
+    it('a refused booking (seat already reserved, 409) sends nothing', async () => {
+      const t = await createTable(casinoA);
+      const seat = t.seats[0];
+      await createReservation(
+        seat.id,
+        ReservationStatus.CONFIRMED,
+        todayArrival(),
+      );
+      const watcher = await watchTable('other', casinoA, t.id);
+      const rec = record(watcher);
+
+      await http('other')
+        .post('/reservations', {
+          seatId: seat.id,
+          arrivalAt: todayArrival().toISOString(),
+        })
+        .expect(409);
+
+      expect(await rec.done()).toEqual([]);
     });
   });
 

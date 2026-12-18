@@ -15,7 +15,7 @@ import {
   TableStatus,
 } from '@transcendence/shared';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { DOMAIN_EVENTS, TableChangedEvent } from '../common/domain-events';
+import { DOMAIN_EVENTS } from '../common/domain-events';
 import { PaymentsService } from '../payments/payments.service';
 import { PAYMENT_DELAY_MS } from './reservations.constants';
 import { ReservationsChangedEvent } from '../common/domain-events';
@@ -47,8 +47,9 @@ export class ReservationsService {
     const now = new Date();
     const isToday =
       !isCasinoClosed(now) && casinoDay(dto.arrivalAt) === casinoDay(now);
+    let reservation;
     try {
-      return await this.prismaService.$transaction(async (tx) => {
+      reservation = await this.prismaService.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT id FROM "Seat" WHERE id = ${dto.seatId} FOR UPDATE`;
         await this.assertSeatAvailable(tx, dto.seatId, isToday);
         return tx.reservation.create({
@@ -87,6 +88,8 @@ export class ReservationsService {
       }
       throw error;
     }
+    this.notifyChanged([reservation.id]);
+    return reservation;
   }
 
   findAllForUser(userId: string) {
@@ -222,7 +225,6 @@ export class ReservationsService {
   async updateLeavedForFloor(casinoId: string, id: string) {
     const reservation = await this.prismaService.reservation.findFirst({
       where: { seat: { table: { casinoId } }, id },
-      include: { seat: { select: { tableId: true } } },
     });
     if (!reservation) throw new NotFoundException('No reservations found');
     if (reservation.status !== ReservationStatus.SEATED)
@@ -244,10 +246,6 @@ export class ReservationsService {
       });
       return tx.reservation.findUniqueOrThrow({ where: { id } });
     });
-    this.events.emit(DOMAIN_EVENTS.TABLE_CHANGED, {
-      casinoId,
-      tableId: reservation.seat.tableId,
-    } satisfies TableChangedEvent);
     this.notifyChanged([id]);
     return updated;
   }
@@ -291,10 +289,6 @@ export class ReservationsService {
         );
       return tx.reservation.findFirstOrThrow({ where: { id } });
     });
-    this.events.emit(DOMAIN_EVENTS.TABLE_CHANGED, {
-      casinoId,
-      tableId: reservation.seat.tableId,
-    } satisfies TableChangedEvent);
     this.notifyChanged([id]);
     return updated;
   }

@@ -63,9 +63,9 @@ function table(partiel: Partial<Table> = {}): Table {
     status: 'OPEN',
     moneyOnTable: 450000,
     seats: [
-      { id: 's1', seatNumber: 1, status: 'FREE' },
-      { id: 's2', seatNumber: 2, status: 'OCCUPIED' },
-      { id: 's3', seatNumber: 3, status: 'FREE' },
+      { id: 's1', seatNumber: 1, status: 'FREE', reserved: false },
+      { id: 's2', seatNumber: 2, status: 'OCCUPIED', reserved: false },
+      { id: 's3', seatNumber: 3, status: 'FREE', reserved: false },
     ],
     ...partiel,
   };
@@ -113,7 +113,7 @@ describe('CasinoSingleTablePage', () => {
 
   it('marque une place occupee (walk-in)', async () => {
     const apres = table();
-    apres.seats[0] = { id: 's1', seatNumber: 1, status: 'OCCUPIED' };
+    apres.seats[0] = { id: 's1', seatNumber: 1, status: 'OCCUPIED', reserved: false };
     vi.mocked(updateSeat).mockResolvedValue(apres);
     renderPage();
 
@@ -258,7 +258,7 @@ describe('CasinoSingleTablePage', () => {
       renderPage();
       await screen.findByRole('heading', { name: 'Table 1' });
       const apres = table();
-      apres.seats[0] = { id: 's1', seatNumber: 1, status: 'OCCUPIED' };
+      apres.seats[0] = { id: 's1', seatNumber: 1, status: 'OCCUPIED', reserved: false };
 
       await recevoir(WS_EVENTS.TABLE_STATE, apres);
 
@@ -291,7 +291,7 @@ describe('CasinoSingleTablePage', () => {
       await user.clear(champ);
       await user.type(champ, '12');
       const apres = table();
-      apres.seats[0] = { id: 's1', seatNumber: 1, status: 'OCCUPIED' };
+      apres.seats[0] = { id: 's1', seatNumber: 1, status: 'OCCUPIED', reserved: false };
 
       await recevoir(WS_EVENTS.TABLE_STATE, apres);
 
@@ -314,9 +314,9 @@ describe('CasinoSingleTablePage', () => {
       await screen.findByRole('heading', { name: 'Table 1' });
       vi.mocked(getTable).mockResolvedValue(table({
         seats: [
-          { id: 's1', seatNumber: 1, status: 'FREE' },
-          { id: 's2', seatNumber: 2, status: 'FREE' },
-          { id: 's3', seatNumber: 3, status: 'FREE' },
+          { id: 's1', seatNumber: 1, status: 'FREE', reserved: false },
+          { id: 's2', seatNumber: 2, status: 'FREE', reserved: false },
+          { id: 's3', seatNumber: 3, status: 'FREE', reserved: false },
         ],
       }));
 
