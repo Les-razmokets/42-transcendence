@@ -6,6 +6,9 @@ export const seatSchema = z.object({
   id: z.string(),
   seatNumber: z.number(),
   status: z.enum(SeatStatus),
+  // true if the seat has a PENDING_PAYMENT or CONFIRMED reservation
+  // on the current casino day; who reserved it is not exposed
+  reserved: z.boolean(),
 });
 
 // response schema for a poker table

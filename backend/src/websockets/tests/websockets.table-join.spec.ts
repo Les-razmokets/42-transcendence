@@ -74,6 +74,7 @@ const dbTable = (over: Record<string, unknown> = {}) => ({
       tableId: TABLE,
       seatNumber: 1,
       status: 'OCCUPIED',
+      reserved: false,
       deletedAt: null,
     },
     {
@@ -81,6 +82,8 @@ const dbTable = (over: Record<string, unknown> = {}) => ({
       tableId: TABLE,
       seatNumber: 2,
       status: 'FREE',
+      // physically free but reserved today (TSK-99)
+      reserved: true,
       deletedAt: null,
     },
   ],
@@ -365,7 +368,15 @@ describe('table:join handler (behaviour)', () => {
       ['unknown table status', { status: 'BROKEN' }],
       [
         'seat with an unknown status',
-        { seats: [{ id: 's1', seatNumber: 1, status: 'RESERVED' }] },
+        {
+          seats: [
+            { id: 's1', seatNumber: 1, status: 'RESERVED', reserved: false },
+          ],
+        },
+      ],
+      [
+        'seat without reserved',
+        { seats: [{ id: 's1', seatNumber: 1, status: 'FREE' }] },
       ],
       ['seats missing', { seats: undefined }],
     ])(
