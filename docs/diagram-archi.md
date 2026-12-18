@@ -34,11 +34,14 @@ flowchart TB
         subgraph Secrets["Secrets"]
             Vault["vault · :8200<br/>coffre à secrets<br/>stockage raft"]
             VaultInit["vault-init<br/>init, descellement,<br/>secrets internes"]
+            Agents["vault-agent-*<br/>un par service<br/>secrets en RAM (tmpfs)"]
         end
 
         StripeCLI["stripe-cli<br/>(profil stripe, dev uniquement)"]
 
         VaultInit -- "configure, redescelle" --> Vault
+        Agents -- "login AppRole + lecture" --> Vault
+        Agents -. "fichier de secrets" .-> DB & Backend & Backup & Exporter & Role & Grafana & StripeCLI
         Certif -. "cert.crt / cert.key" .-> Nginx
         Nginx -- "/" --> Frontend
         Nginx -- "/api" --> Backend
@@ -62,15 +65,24 @@ flowchart TB
 - Ports publiés sur la machine, tous sur `127.0.0.1` uniquement : nginx (`8443` en HTTPS, `8080` en HTTP, modifiables avec `HTTPS_PORT` / `HTTP_PORT` dans le `.env`), `db` (`5432`), `prometheus` (`9090`), `grafana` (`3001`). Le backend et le frontend ne sont **pas** publiés : on passe forcément par nginx.
 - nginx résout les noms `frontend` et `backend` à chaque requête (`resolver 127.0.0.11`). Sans ça, il garderait l'ancienne adresse IP d'un conteneur recréé et renverrait des erreurs.
 - nginx renvoie 403 sur `/api/metrics` : seules les métriques lues depuis le réseau Docker (par Prometheus) passent. Voir [`monitoring.md`](monitoring.md).
-- Ordre de démarrage (`depends_on`) : `db` doit être `healthy` avant `backend`, `backup` et `postgres-exporter`. nginx attend `backend` et `frontend` healthy, et la fin de `genere-certif`. `grafana` attend `prometheus` healthy. `vault-init` attend seulement que `vault` soit démarré, car c'est lui qui le rend healthy en le descellant.
-- `vault` n'est pas publié, et aucun service ne le lit encore : ils utilisent toujours le `.env`. Voir [`vault.md`](vault.md).
+- Ordre de démarrage (`depends_on`) :
+  - `vault-init` attend seulement que `vault` soit démarré, car c'est lui qui le rend healthy en le descellant.
+  - Chaque `vault-agent-*` attend `vault` et `vault-init` healthy.
+  - Chaque service qui a des secrets attend son Agent healthy. Ce sont `db`, `backend`, `backup`, `postgres-exporter`, `create-monitoring-role`, `grafana` et `stripe-cli`.
+  - `db` doit être healthy avant `backend`, `backup`, `create-monitoring-role` et `postgres-exporter`. `postgres-exporter` attend aussi la fin de `create-monitoring-role`.
+  - nginx attend `backend` et `frontend` healthy, et la fin de `genere-certif`. `grafana` attend `prometheus` healthy. `stripe-cli` attend `backend` healthy.
+- `vault` n'est pas publié. Chaque service lit ses secrets dans un fichier en RAM, écrit par son propre Vault Agent : il ne parle jamais à Vault. Le `.env` ne contient que de la configuration. Voir [`vault.md`](vault.md).
 - `stripe-cli` ne démarre qu'avec le profil `stripe` (`docker compose --profile stripe up`). Il remplace, en développement, les webhooks que Stripe enverrait à un serveur public.
 
 ## Ce qui reste à faire
 
 Différences entre l'état actuel et l'architecture visée pour le rendu. À valider par l'équipe.
 
-- **`vault`** (secrets) : dans le compose, avec `vault-init`. Les secrets y sont rangés, mais les services lisent encore le `.env`. Les échanges avec Vault ne sont pas encore chiffrés (pas de TLS). Voir [`vault.md`](vault.md#limites-et-suite).
+- **`vault`** (secrets) : les services lisent leurs secrets dans Vault. Il reste deux points :
+  - les échanges avec Vault ne sont pas chiffrés (pas de TLS) ;
+  - Vault n'a pas de réseau Docker dédié : tout conteneur peut joindre `vault:8200`.
+
+  Voir [`vault.md`](vault.md#limites-et-suite).
 - **Frontend en production** : il tourne encore avec le serveur de dev Vite. Choix à valider : faire un vrai build statique (`vite build`) servi directement par nginx, ce qui supprime le conteneur `frontend` en production.
 - **Webhooks Stripe en production** : sans `stripe-cli`, Stripe devra appeler le backend en passant par nginx, ce qui suppose une adresse publique (VPS).
 - **Notifications d'alerte** : Prometheus détecte les pannes, mais personne n'est prévenu (pas d'Alertmanager).

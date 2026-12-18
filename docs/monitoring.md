@@ -27,9 +27,13 @@ Prometheus parle au backend directement sur le réseau Docker, sans passer par n
 | Service | Adresse | Accès |
 |---|---|---|
 | Prometheus | http://localhost:9090 | Sans connexion |
-| Grafana | http://localhost:3001 | `GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD` du `.env` |
+| Grafana | http://localhost:3001 | `GRAFANA_ADMIN_USER` du `.env` / mot de passe généré dans Vault |
 
-Les deux ne sont publiés que sur `127.0.0.1` de la machine. Si une des deux variables Grafana manque dans le `.env`, Docker Compose refuse de démarrer et affiche laquelle.
+Les deux ne sont publiés que sur `127.0.0.1` de la machine. Si `GRAFANA_ADMIN_USER` manque dans le `.env`, Docker Compose refuse de démarrer et le dit. Le mot de passe est généré par Vault au premier lancement. Pour le lire :
+
+```bash
+docker compose exec vault-agent-grafana cat /tmpfs/admin_password
+```
 
 ## Les fichiers
 
@@ -41,7 +45,7 @@ Les deux ne sont publiés que sur `127.0.0.1` de la machine. Si une des deux var
 | `infra/grafana/provisioning/dashboards/` | Les dashboards « Backend overview » et « Machine overview », chargés automatiquement |
 | `docker-compose.yml` (service `node-exporter`) | Les montages en lecture seule et les filtres des disques |
 | `backend/src/metrics/` | Définition des métriques côté backend |
-| `scripts/create-monitoring-role.sh` | Crée (ou met à jour) le compte `metrics_reader` utilisé par postgres-exporter |
+| `scripts/db/create-monitoring-role.sh` | Crée (ou met à jour) le compte `metrics_reader` utilisé par postgres-exporter |
 
 Rien n'est à configurer à la main dans Grafana : la source de données et les dashboards sont créés au démarrage.
 
@@ -318,11 +322,11 @@ docker compose up -d prometheus
 ## Changer le mot de passe Grafana
 
 > [!WARNING]
-> Modifier `GRAFANA_ADMIN_PASSWORD` dans le `.env` ne suffit pas. Grafana ne lit cette variable qu'une fois, quand il crée sa base interne dans le volume `grafana-data`. Ensuite, l'ancien mot de passe reste valide.
+> Le mot de passe vient de Vault (`secret/grafana`), pas du `.env`. Grafana ne le lit qu'une fois, quand il crée sa base interne dans le volume `grafana-data`. Personne ne peut le changer dans Vault sans repartir de zéro (voir « Limites et suite » dans `docs/vault.md`).
 
 **Méthode 1 : réinitialiser le mot de passe** (garde les préférences)
 
-Après avoir changé le `.env` :
+Attention : le nouveau mot de passe n'existe que dans Grafana. Vault garde l'ancien, et la commande `docker compose exec vault-agent-grafana cat /tmpfs/admin_password` ne donnera plus le bon. Si `grafana-data` est recréé un jour, c'est le mot de passe de Vault qui reviendra.
 
 ```bash
 docker compose exec -T grafana grafana cli admin reset-admin-password --password-from-stdin
@@ -338,9 +342,9 @@ docker volume rm transcendence_grafana-data
 docker compose up -d grafana
 ```
 
-On ne perd rien d'important : la source de données et le dashboard sont recréés à partir de `infra/grafana/provisioning/`. Seuls les préférences et les comptes ajoutés à la main disparaissent.
+On ne perd rien d'important : la source de données et le dashboard sont recréés à partir de `infra/grafana/provisioning/`. Seuls les préférences et les comptes ajoutés à la main disparaissent. Grafana reprend alors le mot de passe de Vault.
 
-Le mot de passe de `metrics_reader` (`METRICS_DB_PASSWORD`) n'a pas ce problème : `create-monitoring-role` le réapplique à chaque démarrage.
+Le mot de passe de `metrics_reader` (`METRICS_DB_PASSWORD`, dans Vault) n'a pas ce problème : `create-monitoring-role` le réapplique à chaque démarrage.
 
 **Pourquoi ce n'est pas automatique :** la CLI de Grafana sait réinitialiser un mot de passe, mais pas créer le compte s'il n'existe pas. Sur une installation neuve, un reset lancé avant le premier démarrage de Grafana échouerait et bloquerait son lancement.
 

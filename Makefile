@@ -6,13 +6,15 @@ BACKDIR = backend
 
 # Commands
 COMPOSE = docker compose
-PRISMA = cd $(BACKDIR) && npx prisma
+DB_URL = postgresql://$$(grep '^POSTGRES_USER=' .env | cut -d'=' -f2-):$$($(COMPOSE) exec -T vault-agent-db cat /tmpfs/db_password)@127.0.0.1:5432/$$(grep '^POSTGRES_DB=' .env | cut -d'=' -f2-)
+PRISMA = export DATABASE_URL="$(DB_URL)" && cd $(BACKDIR) && npx prisma
 TESTBACK = docker compose run --build --rm backend npm test && docker compose run --rm backend npm run test:e2e
 TESTFRONT = docker compose run --build --rm frontend npm test -- --run
 SEED = $(COMPOSE) exec -T db sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -v ON_ERROR_STOP=1' < backend/prisma/seed/seed_dev.sql
 BACKUP = tmp=$$(mktemp backups/en_cours.XXXXXX) && $(COMPOSE) exec -T db sh -c 'pg_dump -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' > "$$tmp" && mv "$$tmp" ./backups/mydatabase_$$(date -u +%Y%m%d_%H%M%S).bak
 ROOTLESS := $(findstring rootless,$(shell docker info -f '{{.SecurityOptions}}' 2>/dev/null))
 VAULT_SECRETS = $(COMPOSE) exec vault-init sh /vault/script/vault-secrets.sh
+CHECK_SECRETS = $(COMPOSE) exec -T backend sh -c 'tr "\0" "\n" < /proc/1/environ | grep -q run_make_vault_secrets' && echo "$(YELLOW)⚠️  Stripe and 42 keys are placeholders: run 'make vault-secrets'$(RESET)" || true
 
 ifneq ($(ROOTLESS),)
 export HOST_UID := 0
@@ -51,6 +53,7 @@ endef
 # Rules
 all: up
 	@echo "$(GREEN)🎉 $(NAME) ready! 🎉$(RESET)"
+	@$(CHECK_SECRETS)
 
 $(BACKDIR)/node_modules: $(BACKDIR)/package-lock.json
 	$(call spin,📦 Installing backend dependencies...,npm ci --prefix $(BACKDIR))
@@ -88,6 +91,9 @@ deploy:
 
 vault-secrets:
 	@$(VAULT_SECRETS)
+	$(call spin,🐳 Restarting container backend & stripe..., $(COMPOSE) stop backend stripe-cli vault-agent-backend vault-agent-stripe-cli \
+	 && $(COMPOSE) up -d --wait )
+	@$(CHECK_SECRETS)
 
 testback:
 	@$(TESTBACK)
@@ -102,7 +108,7 @@ backup:
 	@$(BACKUP) || { echo "$(RED)✗ Backup failed (see error above)$(RESET)"; exit 1; }
 
 restore:
-	@./scripts/restore.sh "$(file)"
+	@./scripts/db/restore.sh "$(file)"
 
 seed:
 	@$(SEED)

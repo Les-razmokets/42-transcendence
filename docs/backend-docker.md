@@ -6,12 +6,12 @@ Ce document couvre `backend/Dockerfile`, le service `backend` de `docker-compose
 
 Prérequis : Docker + Docker Compose. Rien d'autre à installer sur la machine (pas de Node, pas de npm).
 
-1. Copier `.env.example` en `.env` à la racine du repo, et remplir les valeurs (au minimum `POSTGRES_*`, `DATABASE_URL`, `PORT`, `FRONTEND_URL`).
+1. Copier `.env.example` en `.env` à la racine du repo, et remplir les valeurs. Le `.env` ne contient que de la configuration : les secrets (mot de passe de la base, `JWT_SECRET`, clés Stripe et 42…) sont dans Vault, voir `docs/vault.md`. Après le premier lancement, saisir les clés Stripe et 42 avec `make vault-secrets`.
 2. Lancer tout le projet :
    ```bash
    make all
    ```
-   Équivalent direct : `docker compose up -d --build --wait`.
+   Passer par `make` plutôt que `docker compose up -d --build --wait` : le Makefile fixe aussi `HOST_UID` et `HOST_GID`, dont le service `backup` et son Agent Vault ont besoin (voir « Les uid » dans `docs/vault.md`).
 3. Vérifier que le backend répond, via `nginx` (seul point d'entrée depuis le ticket `nginx`, voir `docs/nginx.md`) :
    ```bash
    curl -ik https://localhost/api/health
@@ -100,7 +100,7 @@ Le `&&` garantit que le serveur ne démarre pas si la migration échoue. Un `ent
 - `depends_on: db: condition: service_healthy` : attend que Postgres soit prêt (pas juste démarré) avant de lancer le backend, pour éviter que les migrations échouent au premier essai.
 - `healthcheck` : interroge `127.0.0.1:$PORT/api/health` avec `wget --spider` (déjà présent dans l'image, pas besoin d'installer `curl`). Sans ce `healthcheck`, Docker considère le service prêt dès que le conteneur démarre, pas quand les migrations et Nest ont vraiment fini — `--wait` dans `make up`/`make all` ne peut attendre que ce qu'il sait vérifier.
 - Piège rencontré en écrivant ce `healthcheck` : utiliser `localhost` au lieu de `127.0.0.1` échoue avec `Connection refused`. Dans le conteneur, `localhost` résout en `::1` (IPv6, voir `/etc/hosts`), mais le serveur n'écoute qu'en IPv4 (`app.listen(port, '0.0.0.0')`). Rien n'écoute sur `::1`, donc la connexion est refusée. D'où `127.0.0.1` explicitement dans le test.
-- `environment: DATABASE_URL=...@db:5432/...` : surcharge la valeur du `.env`. Le `.env` contient volontairement `127.0.0.1` pour pouvoir aussi lancer le backend hors Docker (`npm run start:dev`) ; dans le conteneur, l'hôte de la base doit être `db` (le nom du service), pas `127.0.0.1` (qui désignerait le conteneur backend lui-même).
+- `DATABASE_URL` n'est plus dans `environment` ni dans le `.env` : l'Agent Vault du backend l'assemble avec le mot de passe de Vault et l'écrit dans `/run/secret/backend.env`, chargé par `scripts/vault/entrypoint_backend.sh` (voir `docs/vault.md`). L'hôte y est `db` (le nom du service), pas `127.0.0.1`, qui désignerait le conteneur backend lui-même.
 - Plus de `ports:` sur ce service depuis le ticket `nginx` (voir `docs/nginx.md`) : le backend n'est plus joignable directement depuis l'hôte, seul `nginx` publie un port désormais.
 
 **Makefile : `all` ne dépend plus de l'hôte**

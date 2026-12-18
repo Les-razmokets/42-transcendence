@@ -19,7 +19,7 @@ Il couvre l'installation, l'écriture du schéma, les migrations et les pièges 
 
 | Fichier                        | Rôle                                                     | Versionné ?      |
 | ------------------------------ | -------------------------------------------------------- | ---------------- |
-| `.env`                         | Identifiants Postgres + `DATABASE_URL`                   | ❌ jamais        |
+| `.env`                         | Utilisateur et nom de la base (le mot de passe est dans Vault) | ❌ jamais  |
 | `docker-compose.yml`           | Lance Postgres avec un volume `db_data`                  | ✅               |
 | `backend/prisma7.config.ts`    | Chemin du schéma, des migrations, et de l'URL de la base | ✅               |
 | `backend/prisma/schema.prisma` | Définition des modèles                                   | ✅               |
@@ -39,15 +39,16 @@ make                     # npm ci + docker compose up + migrate deploy
 make ps                  # vérifier que le conteneur db est "healthy"
 ```
 
-La `DATABASE_URL` pointe sur **`127.0.0.1`**, pas sur `localhost` ni sur le nom du service :
+Le mot de passe de la base est dans Vault : le `.env` n'a plus de `DATABASE_URL`. Les cibles `make migrate`, `make studio`, `make deploy` et `make generate` la construisent avant de lancer Prisma (variable `PRISMA` du `Makefile`, voir « Prisma sur la machine » dans `docs/vault.md`) :
 
 ```
-DATABASE_URL="postgresql://USER:PASSWORD@127.0.0.1:5432/DB?schema=public"
+DATABASE_URL="postgresql://USER:PASSWORD@127.0.0.1:5432/DB"
 ```
 
-- Le backend tourne sur la machine hôte, donc le nom `db` (le service Docker) ne lui dit rien.
-- Le port est publié uniquement sur `127.0.0.1` (voir `docker-compose.yml`).
-- `prisma7.config.ts` charge `../.env` via `dotenv.config({ path: "../.env" })`, parce que le `.env` est à la racine du repo et non dans `backend/`.
+- `USER` et `DB` viennent du `.env`, `PASSWORD` est lu dans l'Agent Vault de `db`. La stack doit donc tourner.
+- Passer par `make`, pas par `npx prisma` directement : sans la variable, Prisma ne trouve pas d'URL.
+- L'URL pointe sur **`127.0.0.1`**, pas sur `localhost` ni sur le nom du service : Prisma tourne sur la machine hôte, donc le nom `db` (le service Docker) ne lui dit rien. Le port est publié uniquement sur `127.0.0.1` (voir `docker-compose.yml`).
+- `prisma7.config.ts` charge `../.env` via `dotenv.config({ path: "../.env" })`, parce que le `.env` est à la racine du repo et non dans `backend/`. `dotenv` ne remplace pas une variable déjà définie : celle du Makefile gagne.
 
 ---
 
@@ -285,7 +286,7 @@ Les noms de tables Prisma sont en PascalCase, donc il faut les **guillemets** : 
 | Symptôme                                                         | Cause                                                       | Solution                                                      |
 | ---------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------- |
 | `P1012 ... missing an opposite relation field on the model User` | Relation déclarée d'un seul côté                            | Ajouter `casinos Casino[]` dans `User`                        |
-| `migrate status` ne trouve pas `DATABASE_URL`                    | `.env` non chargé : il est à la racine, pas dans `backend/` | `dotenv.config({ path: "../.env" })` dans `prisma7.config.ts` |
+| `migrate status` ne trouve pas `DATABASE_URL`                    | `npx prisma` lancé à la main : le `.env` n'a plus l'URL     | Passer par `make` (variable `PRISMA`, voir `docs/vault.md`)   |
 | Connexion refusée / hôte inconnu                                 | `DATABASE_URL` avec un mauvais hôte                         | Utiliser `127.0.0.1:5432`                                     |
 | Pas de dossier `prisma/migrations`                               | Schéma modifié mais `migrate dev` jamais lancé              | `make migrate name=...`                                       |
 | Le schéma dit `Cascade`, la base fait `RESTRICT`                 | `onDelete` ajouté **après** la migration                    | Nouvelle migration : `make migrate name=...`                  |
