@@ -1,4 +1,4 @@
-ui = true
+ui = false
 cluster_addr = "https://vault:8201"
 api_addr = "https://vault:8200"
 disable_mlock = true
