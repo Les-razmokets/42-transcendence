@@ -288,7 +288,7 @@ $V token revoke -self && unset TOKEN V
 | 9 | `docker inspect` de chaque conteneur, filtré sur `PASSWORD\|SECRET\|DATABASE_URL` | Seulement `GF_SECURITY_ADMIN_PASSWORD=$__file{…}` et `POSTGRES_PASSWORD_FILE=…` : des chemins |
 | 10 | `docker compose exec vault-agent-grafana ls -ln /tmpfs` | `-r--------`, propriétaire `472` |
 | 11 | Dans `backup` : `psql -h db` avec `/run/secrets/db_password`, puis avec `PGPASSWORD=mauvais` | `1`, puis `password authentication failed` |
-| 12 | `pg_up` dans les métriques de `postgres-exporter`, et `docker compose logs backup` | `pg_up 1`, `backup ok` ; `create-monitoring-role` en `Exited (0)` |
+| 12 | `pg_up` dans les métriques de `postgres-exporter`, et `docker compose logs backup` | `pg_up 1`, `backup ok` (ou `Backup skipped: empty database` sur une base neuve) ; `create-monitoring-role` en `Exited (0)` |
 | 13 | Après `make vault-secrets` : `run_make_vault_secrets` dans `/proc/1/environ` du backend | `0` ; `stripe-cli` affiche `Ready!` ; plus d'avertissement. Webhook laissé vide : `1`, et l'avertissement reste |
 | 14 | `make deploy` | `Applying migrations... ✓` |
 | 15 | `make down`, puis `docker compose up -d --wait vault-agent-db` | `vault`, `vault-init` et l'Agent sont `healthy` |
@@ -338,27 +338,25 @@ Dans tous les cas, **repartir de zéro** : policies, rôles, uid et secrets ne s
 
 ## Repartir de zéro
 
-La base et Grafana n'appliquent leur mot de passe qu'à la création de leur volume. Réinitialiser Vault seul leur donnerait des mots de passe qu'ils refusent. Il faut donc tout recréer, dans un seul terminal, stack lancée :
+La base et Grafana n'appliquent leur mot de passe qu'à la création de leur volume. Réinitialiser Vault seul leur donnerait des mots de passe qu'ils refusent. Il faut donc tout recréer, stack lancée :
 
 ```bash
 make backup
-f=$(ls backups/mydatabase_*.bak | tail -n 1)   # la sauvegarde qu'on vient de faire
 make re
-make restore file="$f"
+make restore
 make vault-secrets
 ```
 
-> [!WARNING]
-> Toujours donner `file=`. Au démarrage, le service `backup` sauvegarde la base neuve, avant que le backend ait créé ses tables. Après `make re`, la sauvegarde la plus récente est donc vide. Sans `file=`, `make restore` la choisit et efface les données (voir [`disaster-recovery.md`](disaster-recovery.md)).
+`make restore` prend la sauvegarde la plus récente : vérifier le nom du fichier avant de répondre `yes`. Le service `backup` ne sauvegarde pas une base vide, donc c'est bien celle de `make backup`. Mais si on lance `make seed` avant le restore, ce peut être celle du seed. Dans ce cas, choisir le fichier : `make restore file=backups/<nom>.bak` (voir [`disaster-recovery.md`](disaster-recovery.md)).
 
-`make restore` passe par le socket de `db`, sans mot de passe, et demande `yes`. `backups/` est sur la machine : `make re` ne l'efface pas. Les comptes `backup_reader` et `metrics_reader` sont recréés au démarrage, avec les nouveaux mots de passe.
+Il passe par le socket de `db`, sans mot de passe. `backups/` est sur la machine : `make re` ne l'efface pas. Les comptes `backup_reader` et `metrics_reader` sont recréés au démarrage, avec les nouveaux mots de passe.
 
 ## Mettre à jour une installation existante
 
 - **Les services lisent déjà Vault, en HTTP** : `git pull`, puis `make`. Pas de `make re` : les secrets et la base ne changent pas (testé : même empreinte avant et après). Il faut internet, pour créer le certificat.
 - **Les services lisent encore le `.env`** : il faut repartir de zéro. Les anciens badges sont `root 0600`, illisibles par les Agents, et `vault-init` ne les corrige pas. La base a l'ancien mot de passe du `.env`, et les tokens l'ancien TTL.
-  1. Lancer `make backup` et `f=…` **avant** le `git pull`.
-  2. Faire le `git pull`, puis la suite de [Repartir de zéro](#repartir-de-zéro), dans le même terminal.
+  1. Lancer `make backup` **avant** le `git pull`.
+  2. Faire le `git pull`, puis la suite de [Repartir de zéro](#repartir-de-zéro).
   3. Vider son `.env` de ses secrets (voir `.env.example`).
 
 ## Pièges connus
