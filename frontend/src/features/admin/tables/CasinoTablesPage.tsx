@@ -16,6 +16,14 @@ import { TABLE_VIDE } from './formulaire';
 import { roomStaff } from '../useStaffRoom';
 import styles from './Tables.module.css';
 
+// Ajoute la table ou remplace celle de même id : le créateur la reçoit deux fois
+// (réponse HTTP + table:state), dans un ordre qui n'est pas garanti.
+function fusionner(liste: Table[], table: Table): Table[] {
+	if (liste.some((x) => x.id === table.id))
+		return liste.map((x) => (x.id === table.id ? table : x));
+	return [...liste, table].sort((a, b) => a.name.localeCompare(b.name));
+}
+
 export function CasinoTablesPage() {
 	const {t} = useTranslation();
 	const user = useCurrentUser();
@@ -55,13 +63,7 @@ export function CasinoTablesPage() {
 		function miseAJour(table: Table) {
 			if (table.casinoId !== casinoId)
 				return;
-			setTables((liste) => {
-				if (!liste)
-					return liste;
-				if (liste.some((x) => x.id === table.id))
-					return liste.map((x) => (x.id === table.id ? table : x));
-				return [...liste, table].sort((a, b) => a.name.localeCompare(b.name));
-			});
+			setTables((liste) => (liste ? fusionner(liste, table) : liste));
 		}
 
 		function suppression({tableId}: TableRemovedPayload) {
@@ -132,9 +134,7 @@ export function CasinoTablesPage() {
 	}
 
 	function ajouterTable(table: Table) {
-		setTables((liste) =>
-			[...(liste ?? []), table].sort((a, b) => a.name.localeCompare(b.name)),
-		);
+		setTables((liste) => fusionner(liste ?? [], table));
 	}
 
 	const ouvertes = tables?.filter((x) => x.status === 'OPEN') ?? [];
