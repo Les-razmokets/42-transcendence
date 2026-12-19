@@ -64,7 +64,7 @@ export function TablePage() {
     const [assise, setAssise] = useState(false);
 	const [demande, setDemande] = useState<Demande | null>(null);
     //modif ici pour reprendre la resa en attente renvoyer par le loader
-    const [paiement, setPaiement] = useState<Paiement | null>(() => donnees?.enAttente ? versPaiement(donnees.enAttente, donnees.table) : null);
+    const [paiement, setPaiement] = useState<Paiement | null>(() => donnees && donnees !== 'introuvable' && donnees.enAttente ? versPaiement(donnees.enAttente, donnees.table) : null);
     const [erreur, setErreur] = useState<string | null>(null);
     const [placePerdue, setPlacePerdue] = useState(false);
 	const {casinoId = '', tableId = ''} = useParams();
