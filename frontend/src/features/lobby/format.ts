@@ -2,6 +2,7 @@ import type { Table } from "@transcendence/shared";
 import type { EtatChaise } from "@/design-system/composites/CarteTable";
 import type { TFunction } from "i18next";
 import { formaterBlindes, formaterJeu, formaterPrix, formaterVariante } from "@/lib/format";
+import { isSeatFree } from "@/lib/places";
 
 
 export function toPlaces(table: Table): EtatChaise[] {
@@ -52,8 +53,4 @@ export function filtrerTables(tables: Table[], casinos: Map<string, string>, fil
         && (filtres.jeu === null || formaterVariante(table) === filtres.jeu)
         && (filtres.blindes === null || formaterBlindes(table) === filtres.blindes)
     );
-}
-
-export function isSeatFree(seat: Table['seats'][number]): boolean {
-    return seat.status === 'FREE' && !seat.reserved;
 }

@@ -6,9 +6,9 @@ import { EnTeteTable } from '@/design-system/composites/EnTete';
 import { useSession } from '@/lib/session/contexte';
 import { SceneTable } from '@/three';
 import { formaterJeu, formaterHeure } from '@/lib/format';
-import { buyInLimits } from '@transcendence/shared';
-import { placesTable } from './format';
-import { createPayment, createReservation, getMyReservations } from './api';
+import { buyInLimits, type Reservation, type Table } from '@transcendence/shared';
+import { librePourMoi, placesTable } from './format';
+import { createPayment, createReservation, getMyReservations, getMyPayments } from './api';
 import { LegendePlaces } from './LegendePlaces';
 import { BuyIn } from './BuyIn';
 import { PayementModal, type Prep } from './PayementModal';
@@ -39,6 +39,21 @@ type Paiement = {
     expiresAt: number;
 };
 
+//fonction qui permet en cas de rechargement de la page de pouvoir continuer sa resa si on est en Pending_payement pour ne pas la bloquer 15 min pour tout le monde
+//elle reste visible et dispo pour nous
+function versPaiement(r: Reservation, table: Table): Paiement | null {
+    const seat = table.seats.find((s) => s.id === r.seatId);
+    if (!seat)
+        return null;
+    return {
+        reservationId: r.id,
+        seatId: r.seatId,
+        place: seat.seatNumber,
+        arrivee: new Date(r.arrivalAt).getTime(),
+        expiresAt: new Date(r.createdAt).getTime() + DELAI_PAIEMENT,
+    };
+}
+
 export function TablePage() {
     const donnees = useLoaderData<typeof loadTable>();
     const { user } = useSession();
@@ -48,7 +63,8 @@ export function TablePage() {
     const [etape, setEtape] = useState<Etape>('choix');
     const [assise, setAssise] = useState(false);
 	const [demande, setDemande] = useState<Demande | null>(null);
-    const [paiement, setPaiement] = useState<Paiement | null>(null);
+    //modif ici pour reprendre la resa en attente renvoyer par le loader
+    const [paiement, setPaiement] = useState<Paiement | null>(() => donnees && donnees !== 'introuvable' && donnees.enAttente ? versPaiement(donnees.enAttente, donnees.table) : null);
     const [erreur, setErreur] = useState<string | null>(null);
     const [placePerdue, setPlacePerdue] = useState(false);
 	const {casinoId = '', tableId = ''} = useParams();
@@ -74,11 +90,13 @@ export function TablePage() {
 		);
 	}
 
-	const libres = table.seats.filter((s) => s.status === 'FREE').length;
+    //ma resa en attente bloque la place des autres pas pour moi
+    const maPlace = paiement?.seatId ?? null;
+	const libres = table.seats.filter((s) => librePourMoi(s, maPlace)).length;
 	const enPause = table.status !== 'OPEN';
 
 	const placeChoisie = choisie === null ? undefined : table.seats.find((s) => s.seatNumber === choisie + 1);
-	if (choisie !== null && demande === null && (enPause || placeChoisie?.status !== 'FREE')) {
+	if (choisie !== null && demande === null && (enPause || !placeChoisie || !librePourMoi(placeChoisie, maPlace))) {
 		setChoisie(null);
 		setPlacePerdue(!enPause);
 		if (assise) {
@@ -145,8 +163,24 @@ export function TablePage() {
         setDemande({ seatId: seat.id, place: seat.seatNumber, montant, arrivee: arrival.getTime()});
     }
 
+	// la reservation en attente est sur une autre table : on dit au joueur ou elle se trouve
+    async function messageAutreTable(r: Reservation): Promise<string> {
+        const paiementResa = (await getMyPayments().catch(() => [])).find((p) => p.reservation.id === r.id);
+        if (!paiementResa)
+            return t('table.paiement.erreurAutreEnAttente');
+        const { seat, arrivalAt } = paiementResa.reservation;
+        return t('table.paiement.erreurAutreTable', {
+            casino: seat.table.casino.name,
+            table: seat.table.name,
+            place: seat.seatNumber,
+            heure: formaterHeure(new Date(arrivalAt)),
+            fin: formaterHeure(new Date(new Date(r.createdAt).getTime() + DELAI_PAIEMENT)),
+        });
+    }
+
 	//creer la resa ou retrouver celle en attente
-    async function reserver(d: Demande): Promise<string | Paiement | null> {
+	//renvoie l'id a payer, ou le message qui explique quelle reservation bloque
+    async function reserver(d: Demande): Promise<string | { message: string }> {
         try {
             return (await createReservation(d.seatId, new Date(d.arrivee))).id;
         } catch (e) {
@@ -160,18 +194,14 @@ export function TablePage() {
                 throw e;
             if (enAttente.seatId === d.seatId && new Date(enAttente.arrivalAt).getTime() === d.arrivee)
                 return enAttente.id;
-            const seat = table.seats.find((s) => s.id === enAttente.seatId);
-            if (!seat)
-                return null;
-            const attente: Paiement = {
-                reservationId: enAttente.id,
-                seatId: enAttente.seatId,
-                place: seat.seatNumber,
-                arrivee: new Date(enAttente.arrivalAt).getTime(),
-                expiresAt: new Date(enAttente.createdAt).getTime() + DELAI_PAIEMENT,
-            };
-            setPaiement(attente);
-            return attente;
+            //sur cette table : on la garde pour pouvoir la reprendre
+            const attente = versPaiement(enAttente, table);
+            if (attente) {
+                setPaiement(attente);
+                return { message: messageEnAttente(attente) };
+            }
+            //sur une autre table : on dit laquelle
+            return { message: await messageAutreTable(enAttente) };
         }
     }
 
@@ -182,7 +212,7 @@ export function TablePage() {
             const same = enCours !== null && enCours.seatId === d.seatId && enCours.arrivee === d.arrivee;
             const resulat = same ? enCours.reservationId : await reserver(d);
             if (typeof resulat !== 'string')
-                return { ok: false, message: resulat ? messageEnAttente(resulat) : t('table.paiement.erreurAutreEnAttente')};
+                return { ok: false, message: resulat.message};
             const reservationId = resulat;
             const { clientSecret, expiresAt } = await createPayment(reservationId, d.montant);
             setPaiement({
@@ -234,7 +264,7 @@ export function TablePage() {
 				)}
                 <div className={styles.scene} style={{ viewTransitionName: `table-${table.id}` }}>
                     <SceneTable
-                        places={placesTable(table, choisie)}
+                        places={placesTable(table, choisie, maPlace)}
                         onChoisir={enPause ? undefined : choisir}
                         placeAssise={assise ? choisie : null}
                         onAssis={() => setEtape('assis')}
