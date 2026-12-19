@@ -252,6 +252,46 @@ describe('CasinoTablesPage', () => {
       expect(await screen.findByText('Table 3')).toBeInTheDocument();
     });
 
+    // Le créateur reçoit sa table deux fois : réponse HTTP et table:state (il est
+    // dans la room staff). L'ordre n'est pas garanti : une seule carte dans les deux cas.
+    async function creerBistro(user: ReturnType<typeof userEvent.setup>) {
+      await user.click(screen.getByRole('button', { name: '+ Nouvelle table' }));
+      await user.type(screen.getByLabelText('Nom'), 'Bistro');
+      await user.type(screen.getByLabelText('Petite blinde (CHF)'), '1');
+      await user.type(screen.getByLabelText('Grosse blinde (CHF)'), '2');
+      await user.click(screen.getByRole('button', { name: 'Créer la table' }));
+    }
+    const bistro = table({ id: 't3', name: 'Bistro' });
+
+    it('table creee : table:state AVANT la reponse HTTP, une seule carte', async () => {
+      // l'evenement arrive pendant que la requete est en cours (deja dans l'act du clic)
+      vi.mocked(createTable).mockImplementation(async () => {
+        ecouteurs.get(WS_EVENTS.TABLE_STATE)?.(bistro);
+        return bistro;
+      });
+      renderPage();
+      await screen.findByText('Table 1');
+
+      await creerBistro(userEvent.setup());
+
+      await waitFor(() => expect(createTable).toHaveBeenCalledTimes(1));
+      expect(await screen.findAllByText('Bistro')).toHaveLength(1);
+      expect(screen.getAllByRole('link', { name: 'Gérer Bistro' })).toHaveLength(1);
+    });
+
+    it('table creee : table:state APRES la reponse HTTP, une seule carte', async () => {
+      vi.mocked(createTable).mockResolvedValue(bistro);
+      renderPage();
+      await screen.findByText('Table 1');
+
+      await creerBistro(userEvent.setup());
+      await screen.findByText('Bistro');
+      await recevoir(WS_EVENTS.TABLE_STATE, bistro);
+
+      expect(screen.getAllByText('Bistro')).toHaveLength(1);
+      expect(screen.getAllByRole('link', { name: 'Gérer Bistro' })).toHaveLength(1);
+    });
+
     it("ignore une table d'un autre casino", async () => {
       renderPage();
       await screen.findByText('Table 1');

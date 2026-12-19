@@ -358,7 +358,9 @@
       "erreur": "Le paiement n'a pas abouti, réessaie.",
       "erreurConflit": "Impossible de réserver : la place vient d'être prise, ou tu as déjà une réservation ce jour-là.",
       "erreurDemande": "Réservation refusée : choisis une autre heure d'arrivée.",
-      "erreurEnAttente": "Tu as une réservation en attente de paiement (place {{place}} · {{heure}}). Reprends-la avec la même place et la même heure, ou attends {{fin}} pour en faire une autre."
+      "erreurEnAttente": "Tu as une réservation en attente de paiement (place {{place}} · {{heure}}). Reprends-la avec la même place et la même heure, ou attends {{fin}} pour en faire une autre.",
+      "erreurAutreEnAttente": "Tu as déjà une réservation en attente de paiement pour une autre place ou une autre heure. Elle se libère d'elle-même dans 15 minutes au plus.",
+      "erreurAutreTable": "Tu as une réservation en attente de paiement : {{casino}}, {{table}}, place {{place}} · {{heure}}. Reprends-la depuis cette table, ou attends {{fin}} pour en faire une autre."
     }
   },
   "statut": {
@@ -374,7 +376,8 @@
     "langue": "Langue"
   },
   "introuvable": {
-    "titre": "Page introuvable."
+    "titre": "Page introuvable.",
+    "texte": "Cette page n'existe pas ou n'existe plus."
   },
   "erreur": {
     "message": "Un problème est survenu.",

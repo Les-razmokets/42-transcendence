@@ -18,6 +18,11 @@ GRANT pg_read_all_data TO backup_reader;
 EOF
 
 while true; do
+if [ "$(psql -h db -U backup_reader -d "$POSTGRES_DB" -tAc 'SELECT EXISTS (SELECT 1 FROM "User")')" != "t" ]; then
+	echo "Backup skipped: empty database"
+	sleep 300
+	continue
+fi
 tmp=$(mktemp /backups/en_cours.XXXXXX)
 if pg_dump -h db -U backup_reader -d "$POSTGRES_DB" > "$tmp" &&
 	mv "$tmp" /backups/mydatabase_$(date -u +%Y%m%d_%H%M%S).bak &&

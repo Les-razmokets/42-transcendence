@@ -49,6 +49,11 @@ export function LoginPage() {
 			await login(email, password);
 			const moi = await connect();
 			navigate(destination(moi), {replace: true});
+			if (moi === null) {
+				setError(t('connexion.erreurGenerique'));
+				return;
+			}
+			navigate(destination(moi), { replace: true});
 		} catch(err) {
 			if (err instanceof ApiError && err.status === 401)
 				setError(t('connexion.erreurIdentifiants'));

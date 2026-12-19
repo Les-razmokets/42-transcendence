@@ -5,13 +5,13 @@ import { Notification, Onglet } from "@/design-system";
 import { CarteReservation } from "@/design-system/composites/CarteReservation";
 import { formaterHeure, formaterJour, formaterPrix } from "@/lib/format";
 import { getMyPayment } from "./api";
-import { referenceReservation, trierReservations, type ResumeReservation } from "./format";
+import { referenceReservation, trierReservations, type ResumeReservation, annulable } from "./format";
 import { FenetreQr } from "./FenetreQr";
 import { FenetreAnnulation } from "./FenetreAnnulation";
 import styles from './AccountPage.module.css';
 
 type OngletCompte = 'aVenir' | 'passees';
-type Reservations = { aVenir: MyPayment[]; passees: MyPayment[]};
+type Reservations = { aVenir: MyPayment[]; passees: MyPayment[]; maintenant: Date};
 
 export function AccountPage() {
 	const { t } = useTranslation();
@@ -29,7 +29,9 @@ export function AccountPage() {
 			.then((liste) => {
 				if (!actif)
 					return;
-				setReservations(trierReservations(liste, new Date()));
+				// une seul date pour le tri
+				const maintenant = new Date();
+				setReservations({...trierReservations(liste, maintenant), maintenant});
 				setErreur(false);
 			})
 			.catch(() => {
@@ -110,7 +112,7 @@ export function AccountPage() {
 								libelleAfficheQr={t('compte.reservations.afficherQr')}
 								libelleAnnuler={t('compte.reservations.annuler')}
 								onAfficherQr={() => setQr(resume)}
-								onAnnuler={p.reservation.status === 'CONFIRMED' ? () => { setSucces(null); setAAnnuler(resume); } : undefined}
+								onAnnuler={reservations !== null && annulable(p, reservations.maintenant) ? () => { setSucces(null); setAAnnuler(resume); } : undefined}
 							/>
 						</li>
 					);

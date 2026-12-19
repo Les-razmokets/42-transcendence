@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { MyProfileWithMemberships } from '@transcendence/shared';
-import { ApiError, request } from '@/lib/api';
+import type { MeResponse, MyProfileWithMemberships } from '@transcendence/shared';
+import { request } from '@/lib/api';
 import { SessionProvider } from './SessionProvider';
 import { useSession } from './contexte';
 import { socket } from '@/lib/socket';
 
-// On garde la vraie classe ApiError, on ne remplace que request (le fetch).
+// On remplace request (le fetch) : chaque test choisit ce que « répond le back ».
 vi.mock('@/lib/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api')>()),
   request: vi.fn(),
@@ -38,6 +38,10 @@ const joueur: MyProfileWithMemberships = {
   hasPassword: true,
   memberships: [{ casinoId: 'casino-1', casinoName: 'Casino du lac', role: 'FLOOR' }],
 };
+
+// Réponses de GET /auth/session (toujours 200, jamais 401 : voir docs/api.md)
+const connecte: MeResponse = { user: joueur };
+const deconnecte: MeResponse = { user: null };
 
 // Un petit composant qui lit la session et l'affiche, pour pouvoir
 // vérifier ce que le Provider met dans la boîte.
@@ -83,40 +87,48 @@ describe('SessionProvider', () => {
   });
 
   describe('au démarrage', () => {
-    it('appelle GET /users/me', async () => {
-      vi.mocked(request).mockResolvedValue(joueur);
+    it('appelle GET /auth/session', async () => {
+      vi.mocked(request).mockResolvedValue(connecte);
       renderProvider();
 
       await screen.findByText('chargé');
-      expect(request).toHaveBeenCalledWith('GET', '/users/me');
+      expect(request).toHaveBeenCalledWith('GET', '/auth/session');
     });
 
-    it('est en chargement tant que /users/me n\'a pas répondu', async () => {
-      const { promesse, resoudre } = promesseEnAttente<MyProfileWithMemberships>();
+    it('est en chargement tant que /auth/session n\'a pas répondu', async () => {
+      const { promesse, resoudre } = promesseEnAttente<MeResponse>();
       vi.mocked(request).mockReturnValue(promesse);
       renderProvider();
 
       expect(screen.getByText('chargement')).toBeInTheDocument();
       expect(screen.getByText('déconnecté')).toBeInTheDocument();
 
-      resoudre(joueur);
+      resoudre(connecte);
       expect(await screen.findByText('chargé')).toBeInTheDocument();
     });
 
-    it("garde l'utilisateur si /users/me répond 200", async () => {
-      vi.mocked(request).mockResolvedValue(joueur);
+    it("garde l'utilisateur si /auth/session répond { user }", async () => {
+      vi.mocked(request).mockResolvedValue(connecte);
       renderProvider();
 
       expect(await screen.findByText('connecté : joueur')).toBeInTheDocument();
       expect(screen.getByText('chargé')).toBeInTheDocument();
     });
 
-    it("n'a pas d'utilisateur si /users/me répond 401", async () => {
-      vi.mocked(request).mockRejectedValue(new ApiError(401, 'Unauthorized'));
+    it("n'a pas d'utilisateur si /auth/session répond { user: null }", async () => {
+      vi.mocked(request).mockResolvedValue(deconnecte);
       renderProvider();
 
       expect(await screen.findByText('chargé')).toBeInTheDocument();
       expect(screen.getByText('déconnecté')).toBeInTheDocument();
+    });
+
+    it("n'appelle jamais GET /users/me (il répond 401 quand personne n'est connecté)", async () => {
+      vi.mocked(request).mockResolvedValue(deconnecte);
+      renderProvider();
+
+      await screen.findByText('chargé');
+      expect(request).not.toHaveBeenCalledWith('GET', '/users/me');
     });
 
     it("n'a pas d'utilisateur si le back est injoignable", async () => {
@@ -129,10 +141,10 @@ describe('SessionProvider', () => {
   });
 
   describe('connect', () => {
-    it('redemande GET /users/me et enregistre l\'utilisateur avec ses memberships', async () => {
+    it('redemande GET /auth/session et enregistre l\'utilisateur avec ses memberships', async () => {
       vi.mocked(request)
-        .mockRejectedValueOnce(new ApiError(401, 'Unauthorized')) // démarrage : pas connecté
-        .mockResolvedValueOnce(joueur); // connect() après le login
+        .mockResolvedValueOnce(deconnecte) // démarrage : { user: null }
+        .mockResolvedValueOnce(connecte); // connect() après le login
       renderProvider();
       await screen.findByText('déconnecté');
 
@@ -141,11 +153,11 @@ describe('SessionProvider', () => {
       expect(await screen.findByText('connecté : joueur')).toBeInTheDocument();
       expect(screen.getByText('memberships : 1')).toBeInTheDocument();
       expect(request).toHaveBeenCalledTimes(2);
-      expect(request).toHaveBeenNthCalledWith(2, 'GET', '/users/me');
+      expect(request).toHaveBeenNthCalledWith(2, 'GET', '/auth/session');
     });
 
-    it('reste déconnecté si /users/me échoue pendant connect', async () => {
-      vi.mocked(request).mockRejectedValue(new ApiError(401, 'Unauthorized'));
+    it('reste déconnecté si /auth/session répond { user: null } pendant connect', async () => {
+      vi.mocked(request).mockResolvedValue(deconnecte);
       renderProvider();
       await screen.findByText('chargé');
 
@@ -158,7 +170,7 @@ describe('SessionProvider', () => {
 
   describe('disconnect', () => {
     it("appelle POST /auth/logout et vide l'utilisateur", async () => {
-      vi.mocked(request).mockResolvedValueOnce(joueur).mockResolvedValueOnce(undefined);
+      vi.mocked(request).mockResolvedValueOnce(connecte).mockResolvedValueOnce(undefined);
       renderProvider();
       await screen.findByText('connecté : joueur');
 
@@ -170,7 +182,7 @@ describe('SessionProvider', () => {
 
     it("vide l'utilisateur même si /auth/logout échoue", async () => {
       vi.mocked(request)
-        .mockResolvedValueOnce(joueur)
+        .mockResolvedValueOnce(connecte)
         .mockRejectedValueOnce(new TypeError('Failed to fetch'));
       renderProvider();
       await screen.findByText('connecté : joueur');
@@ -193,7 +205,7 @@ describe('SessionProvider', () => {
     });
 
     it('se connecte quand un utilisateur est chargé', async () => {
-      vi.mocked(request).mockResolvedValue(joueur);
+      vi.mocked(request).mockResolvedValue(connecte);
       renderProvider();
 
       await screen.findByText('connecté : joueur');
@@ -202,7 +214,7 @@ describe('SessionProvider', () => {
     });
 
     it('ne se connecte pas sans utilisateur', async () => {
-      vi.mocked(request).mockRejectedValue(new ApiError(401, 'Unauthorized'));
+      vi.mocked(request).mockResolvedValue(deconnecte);
       renderProvider();
 
       await screen.findByText('chargé');
@@ -210,7 +222,7 @@ describe('SessionProvider', () => {
     });
 
     it('se déconnecte au logout', async () => {
-      vi.mocked(request).mockResolvedValueOnce(joueur).mockResolvedValueOnce(undefined);
+      vi.mocked(request).mockResolvedValueOnce(connecte).mockResolvedValueOnce(undefined);
       renderProvider();
       await screen.findByText('connecté : joueur');
 
@@ -221,7 +233,7 @@ describe('SessionProvider', () => {
     });
 
     it('ne rebranche pas la socket quand connect() recharge le même utilisateur', async () => {
-      vi.mocked(request).mockResolvedValue(joueur);
+      vi.mocked(request).mockResolvedValue(connecte);
       renderProvider();
       await screen.findByText('connecté : joueur');
 
@@ -232,21 +244,21 @@ describe('SessionProvider', () => {
       expect(socket.disconnect).not.toHaveBeenCalled();
     });
 
-    it('vide la session si le serveur coupe et que la session est finie (401)', async () => {
+    it('vide la session si le serveur coupe et que la session est finie ({ user: null })', async () => {
       vi.mocked(request)
-        .mockResolvedValueOnce(joueur)
-        .mockRejectedValueOnce(new ApiError(401, 'Unauthorized'));
+        .mockResolvedValueOnce(connecte)
+        .mockResolvedValueOnce(deconnecte);
       renderProvider();
       await screen.findByText('connecté : joueur');
 
       await declencher('disconnect', 'io server disconnect');
 
       expect(await screen.findByText('déconnecté')).toBeInTheDocument();
-      expect(request).toHaveBeenLastCalledWith('GET', '/users/me');
+      expect(request).toHaveBeenLastCalledWith('GET', '/auth/session');
     });
 
     it('garde la session si seul le réseau coupe', async () => {
-      vi.mocked(request).mockResolvedValue(joueur);
+      vi.mocked(request).mockResolvedValue(connecte);
       renderProvider();
       await screen.findByText('connecté : joueur');
 
@@ -255,10 +267,10 @@ describe('SessionProvider', () => {
       expect(screen.getByText('connecté : joueur')).toBeInTheDocument();
     });
 
-    it('vide la session si le serveur refuse et que la session est finie (401)', async () => {
+    it('vide la session si le serveur refuse et que la session est finie ({ user: null })', async () => {
       vi.mocked(request)
-        .mockResolvedValueOnce(joueur)
-        .mockRejectedValueOnce(new ApiError(401, 'Unauthorized'));
+        .mockResolvedValueOnce(connecte)
+        .mockResolvedValueOnce(deconnecte);
       renderProvider();
       await screen.findByText('connecté : joueur');
 
@@ -269,7 +281,7 @@ describe('SessionProvider', () => {
 
     it('garde la session et rebranche plus tard si la session est encore valable', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
-      vi.mocked(request).mockResolvedValue(joueur);
+      vi.mocked(request).mockResolvedValue(connecte);
       renderProvider();
       await screen.findByText('connecté : joueur');
 
@@ -282,9 +294,9 @@ describe('SessionProvider', () => {
       expect(socket.connect).toHaveBeenCalledTimes(2);
     });
 
-    it('garde la session si /users/me echoue sans 401 (serveur injoignable)', async () => {
+    it('garde la session si /auth/session échoue (serveur injoignable)', async () => {
       vi.mocked(request)
-        .mockResolvedValueOnce(joueur)
+        .mockResolvedValueOnce(connecte)
         .mockRejectedValueOnce(new TypeError('Failed to fetch'));
       renderProvider();
       await screen.findByText('connecté : joueur');

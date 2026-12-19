@@ -358,7 +358,9 @@
       "erreur": "Die Zahlung ist fehlgeschlagen, versuch es erneut.",
       "erreurConflit": "Reservierung nicht möglich: Der Platz wurde gerade vergeben, oder du hast an diesem Tag schon eine Reservierung.",
       "erreurDemande": "Reservierung abgelehnt: Wähle eine andere Ankunftszeit.",
-      "erreurEnAttente": "Du hast eine Reservierung mit ausstehender Zahlung (Platz {{place}} · {{heure}}). Setze sie mit demselben Platz und derselben Uhrzeit fort, oder warte bis {{fin}}, um eine neue zu machen."
+      "erreurEnAttente": "Du hast eine Reservierung mit ausstehender Zahlung (Platz {{place}} · {{heure}}). Setze sie mit demselben Platz und derselben Uhrzeit fort, oder warte bis {{fin}}, um eine neue zu machen.",
+      "erreurAutreEnAttente": "Du hast bereits eine Reservierung mit ausstehender Zahlung für einen anderen Platz oder eine andere Uhrzeit. Die Reservierung wird spätestens in 15 Minuten automatisch freigegeben.",
+      "erreurAutreTable": "Du hast eine Reservierung mit ausstehender Zahlung: {{casino}}, {{table}}, Platz {{place}} · {{heure}}. Setze sie an diesem Tisch fort, oder warte bis {{fin}}, um eine neue zu machen."
     }
   },
   "statut": {
@@ -374,7 +376,8 @@
     "langue": "Sprache"
   },
   "introuvable": {
-    "titre": "Seite nicht gefunden."
+    "titre": "Seite nicht gefunden.",
+    "texte": "Diese Seite existiert nicht oder nicht mehr."
   },
   "erreur": {
     "message": "Etwas ist schiefgegangen.",

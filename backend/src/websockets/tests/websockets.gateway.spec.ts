@@ -21,7 +21,7 @@ import { IS_PUBLIC_KEY } from '../../auth/utils/public.decorator';
 import { ROLES_KEY } from '../../auth/utils/roles.decorator';
 import type { VerifiedSession } from '../../auth/utils/verified.session';
 import type { AppServer, AppSocket } from '../utils/websockets.types';
-import { userRoom } from '../utils/rooms';
+import { lobbyRoom, userRoom } from '../utils/rooms';
 import type { TablesService } from '../../tables/tables.service';
 import type { WsStaffAccessService } from '../websockets.staff-access.service';
 import { Role } from '../../generated/prisma/client'; // value import: we use Role.USER
@@ -32,7 +32,8 @@ import { Role } from '../../generated/prisma/client'; // value import: we use Ro
  *    connection is refused with ONE generic error, the cause is only in the server logs,
  *    and the token never appears in any log;
  *  - a refused or failed handshake never calls next() twice (the missing `return` bug);
- *  - an accepted socket carries { id, role, exp } and joins user:<id>;
+ *  - an accepted socket carries { id, role, exp } and joins user:<id> and the lobby
+ *    (TSK-101), in one join;
  *  - the server disconnects the socket (closing the transport) when the JWT expires,
  *    and cleans the timer when the socket leaves first;
  *  - Nest does not await handleConnection, so it must never reject.
@@ -54,7 +55,7 @@ interface FakeSocket {
   };
   data: { user?: VerifiedSession; expiryTimer?: NodeJS.Timeout };
   connected: boolean;
-  join: jest.Mock<(room: string) => Promise<void> | void>;
+  join: jest.Mock<(rooms: string | string[]) => Promise<void> | void>;
   disconnect: jest.Mock<(close?: boolean) => void>;
   emit: jest.Mock<(event: string, ...args: unknown[]) => boolean>;
 }
@@ -69,7 +70,7 @@ const makeSocket = (
     handshake: { headers, address: '198.51.100.9' },
     data: user ? { user } : {},
     connected: true,
-    join: jest.fn<(room: string) => Promise<void> | void>(),
+    join: jest.fn<(rooms: string | string[]) => Promise<void> | void>(),
     disconnect: jest.fn<(close?: boolean) => void>(),
     emit: jest.fn<(event: string, ...args: unknown[]) => boolean>(),
   };
@@ -479,14 +480,16 @@ describe('WebsocketsGateway', () => {
       jest.useFakeTimers({ now: new Date('2026-01-01T00:00:00Z') });
     });
 
-    it('joins the personal room user:<id>, exactly once', async () => {
+    it('joins the personal room user:<id> and the lobby, in ONE join', async () => {
       const socket = makeSocket(validHeaders(), sessionFor(3600));
 
       await gateway.handleConnection(asSocket(socket));
 
       expect(socket.join).toHaveBeenCalledTimes(1);
-      expect(socket.join).toHaveBeenCalledWith('user:u1');
+      const [rooms] = socket.join.mock.calls[0];
+      expect([rooms].flat().sort()).toEqual(['lobby', 'user:u1']);
       expect(userRoom('u1')).toBe('user:u1');
+      expect(lobbyRoom()).toBe('lobby');
     });
 
     it('does not disconnect a valid session before its exp, and disconnects it exactly at exp', async () => {

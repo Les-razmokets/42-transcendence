@@ -5,7 +5,7 @@ export type Session = {
     user: MyProfileWithMemberships | null;
     load: boolean;
     sortieVolontaire: boolean;
-    connect: () => Promise<MyProfileWithMemberships>;
+    connect: () => Promise<MyProfileWithMemberships | null>;
     disconnect: () => Promise<void>;
 };
 
