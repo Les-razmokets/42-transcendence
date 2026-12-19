@@ -12,7 +12,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
-import { MeResponse, MeResponseInput, meResponseSchema, myProfileUserSchema } from '@transcendence/shared';
+import { MeResponseInput, meResponseSchema, myProfileUserSchema } from '@transcendence/shared';
 import { UsersCreationDto } from '../users/dto/users.dto';
 import { Public } from './utils/public.decorator';
 import { LoginDto } from './dto/login.dto';
