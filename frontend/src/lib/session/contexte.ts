@@ -4,7 +4,7 @@ import type { MyProfileWithMemberships } from "@transcendence/shared";
 export type Session = {
     user: MyProfileWithMemberships | null;
     load: boolean;
-    connect: () => Promise<void>;
+    connect: () => Promise<MyProfileWithMemberships | null>;
     disconnect: () => Promise<void>;
 };
 

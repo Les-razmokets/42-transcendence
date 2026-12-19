@@ -36,7 +36,10 @@ export function SignupFortyTwoPage() {
 		setEnvoi(true);
 		try{
 			await completerInscription42(dateNaissance);
-			await connect();
+			if (await connect() === null) {
+				setErreurServeur(t('inscription.erreurServeur'));
+				return;
+			}
 			navigate('/', { replace: true });
 		}
 		catch (err) {

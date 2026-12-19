@@ -16,6 +16,7 @@ import { useTableEnDirect } from './useTableEnDirect';
 import type { loadTable } from './loader';
 import styles from './TablePage.module.css';
 import { ApiError } from '@/lib/api';
+import { NotFoundPage } from '../erreur/NotFoundPage';
 
 type Etape = 'choix' | 'descente' | 'assis';
 
@@ -51,10 +52,13 @@ export function TablePage() {
     const [erreur, setErreur] = useState<string | null>(null);
     const [placePerdue, setPlacePerdue] = useState(false);
 	const {casinoId = '', tableId = ''} = useParams();
-	const direct = useTableEnDirect(casinoId, tableId, donnees?.table ?? null);
+    const tableInitiale = donnees && donnees !== 'introuvable' ? donnees.table : null;
+	const direct = useTableEnDirect(casinoId, tableId, tableInitiale);
 
     if (!user)
         return null;
+    if (donnees === 'introuvable')
+        return <NotFoundPage />;
     if (!donnees)
         return <Notification variante="erreur">{t('table.erreurChargement')}</Notification>;
 

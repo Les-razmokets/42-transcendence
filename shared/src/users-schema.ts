@@ -52,6 +52,14 @@ export const myProfileWithMembershipsSchema = myProfileUserSchema.extend({
 export type MyProfileWithMemberships = z.infer<typeof myProfileWithMembershipsSchema>;
 export type MyProfileWithMembershipsInput = z.input<typeof myProfileWithMembershipsSchema>;
 
+// Response schema for the GET session, nullable so it doesn't create unnecessary 401 unauthorized
+export const meResponseSchema = z.object({
+  user: myProfileWithMembershipsSchema.nullable(),
+});
+
+export type MeResponse = z.infer<typeof meResponseSchema>;
+export type MeResponseInput = z.input<typeof meResponseSchema>;
+
 // response schema when an admin wants to GET a user.
 export const adminUserSchema = z.object({
   id: z.string(),
