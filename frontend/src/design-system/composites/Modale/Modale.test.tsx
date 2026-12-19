@@ -137,6 +137,54 @@ describe('Modale', () => {
     });
   });
 
+  describe('fermable', () => {
+    it("par défaut, Échap n'est pas empêché", () => {
+      renderModale();
+
+      const nonEmpeche = fireEvent(dialog(), new Event('cancel', { cancelable: true }));
+
+      expect(nonEmpeche).toBe(true);
+    });
+
+    it('fermable={false} : Échap est empêché', () => {
+      renderModale({ fermable: false });
+
+      const nonEmpeche = fireEvent(dialog(), new Event('cancel', { cancelable: true }));
+
+      expect(nonEmpeche).toBe(false);
+    });
+
+    it('fermable={false} : si le navigateur ferme quand même, elle se rouvre sans appeler onClose', () => {
+      const auFermer = vi.fn();
+      renderModale({ fermable: false, onClose: auFermer });
+
+      (dialog() as HTMLDialogElement).close();
+
+      expect(auFermer).not.toHaveBeenCalled();
+      expect(showModal).toHaveBeenCalledTimes(2);
+      expect(dialog()).toHaveAttribute('open');
+    });
+
+    it("fermable={false} : le clic sur le voile n'appelle pas onClose", async () => {
+      const auFermer = vi.fn();
+      renderModale({ fermable: false, onClose: auFermer });
+
+      await userEvent.click(dialog());
+
+      expect(auFermer).not.toHaveBeenCalled();
+    });
+
+    it('redevient fermable quand la prop repasse à true', async () => {
+      const auFermer = vi.fn();
+      const { rerender } = renderModale({ fermable: false, onClose: auFermer });
+
+      rerender(<Modale open fermable onClose={auFermer} title="Titre">contenu</Modale>);
+      await userEvent.click(dialog());
+
+      expect(auFermer).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('contenu', () => {
     it('a le style de modale', () => {
       renderModale();

@@ -103,7 +103,7 @@ docker compose exec vault-agent-grafana cat /tmpfs/admin_password
 | `make test` | Run the backend and frontend tests |
 | `make vault-secrets` | Store the external secrets (Stripe and 42) in Vault |
 | `make backup` | Save the database |
-| `make restore file=backups/<name>.bak` | Restore a backup. After `make re`, always give the file: the latest backup is empty. |
+| `make restore` | Restore the latest backup, or another one with `file=backups/<name>.bak` |
 | `make re` | Restart from zero. This deletes the database. |
 
 ## Team Information
