@@ -58,7 +58,7 @@ function back(reponses: { table?: unknown; casino?: unknown }) {
 }
 
 function renderTable() {
-  const session: Session = { user: joueur, load: false, connect: vi.fn(), disconnect: vi.fn() };
+  const session: Session = { user: joueur, load: false, sortieVolontaire: false, connect: vi.fn(), disconnect: vi.fn() };
   const router = createMemoryRouter(
     [
       { path: '/casinos/:casinoId/tables/:tableId', element: <TablePage />, loader: loadTable },

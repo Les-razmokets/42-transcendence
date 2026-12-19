@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
+  TABLE_VIDE,
+  BLINDE_MAX,
   enCentimes,
   enFrancs,
   placesMax,
@@ -143,4 +145,13 @@ describe('versChamps', () => {
 		maxSeats: 8,
 	  });
 	});
+	it('refuse une blinde au-dessus du maximum', () => {
+		const e = validerTable({ ...TABLE_VIDE, nom: 'T', petiteBlinde: '1', grosseBlinde: String(BLINDE_MAX + 1) });
+		expect(e.grosseBlinde).toBe('admin.ecranTables.erreurBlindeTropGrande');
+	  });
+
+	  it("refuse un montant d'argent qui ne tient pas en base", () => {
+		expect(enCentimes('99999999999')).toBeNull();
+		expect(enCentimes('1000000')).toBe(100000000);   // 1 million de francs : accepte
+	  });
   });

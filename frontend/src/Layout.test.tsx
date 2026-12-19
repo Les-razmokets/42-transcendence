@@ -25,6 +25,7 @@ function renderLayout(user: MyProfileWithMemberships | null) {
   const valeur: Session = {
     user,
     load: false,
+    sortieVolontaire: false,
     connect: vi.fn(),
     disconnect: vi.fn(),
   };
