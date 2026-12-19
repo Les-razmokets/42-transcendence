@@ -306,6 +306,7 @@ Le projet n'utilise pas de framework CSS (Tailwind, Bootstrap…). Le design sys
 - **Variables CSS** : `--famille-variante`, en français (`--fond-surface`, `--rayon-l`, `--conteneur-m`). Les tailles vont toujours dans l'ordre `xs`, `s`, `m`, `l`, `xl`.
 - **Classes globales** : un préfixe par famille (`typo-*`, `conteneur-*`). Elles sont déclarées dans `tokens.css`, et nulle part ailleurs.
 - **Classes des modules CSS** : camelCase en français, et elles décrivent le rôle, pas l'apparence (`.panneau`, `.montant`, pas `.boiteBleue`).
+- **Props des composants** : `taille` règle la dimension, toujours avec `'xs' | 's' | 'm' | 'l' | 'xl'` (valeurs prises dans `tokens.css`) ; `variante` règle le style (couleur, épaisseur), jamais la taille. Exemple : `<Avatar taille="l" />`, `<Bouton variante="secondaire" />`. On n'ajoute une taille à un composant que si l'interface en a besoin, comme Bootstrap (`btn-sm` existe, `card-sm` non).
 
 #### Tailles d'écran
 
