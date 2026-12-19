@@ -40,7 +40,10 @@ export function LoginPage() {
 		setEnCours(true);
 		try {
 			await login(email, password);
-			await connect();
+			if (await connect() === null) {
+				setError(t('connexion.erreurGenerique'));
+				return;
+			}
 			navigate(destination, { replace: true});
 		} catch(err) {
 			if (err instanceof ApiError && err.status === 401)

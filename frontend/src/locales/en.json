@@ -375,7 +375,8 @@
     "langue": "Language"
   },
   "introuvable": {
-    "titre": "Page not found."
+    "titre": "Page not found.",
+    "texte": "This page doesn't exist or no longer exists."
   },
   "erreur": {
     "message": "Something went wrong.",

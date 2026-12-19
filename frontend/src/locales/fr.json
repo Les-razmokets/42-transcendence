@@ -375,7 +375,8 @@
     "langue": "Langue"
   },
   "introuvable": {
-    "titre": "Page introuvable."
+    "titre": "Page introuvable.",
+    "texte": "Cette page n'existe pas ou n'existe plus."
   },
   "erreur": {
     "message": "Un problème est survenu.",
