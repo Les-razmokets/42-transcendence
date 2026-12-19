@@ -5,12 +5,14 @@
  *  1. The browser opens wss://<host>/socket.io/ (nginx forwards it here, see infra/nginx/default.conf).
  *  2. The handshake middleware (afterInit) checks the Origin and the session cookie
  *     BEFORE the connection exists. Refused = the client gets a `connect_error`.
- *  3. Accepted: handleConnection joins the personal room `user:<id>` and schedules
- *     a disconnection for the moment the JWT expires.
+ *  3. Accepted: handleConnection joins the personal room `user:<id>` and the
+ *     `lobby` room, and schedules a disconnection for the moment the JWT expires.
+ *     Both are joined by the server at connect, so they come back by themselves
+ *     after a reconnect.
  *
- *  4. The client then joins rooms explicitly: table:join / staff:join (and leaves
- *     them with table:leave / staff:leave). Rooms are lost on reconnect: the front
- *     must join again on every `connect`.
+ *  4. The client then joins the other rooms explicitly: table:join / staff:join
+ *     (and leaves them with table:leave / staff:leave). Those are lost on
+ *     reconnect: the front must join them again on every `connect`.
  *
  * Security model: authentication is done ONCE, at the handshake. The HTTP guards
  * (AuthGuard, RolesGuard) let WebSocket messages through on purpose, so every
@@ -56,7 +58,7 @@ import { SessionService } from '../auth/session.service';
 import { parse } from 'cookie';
 import { COOKIE_NAME } from '../auth/utils/cookie';
 import type { AppServer, AppSocket } from './utils/websockets.types';
-import { casinoStaffRoom, tableRoom, userRoom } from './utils/rooms';
+import { casinoStaffRoom, lobbyRoom, tableRoom, userRoom } from './utils/rooms';
 import { WsLoggingExceptionFilter } from './websockets.logging-exception-filter';
 import {
   Table,
@@ -221,13 +223,16 @@ export class WebsocketsGateway
     this.logger.log(`Client connected: ${client.id}`);
     // Personal room: every tab of the same user joins user:<id>, so
     // this.server.to(userRoom(id)).emit(...) reaches all of them (notifications).
+    // Lobby room: every socket also joins it, so the lobby page gets live table
+    // changes (lobby:table, lobby:table-removed) without a table:join.
     // join() is synchronous with the default in-memory adapter but async with
     // others (e.g. Redis): we await it, and a failure must not stay silent.
     try {
-      await client.join(userRoom(client.data.user.id));
+      await client.join([userRoom(client.data.user.id), lobbyRoom()]);
     } catch (error) {
-      // A socket without its personal room would silently miss its
-      // notifications: better to fail visibly and let the client reconnect.
+      // A socket without its personal room or the lobby would silently miss its
+      // notifications or the lobby updates: better to fail visibly and let the
+      // client reconnect.
       this.logger.error(
         `WS join failed socket=${client.id} user=${client.data.user.id}`,
         error instanceof Error ? error.stack : String(error),

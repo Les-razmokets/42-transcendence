@@ -172,7 +172,12 @@ describe('WebSocket revocation (e2e)', () => {
 
   const record = (s: ClientSocket, ms = SILENCE_MS) => {
     const got: { event: string; args: unknown[] }[] = [];
-    const on = (event: string, ...args: unknown[]) => got.push({ event, args });
+    // TSK-101: every socket is in the lobby room and gets `lobby:*` on every
+    // table change. Not what these tests are about (staff room), so ignored.
+    const on = (event: string, ...args: unknown[]) => {
+      if (event.startsWith('lobby:')) return;
+      got.push({ event, args });
+    };
     s.onAny(on);
     return {
       done: async () => {
