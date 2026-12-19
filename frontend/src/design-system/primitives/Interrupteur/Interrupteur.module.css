@@ -2,7 +2,7 @@
   appearance: none;
   position: relative;
   flex-shrink: 0;
-  width: 48px;
+  width: var(--largeur-interrupteur);
   height: var(--hauteur-interrupteur);
   margin: 0;
   border-radius: var(--rayon-pastille);
@@ -14,10 +14,10 @@
 .interrupteur::before {
   content: '';
   position: absolute;
-  top: 4px;
-  left: 4px;
-  width: 20px;
-  height: 20px;
+  top: var(--espace-4);
+  left: var(--espace-4);
+  width: var(--taille-pouce-interrupteur);
+  height: var(--taille-pouce-interrupteur);
   border-radius: var(--rayon-pastille);
   background: var(--texte-principal);
   transition:

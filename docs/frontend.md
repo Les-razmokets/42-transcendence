@@ -169,7 +169,7 @@ flowchart TD
 Les tokens sont des **variables CSS** déclarées dans [`src/design-system/tokens/tokens.css`](../frontend/src/design-system/tokens/tokens.css). Ils viennent des variables du fichier Figma **« Floor »**, thème « Bandes rétro ».
 
 > [!IMPORTANT]
-> **Figma est la source de vérité.** On ne modifie pas `tokens.css` à la main. Si une valeur change, on la change dans Figma, puis on régénère le fichier.
+> Les couleurs, la typographie et les espacements viennent de Figma. Le design est maintenant figé : `tokens.css` est la référence. Les jetons de mise en page (`--conteneur-*`) ont été ajoutés directement dans le code pour le responsive.
 
 Les tokens sont rangés en **deux niveaux** :
 
@@ -216,10 +216,11 @@ flowchart LR
 | Rayons | `--rayon-` | `m`, `l`, `pastille` |
 | Ombres et lueurs | `--ombre-`, `--lueur-`, `--anneau-focus` | `carte`, `neon` |
 | Tailles | `--hauteur-`, `--icone-` | `bouton`, `filtre`, `champ`, `s`, `m`, `l` |
+| Conteneurs | `--conteneur-` | `xs`, `s`, `m`, `l`, `xl` |
 | Animations | `--duree-`, `--courbe-` | `survol`, `fenetre`, `sortie` |
 
 > [!NOTE]
-> `--point-rupture: 768px` est là **pour information** : une media query ne peut pas lire une variable CSS. Dans les `@media`, écris directement `768px`.
+> Les conteneurs (`--conteneur-*`) et les tailles d'écran sont décrits en [5.5](#55-conventions-css-et-responsive).
 
 ### 5.2 La typographie
 
@@ -284,6 +285,131 @@ flowchart LR
 
 - Une **primitive** est la plus petite brique utile. Elle ne contient pas d'autre composant du design system, sauf `Icone`.
 - Un **composite** assemble plusieurs primitives. Il reste générique : `CarteTable` affiche une table qu'on lui passe en props, il ne va pas la chercher lui-même dans l'API.
+
+### 5.5 Conventions CSS et responsive
+
+Le projet n'utilise pas de framework CSS (Tailwind, Bootstrap…). Le design system suit à la place un **cadre fixe, sur le modèle de Bootstrap et de Material** : des noms de variables réguliers, une échelle de tailles d'écran et une échelle de conteneurs. Personne ne choisit une valeur « au cas par cas ».
+
+#### Correspondances avec Bootstrap et Material
+
+| Chez nous | Équivalent Bootstrap / Material |
+|---|---|
+| Palette `--bleu-500/700/900`, `--creme-*`, `--rouge-*` | Palette tonale de Material (`primary-500`…) |
+| Rôles `--fond-*`, `--texte-*`, `--action-*` | *Color roles* de Material (`surface`, `on-surface`, `primary`) |
+| Classes `typo-titre-1`, `typo-texte-base`… | Classes typographiques de Bootstrap (`.h1`, `.fs-5`) et *type scale* de Material |
+| Échelle `--espace-4` à `--espace-40` | Utilitaires d'espacement de Bootstrap (`p-1` à `p-5`) |
+| Tailles d'écran `xs`, `s`, `m`, `l` | *Breakpoints* `sm`, `md`, `lg` de Bootstrap |
+| Classes `.conteneur` + `.conteneur-xs` à `.conteneur-xl` | `.container-sm` à `.container-xl` de Bootstrap |
+
+#### Nommage
+
+- **Variables CSS** : `--famille-variante`, en français (`--fond-surface`, `--rayon-l`, `--conteneur-m`). Les tailles vont toujours dans l'ordre `xs`, `s`, `m`, `l`, `xl`.
+- **Classes globales** : un préfixe par famille (`typo-*`, `conteneur-*`). Elles sont déclarées dans `tokens.css`, et nulle part ailleurs.
+- **Classes des modules CSS** : camelCase en français, et elles décrivent le rôle, pas l'apparence (`.panneau`, `.montant`, pas `.boiteBleue`).
+
+#### Tailles d'écran
+
+Comme le reste de l'app est pensé « desktop d'abord », les media queries utilisent `max-width` : on écrit le style ordinateur par défaut, puis on l'adapte quand l'écran est plus petit.
+
+| Taille | Largeur | Appareil | Media query à recopier |
+|---|---|---|---|
+| `xs` | < 640 px | téléphone | `@media (max-width: 639px)` |
+| `s` | 640 – 767 px | grand téléphone, petite tablette | `@media (max-width: 767px)` |
+| `m` | 768 – 1023 px | tablette | `@media (max-width: 1023px)` |
+| `l` | ≥ 1024 px | ordinateur | styles par défaut, pas de media query |
+
+> [!WARNING]
+> Une media query **ne peut pas lire une variable CSS** : `@media (max-width: var(--…))` ne marche pas. On recopie donc **exactement** l'une des trois valeurs ci-dessus. Aucune autre valeur n'est permise (pas de `768px`, pas de `1024px`).
+
+```css
+.panneau { flex-direction: row; }
+
+/* tablette et plus petit */
+@media (max-width: 1023px) {
+    .panneau { gap: var(--espace-24); }
+}
+
+/* téléphone */
+@media (max-width: 639px) {
+    .panneau { flex-direction: column; }
+}
+```
+
+#### Conteneurs
+
+Un conteneur centre le contenu et limite sa largeur. On choisit la largeur dans l'échelle au lieu d'écrire un `max-width` en pixels.
+
+| Jeton | Largeur | Pour |
+|---|---|---|
+| `--conteneur-xs` | 440 px | un formulaire seul (connexion) |
+| `--conteneur-s` | 560 px | une page étroite (confirmation, réglages) |
+| `--conteneur-m` | 720 px | une page de contenu (compte, listes admin) |
+| `--conteneur-l` | 920 px | un panneau large (buy-in) |
+| `--conteneur-xl` | 1200 px | une mise en page complète (compte avec menu) |
+
+Il y a deux façons de s'en servir :
+
+```tsx
+// dans le JSX, avec les classes globales
+<main className="conteneur conteneur-m">…</main>
+```
+
+```css
+/* dans un .module.css */
+.page {
+    composes: conteneur conteneur-m from global;
+    padding: var(--espace-40) var(--espace-24);
+}
+
+/* ou seulement le jeton, quand l'élément est positionné autrement */
+.panneau { max-width: var(--conteneur-l); }
+```
+
+`.conteneur` ne met **pas** de marge intérieure, contrairement à Bootstrap : chaque page garde la sienne (`--marge-page`).
+
+#### Tailles des composants
+
+Aucune largeur ni hauteur n'est écrite en pixels dans un composant du design system. Comme pour les couleurs, il y a **deux niveaux** :
+
+1. **Des échelles en `xs`/`s`/`m`/`l`**, comme la palette. On ne les utilise pas directement dans un composant.
+2. **Des tailles de composant** qui pointent vers une échelle, comme les rôles de couleur. Ce sont les seules qu'on écrit dans un `.module.css`.
+
+| Échelle | Valeurs | Pour |
+|---|---|---|
+| `--controle-s/m/l/xl` | 36 / 44 / 48 / 52 px | hauteur des éléments cliquables (44 px = zone tactile minimale) |
+| `--puce-xs/s/m/l` | 12 / 20 / 24 / 28 px | petits ronds dans un contrôle (radio, interrupteur, slider) |
+| `--icone-s/m/l` | 16 / 20 / 24 px | icônes |
+| `--trait-s` | 4 px | barres épaisses (onglet actif, bandes, piste du slider) |
+
+| Taille de composant | Pointe vers |
+|---|---|
+| `--hauteur-filtre`, `--hauteur-bouton-icone`, `--hauteur-bouton`, `--hauteur-ligne`, `--hauteur-champ` | `--controle-s`, `-m`, `-l`, `-l`, `-xl` |
+| `--hauteur-interrupteur`, `--largeur-interrupteur`, `--taille-pouce-interrupteur` | `--puce-l`, `--controle-l`, `--puce-s` |
+| `--taille-curseur`, `--taille-radio`, `--taille-point-radio` | `--puce-l`, `--puce-m`, `--puce-xs` |
+| `--avatar-m`, `--avatar-l` | `--controle-m`, 64 px |
+| `--largeur-menu`, `--hauteur-menu-max`, `--largeur-navigation` | 264, 288 et 296 px |
+
+```css
+/* ❌ */ .interrupteur { width: 48px; }
+/* ✅ */ .interrupteur { width: var(--largeur-interrupteur); }
+```
+
+Seules les épaisseurs de 1 ou 2 px (bordures, traits fins) restent écrites telles quelles.
+
+#### Jetons responsives
+
+Une variable CSS ne peut pas être lue *dans* un `@media`, mais elle peut y être **redéfinie**. C'est ce que fait la fin de `tokens.css` : sur téléphone (`xs`), `--marge-page`, `--espace-panneau` et les grands titres (`typo-titre-1`, `typo-affiche-titre`, `typo-logo-xl`) prennent des valeurs plus petites. Un composant qui utilise ces jetons s'adapte donc tout seul, sans media query dans son propre fichier.
+
+```css
+.panneau { padding: var(--espace-panneau); } /* 32 px sur ordinateur, 24 px sur téléphone */
+```
+
+#### Le test qui garde le cadre
+
+[`responsive.test.ts`](../frontend/src/design-system/tokens/responsive.test.ts) parcourt tous les fichiers CSS et échoue si :
+- une media query utilise une autre valeur que 639, 767 ou 1023 px ;
+- une largeur de contenu (`max-width` de plus de 400 px) est écrite en pixels au lieu d'utiliser un `--conteneur-*` ;
+- un composant du design system écrit une taille en `px` ou en `rem` au lieu d'utiliser un jeton.
 
 ---
 
