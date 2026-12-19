@@ -9,9 +9,10 @@ import {
   Req,
   Res,
   Logger,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
-import { myProfileUserSchema } from '@transcendence/shared';
+import { MeResponse, MeResponseInput, meResponseSchema, myProfileUserSchema } from '@transcendence/shared';
 import { UsersCreationDto } from '../users/dto/users.dto';
 import { Public } from './utils/public.decorator';
 import { LoginDto } from './dto/login.dto';
@@ -36,6 +37,7 @@ import { SessionService } from './session.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { DOMAIN_EVENTS, SessionEndedEvent } from '../common/domain-events';
 import { VerifiedSession } from './utils/verified.session';
+import { UsersService } from '../users/users.service';
 
 @Controller(AUTH_ROUTE)
 export class AuthController {
@@ -47,6 +49,7 @@ export class AuthController {
     private readonly fortyTwoClient: FortyTwoClientService,
     private readonly session: SessionService,
     private readonly events: EventEmitter2,
+    private readonly users: UsersService,
   ) {}
 
   // Register endpoint with custom response schema.
@@ -107,6 +110,26 @@ export class AuthController {
     const { maxAge: _maxAge, ...clearOptions } = cookieOptions(this.config); // same name/path/sameSite/secure, no maxAge
     // Clear the authentication cookie from the client browser
     res.clearCookie(COOKIE_NAME, clearOptions);
+  }
+
+  @Public()
+  @SerializeOptions({ schema: meResponseSchema })
+  @Get('session')
+  async checkSession(
+    @Req() req: Request,
+  ): Promise<MeResponseInput> {
+    const token = req.cookies?.[COOKIE_NAME];
+    if (!token)
+      return { user: null };
+    try {
+      const session = await this.session.verify(token);
+      const user = await this.users.me(session.id);
+      return { user: user };
+    } catch (error) {
+      if (error instanceof UnauthorizedException)
+        return { user: null };
+      throw error;
+    }
   }
 
   // 42 OAuth, step 1: sends the browser to the 42 authorization page.
