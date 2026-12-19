@@ -210,6 +210,7 @@
       "annuler": "Cancel",
       "erreurNom": "Enter a name.",
       "erreurBlinde": "Invalid amount (at least 0.01 CHF, at most two decimal places).",
+      "erreurBlindeTropGrande": "Too high: {{maxBlinde}} francs maximum.",
       "erreurGrosseBlinde": "The big blind must be at least equal to the small blind.",
       "erreurPlaces": "Between 2 and {{max}} seats.",
       "erreurChargement": "Couldn't load the tables.",

@@ -6,6 +6,7 @@ import { Modale } from '@/design-system/composites/Modale';
 import type { ConfigTable } from './api';
 import { cleErreurTable, type ActionTable } from './errors';
 import {
+	BLINDE_MAX,
 	placesMax,
 	validerTable,
 	versConfigTable,
@@ -43,7 +44,7 @@ export function FormulaireTable(props: FormulaireTableProps) {
 	}
 
 	function message(cle?: string) {
-		return cle ? t(cle, {max}) : undefined;
+		return cle ? t(cle, {max, maxBlinde: BLINDE_MAX}) : undefined;
 	}
 
 	async function envoyer(ev: SubmitEvent<HTMLFormElement>) {
