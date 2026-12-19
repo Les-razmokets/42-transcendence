@@ -48,7 +48,6 @@ export function LoginPage() {
 		try {
 			await login(email, password);
 			const moi = await connect();
-			navigate(destination(moi), {replace: true});
 			if (moi === null) {
 				setError(t('connexion.erreurGenerique'));
 				return;

@@ -14,6 +14,7 @@ export type ErreursTable = Partial<Record<keyof ChampsTable, string>>;
 export const PLACES_MIN = 2;
 
 const CENTIMES_MAX = 2_147_483_647;
+//pour rester en dessous de la limite max par paiement de stripe (999'999,99)
 export const BLINDE_MAX = 6000;
 
 export function placesMax(variante: PokerVariant): number {

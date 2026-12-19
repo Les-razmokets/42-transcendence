@@ -127,6 +127,18 @@ describe('LoginPage', () => {
     expect(screen.queryByText('Page lobby')).not.toBeInTheDocument();
   });
 
+
+  it("affiche l'erreur générique si la session est vide après le login", async () => {
+    vi.mocked(login).mockResolvedValue(joueur);
+    connect.mockResolvedValue(null);
+    renderLogin();
+
+    await remplirEtEnvoyer('joueur@exemple.ch', 'MotDePasse1!');
+
+    expect(await screen.findByText('Une erreur est survenue, réessaie plus tard.')).toBeInTheDocument();
+    expect(screen.queryByText('Page lobby')).not.toBeInTheDocument();
+  });
+
   it("n'enregistre rien dans la session si le login échoue", async () => {
     vi.mocked(login).mockRejectedValue(new ApiError(401, 'Invalid credentials'));
     renderLogin();
@@ -205,6 +217,16 @@ describe('LoginPage', () => {
 
       expect(await screen.findByText('Page compte')).toBeInTheDocument();
       expect(screen.queryByText('Page admin')).not.toBeInTheDocument();
+    });
+
+    it("le personnel arrive sur l'admin meme si SafeRoute l'a renvoye depuis le lobby", async () => {
+      vi.mocked(login).mockResolvedValue(joueur);
+      connect.mockResolvedValue(floor);
+      renderLogin({ from: '/' });
+
+      await remplirEtEnvoyer('joueur@exemple.ch', 'MotDePasse1!');
+
+      expect(await screen.findByText('Page admin')).toBeInTheDocument();
     });
   });
 

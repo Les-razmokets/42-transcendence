@@ -42,7 +42,7 @@ const joueur: MyProfileWithMemberships = {
 };
 
 let utilisateur: MyProfileWithMemberships | null = null;
-const session = (): Session => ({ user: utilisateur, load: false, connect: vi.fn(), disconnect: vi.fn() });
+const session = (): Session => ({ user: utilisateur, load: false, sortieVolontaire: false, connect: vi.fn(), disconnect: vi.fn() });
 
 vi.mock('@/lib/session/contexte', async (original) => ({
   ...(await original<typeof import('@/lib/session/contexte')>()),

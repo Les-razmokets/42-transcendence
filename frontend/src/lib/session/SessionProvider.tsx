@@ -82,11 +82,8 @@ export function SessionProvider({ children }: {children: ReactNode}) {
 	},[connecte]);
 
 	const connect = useCallback(async () => {
-		const u = await recupererSession();
-		setSortieVolontaire(false);
-		setUser(u);
-		return u;
 		const session = await recupererSession();
+		setSortieVolontaire(false);
 		setUser(session);
 		return session;
 	}, []);

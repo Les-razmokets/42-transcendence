@@ -38,6 +38,7 @@ function renderSafeRoute(session: Partial<Session>, url = '/') {
   const valeur: Session = {
     user: null,
     load: false,
+    sortieVolontaire: false,
     connect: vi.fn(),
     disconnect: vi.fn(),
     ...session,
@@ -90,6 +91,13 @@ describe('SafeRoute', () => {
     renderSafeRoute({ user: null }, '/');
 
     expect(screen.getByText('from : /')).toBeInTheDocument();
+  });
+
+  it("ne transmet pas from après une déconnexion volontaire", () => {
+    renderSafeRoute({ user: null, sortieVolontaire: true }, '/account');
+
+    expect(screen.getByText('Page login')).toBeInTheDocument();
+    expect(screen.getByText('from : aucun')).toBeInTheDocument();
   });
 
   it("n'affiche rien et ne redirige pas tant que la session charge", () => {

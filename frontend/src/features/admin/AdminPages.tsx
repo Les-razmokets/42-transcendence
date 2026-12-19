@@ -24,7 +24,6 @@ export function AdminHomePage() {
 								<Badge variante={m.role === 'OWNER' ? 'info' : 'neutre'}>
 									{t(`admin.membres.role.${m.role}`)}
 								</Badge>
-								{m.casinoName} · {t(`admin.membres.role.${m.role}`)}
 							</Link>
 						</li>
 					))}
