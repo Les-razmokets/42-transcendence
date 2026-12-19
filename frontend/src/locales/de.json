@@ -374,7 +374,8 @@
     "langue": "Sprache"
   },
   "introuvable": {
-    "titre": "Seite nicht gefunden."
+    "titre": "Seite nicht gefunden.",
+    "texte": "Diese Seite existiert nicht oder nicht mehr."
   },
   "erreur": {
     "message": "Etwas ist schiefgegangen.",
