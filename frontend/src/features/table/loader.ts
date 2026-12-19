@@ -12,7 +12,7 @@ export async function loadTable({ params }: LoaderFunctionArgs) {
         const [table, casino] = await Promise.all([getTable(casinoId, tableId), getCasino(casinoId)]);
         return { table, casino };
     } catch (error) {
-        if (error instanceof ApiError && error.status === 404 || error.status === 400)
+        if (error instanceof ApiError && (error.status === 404 || error.status === 400))
             return 'introuvable';
         return null;
     }
