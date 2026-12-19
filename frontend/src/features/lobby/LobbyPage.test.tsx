@@ -353,6 +353,33 @@ describe('LobbyPage en direct (TSK-101)', () => {
       await waitFor(() => expect(cartes()).toHaveLength(2));
     });
 
+    it('un chargement raté puis un connect réussi : l’erreur disparaît et les tables s’affichent', async () => {
+      vi.mocked(getCasinos).mockRejectedValue(new Error('réseau'));
+      vi.mocked(getTables).mockResolvedValue(tables);
+      renderLobby();
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+
+      vi.mocked(getCasinos).mockResolvedValue([casino]);
+      await envoyer('connect');
+
+      await waitFor(() => expect(cartes()).toHaveLength(3));
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('un rechargement raté après un premier succès affiche l’erreur, le suivant réussi la retire', async () => {
+      await lobbyCharge();
+
+      vi.mocked(getCasinos).mockRejectedValue(new Error('réseau'));
+      await envoyer('connect');
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+
+      vi.mocked(getCasinos).mockResolvedValue([casino]);
+      await envoyer(WS_EVENTS.CASINO_DAY_RESET);
+
+      await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+      expect(cartes()).toHaveLength(3);
+    });
+
     it('au démontage, retire tous ses écouteurs', async () => {
       const vue = await lobbyCharge();
       vue.unmount();

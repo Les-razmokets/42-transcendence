@@ -32,6 +32,7 @@ export function LobbyPage() {
             casinosRef.current = carteCasinos;
             setTables(listeTables.filter((table) => table.status === 'OPEN'));
             setCasinos(carteCasinos);
+            setError(false);
         } catch {
             if (!annule)
 				setError(true);

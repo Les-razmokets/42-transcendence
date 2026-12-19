@@ -45,8 +45,9 @@ export class TablesService {
     this.assertValidBlinds(dto.smallBlind, dto.bigBlind);
     this.assertValidSeats(dto.variant, dto.maxSeats);
 
+    let table: Prisma.PokerTableGetPayload<{ include: typeof tableWithSeats }>;
     try {
-      const table = await this.prismaService.pokerTable.create({
+      table = await this.prismaService.pokerTable.create({
         data: {
           ...dto,
           seats: {
@@ -60,10 +61,6 @@ export class TablesService {
         },
         include: tableWithSeats,
       });
-      const [withReserved] = await withReservedSeats(this.prismaService, [
-        table,
-      ]);
-      return withReserved;
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -73,6 +70,11 @@ export class TablesService {
       }
       throw error;
     }
+    const [withReserved] = await withReservedSeats(this.prismaService, [
+      table,
+    ]);
+    this.emitTableChanged(casinoId, table.id);
+    return withReserved;
   }
 
   async findById(casinoId: string, id: string) {

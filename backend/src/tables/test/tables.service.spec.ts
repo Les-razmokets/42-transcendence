@@ -164,6 +164,37 @@ describe('TablesService', () => {
 
       await expect(service.create(casinoId, makeDto())).rejects.toBe(error);
     });
+
+    it('émet TABLE_CHANGED avec l’id de la table créée (lobby et staff en direct)', async () => {
+      prismaMock.pokerTable.create.mockResolvedValue({
+        id: 'table-1',
+        seats: [],
+      });
+
+      await service.create(casinoId, makeDto());
+
+      expect(eventsMock.emit).toHaveBeenCalledTimes(1);
+      expect(eventsMock.emit).toHaveBeenCalledWith(
+        DOMAIN_EVENTS.TABLE_CHANGED,
+        { casinoId, tableId: 'table-1' },
+      );
+    });
+
+    it('n’émet rien si la création échoue', async () => {
+      prismaMock.pokerTable.create.mockRejectedValue(makePrismaError('P2003'));
+
+      await expect(service.create(casinoId, makeDto())).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      expect(eventsMock.emit).not.toHaveBeenCalled();
+    });
+
+    it('n’émet rien si les blinds sont refusées', async () => {
+      await expect(
+        service.create(casinoId, makeDto({ smallBlind: 10, bigBlind: 5 })),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(eventsMock.emit).not.toHaveBeenCalled();
+    });
   });
 
   describe('findById', () => {
