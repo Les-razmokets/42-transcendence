@@ -17,10 +17,10 @@ export function LigneMenu(props: LigneMenuProps) {
 
     const contenu: ReactNode = (
         <>
-        <Icone nom={icone} taille={20}/>
+        <Icone nom={icone} taille={'m'}/>
         <span className={`${styles.libelle} typo-texte-fort`}>{libelle}</span>
         {chevron && (<span className={styles.chevron}>
-            <Icone nom='chevron-droit' taille={16}/>
+            <Icone nom='chevron-droit' taille={'s'}/>
         </span>
         )}
         </>

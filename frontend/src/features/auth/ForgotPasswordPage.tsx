@@ -9,7 +9,7 @@ export function ForgotPasswordPage() {
     return (
         <div className={styles.page}>
             <div className={styles.formulaire}>
-                <Logo variante="xl"/>
+                <Logo taille="xl"/>
                 <Bandes variante="epaisse"/>
 
                 <div className={styles.entete}>

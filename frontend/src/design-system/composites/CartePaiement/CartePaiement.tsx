@@ -29,7 +29,7 @@ export function CartePaiement(props: CartePaiementProps) {
             {byDefault && libelleDefault && <Badge variante="info">{libelleDefault}</Badge>}
 
             <span className={styles.chevron}>
-                <Icone nom="chevron-droit" taille={16} />
+                <Icone nom="chevron-droit" taille={'s'} />
             </span>
         </button>
     )

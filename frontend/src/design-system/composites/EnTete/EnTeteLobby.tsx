@@ -14,8 +14,8 @@ export function EnTeteLobby(props: EnTeteLobbyProps) {
         {...props}
         left={
             <>
-                <Link to="/" className={`${styles.linkLogo} ${styles.mobile}`}><Logo variante="m"/></Link>
-                <Link to="/" className={`${styles.linkLogo} ${styles.desktop}`}><Logo variante="l"/></Link>
+                <Link to="/" className={`${styles.linkLogo} ${styles.mobile}`}><Logo taille="m"/></Link>
+                <Link to="/" className={`${styles.linkLogo} ${styles.desktop}`}><Logo taille="l"/></Link>
             </>
         }
         />

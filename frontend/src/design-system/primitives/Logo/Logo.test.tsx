@@ -26,8 +26,8 @@ describe('Logo', () => {
     ['m', 'typo-logo-m'],
     ['l', 'typo-logo-l'],
     ['xl', 'typo-logo-xl'],
-  ] as const)('applique la typo de la variante %s', (variante, classe) => {
-    render(<Logo variante={variante} />);
+  ] as const)('applique la typo de la taille %s', (taille, classe) => {
+    render(<Logo taille={taille} />);
 
     expect(screen.getByText('FLOOR')).toHaveClass(classe);
   });

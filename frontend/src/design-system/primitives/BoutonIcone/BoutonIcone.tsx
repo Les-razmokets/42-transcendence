@@ -15,7 +15,7 @@ export function BoutonIcone(props: BoutonIconeProps) {
       {...reste}
       aria-label={libelle}
       className={`${styles.boutonIcone} ${className ?? ''}`}>
-      <Icone nom={icone} taille={20}/>
+      <Icone nom={icone} taille={'m'}/>
     </button>
   );
 }

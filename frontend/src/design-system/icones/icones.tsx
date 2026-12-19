@@ -1,16 +1,16 @@
 import { icones, type NomIcone } from "./icones.data";
+import styles from './Icone.module.css';
 
 type IconProps = {
     nom: NomIcone,
-    taille?: 16 | 20 | 24,
+    taille?: 's' | 'm' | 'l',
     libelle?: string,
 };
 
-export function Icone({nom, taille = 24, libelle } : IconProps) {
+export function Icone({nom, taille = 'l', libelle } : IconProps) {
     return (
         <svg
-        width={taille}
-        height={taille}
+        className={styles[taille]}
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"

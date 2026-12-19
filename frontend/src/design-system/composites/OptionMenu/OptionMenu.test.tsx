@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { OptionMenu } from './OptionMenu';
 import styles from './OptionMenu.module.css';
+import iconeStyles from '@/design-system/icones/Icone.module.css';
 
 // Parent minimal : garde l'option choisie dans un état, comme le fera MenuDeroulant
 function ListeCasinos() {
@@ -64,10 +65,10 @@ describe('OptionMenu', () => {
       expect(container.querySelector('svg')).toBeNull();
     });
 
-    it('affiche la coche en 16px quand selected', () => {
+    it('affiche la coche en taille s quand selected', () => {
       const { container } = render(<OptionMenu selected>Casino de Montreux</OptionMenu>);
 
-      expect(container.querySelector('svg')).toHaveAttribute('width', '16');
+      expect(container.querySelector('svg')).toHaveClass(iconeStyles.s);
     });
 
     it('cache la coche décorative : le nom vient du libellé seul', () => {

@@ -29,7 +29,7 @@
   background: var(--action-principal);
 }
 .interrupteur:checked::before {
-  transform: translateX(20px);
+  transform: translateX(calc(var(--largeur-interrupteur) - var(--taille-pouce-interrupteur) - 2 * var(--espace-4)));
   background: var(--fond-page);
 }
 

@@ -67,7 +67,7 @@ export function LoginPage() {
 				<SelecteurLangue/>
 			</div>
 			<form className={styles.formulaire} onSubmit={envoyer} noValidate>
-				<Logo variante="xl"/>
+				<Logo taille="xl"/>
 				<Bandes variante="epaisse"/>
 
 				<div className={styles.entete}>

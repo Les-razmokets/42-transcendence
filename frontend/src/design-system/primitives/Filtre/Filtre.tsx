@@ -19,7 +19,7 @@ export function Filtre(props: FiltreProps) {
             className={`${styles.filtre} ${actif ? styles.actif : ''} typo-libelle ${className ?? ''}`}
         >
             {children}
-            {chevron && <Icone nom={ouvert ? "chevron-haut" : "chevron-bas"} taille={16}/>}
+            {chevron && <Icone nom={ouvert ? "chevron-haut" : "chevron-bas"} taille={'s'}/>}
         </button>
     );
 };
