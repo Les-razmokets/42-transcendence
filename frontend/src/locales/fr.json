@@ -210,6 +210,7 @@
 		"annuler": "Annuler",
 		"erreurNom": "Indique un nom.",
 		"erreurBlinde": "Montant invalide (un nombre entier de francs, au moins 1).",
+		"erreurBlindeTropGrande": "Trop élevé : {{maxBlinde}} francs au maximum.",
 		"erreurGrosseBlinde": "La grosse blinde doit être au moins égale à la petite.",
 		"erreurPlaces": "Entre 2 et {{max}} places.",
 		"erreurChargement": "Impossible de charger les tables.",

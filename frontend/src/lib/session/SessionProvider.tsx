@@ -11,6 +11,7 @@ const DELAI_MAX = 60 * 1000;
 export function SessionProvider({ children }: {children: ReactNode}) {
     const [user, setUser] = useState<MyProfileWithMemberships | null>(null);
     const [load, setLoad] = useState(true);
+	const [sortieVolontaire, setSortieVolontaire] = useState(false);
 
 	const connecte = user !== null;
 
@@ -82,6 +83,7 @@ export function SessionProvider({ children }: {children: ReactNode}) {
 
 	const connect = useCallback(async () => {
 		const session = await recupererSession();
+		setSortieVolontaire(false);
 		setUser(session);
 		return session;
 	}, []);
@@ -94,12 +96,13 @@ export function SessionProvider({ children }: {children: ReactNode}) {
 			//logout on peut laisser vide ca catch le truc ou faire un console log
 		}
 		finally {
+			setSortieVolontaire(true);
 			setUser(null);
 		}
 	}
 
 	return (
-		<SessionContext.Provider value={{user, load, connect, disconnect}}>
+		<SessionContext.Provider value={{user, load, sortieVolontaire, connect, disconnect}}>
 			{children}
 		</SessionContext.Provider>
 	);
