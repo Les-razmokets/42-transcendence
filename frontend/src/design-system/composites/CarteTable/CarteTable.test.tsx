@@ -116,9 +116,17 @@ describe('VueTable', () => {
     const { container } = render(<VueTable places={troisLibres} />);
     const premiere = container.querySelector<HTMLElement>(`.${styles.place}`)!;
 
-    expect(premiere.style.left).toBe('72.84%');
-    expect(premiere.style.top).toBe('85.14%');
-    expect(premiere.style.transform).toBe('translate(-50%, -50%) rotate(159.1deg)');
+    expect(premiere.style.left).toBe('27.24%');
+    expect(premiere.style.top).toBe('85.18%');
+    expect(premiere.style.transform).toBe('translate(-50%, -50%) rotate(-159.1deg)');
+  });
+
+  it('place 1 en bas à gauche, place 9 en bas à droite', () => {
+    const { container } = render(<VueTable places={troisLibres} />);
+    const places = Array.from(container.querySelectorAll<HTMLElement>(`.${styles.place}`));
+
+    expect(parseFloat(places[0].style.left)).toBeLessThan(50);
+    expect(parseFloat(places[8].style.left)).toBeGreaterThan(50);
   });
 
   it('donne une position différente à chaque place', () => {

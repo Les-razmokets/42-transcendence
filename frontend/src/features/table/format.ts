@@ -1,15 +1,21 @@
 import type { Table } from "@transcendence/shared";
 import type { EtatChaise } from "@/three";
+import { isSeatFree } from "@/lib/places";
 
 export const NOMBRE_PLACES = 9;
 
-export function placesTable(table: Table, choisie: number | null): EtatChaise[] {
+//libre pour ce joueur (ma place est en pending_payement) il doit pouvoir la reprendre
+export function librePourMoi(seat: Table['seats'][number], maPlace: string | null): boolean {
+    return isSeatFree(seat) || (seat.status === 'FREE' && seat.id === maPlace);
+}
+
+export function placesTable(table: Table, choisie: number | null, maPlace: string | null = null): EtatChaise[] {
     //par défaut occupé
     const places = Array<EtatChaise>(NOMBRE_PLACES).fill('occupee');
 
     for (const seat of table.seats) {
         const index = seat.seatNumber - 1;
-        if (index >= 0 && index < NOMBRE_PLACES && seat.status === 'FREE')
+        if (index >= 0 && index < NOMBRE_PLACES && librePourMoi(seat, maPlace))
             places[index] = 'libre';
     }
     if (choisie !== null && places[choisie] === 'libre')
