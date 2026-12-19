@@ -7,16 +7,23 @@ import { SelecteurLangue } from "@/lib/SelecteurLangue";
 import { login } from "./api";
 import styles from "./LoginPage.module.css";
 import { useSession } from "@/lib/session/contexte";
+import type { MyProfileWithMemberships } from "@transcendence/shared";
+import { hasAdminAccess } from "@/features/admin/access";
 
 export function LoginPage() {
 	const { t } = useTranslation();
 	const navigate = useNavigate();
 	const { connect, user, load } = useSession();
 	const location = useLocation();
-	const [afficherSucces] = useState(location.state?.inscrit === true)
-	const [destination] = useState<string>(location.state?.from ?? '/');
+	const [afficherSucces] = useState(location.state?.inscrit === true);
+	const depart = location.state?.from;
+	const [from] = useState<string | null>(depart && depart !== '/' ? depart : null);
 	const [searchParams] = useSearchParams();
 	const erreurOAuth = searchParams.get('error') === 'oauth';
+
+	function destination(u: MyProfileWithMemberships): string {
+		return from ?? (hasAdminAccess(u) ? '/admin' : '/');
+	}
 
 	useEffect(() => {
 		if (location.state?.inscrit)
@@ -40,8 +47,8 @@ export function LoginPage() {
 		setEnCours(true);
 		try {
 			await login(email, password);
-			await connect();
-			navigate(destination, { replace: true});
+			const moi = await connect();
+			navigate(destination(moi), {replace: true});
 		} catch(err) {
 			if (err instanceof ApiError && err.status === 401)
 				setError(t('connexion.erreurIdentifiants'));
@@ -56,7 +63,7 @@ export function LoginPage() {
 	if (load)
 		return (null);
 	if (user)
-		return <Navigate to={destination} replace/>
+		return <Navigate to={destination(user)} replace/>
 
 	return (
 		<div className={styles.page}>

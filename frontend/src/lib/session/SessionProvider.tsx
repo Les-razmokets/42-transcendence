@@ -14,6 +14,7 @@ function recupererUser() {
 export function SessionProvider({ children }: {children: ReactNode}) {
     const [user, setUser] = useState<MyProfileWithMemberships | null>(null);
     const [load, setLoad] = useState(true);
+	const [sortieVolontaire, setSortieVolontaire] = useState(false);
 
 	const connecte = user !== null;
 
@@ -83,7 +84,10 @@ export function SessionProvider({ children }: {children: ReactNode}) {
 	},[connecte]);
 
 	const connect = useCallback(async () => {
-		setUser(await recupererUser());
+		const u = await recupererUser();
+		setSortieVolontaire(false);
+		setUser(u);
+		return u;
 	}, []);
 
 	async function disconnect() {
@@ -94,12 +98,13 @@ export function SessionProvider({ children }: {children: ReactNode}) {
 			//logout on peut laisser vide ca catch le truc ou faire un console log
 		}
 		finally {
+			setSortieVolontaire(true);
 			setUser(null);
 		}
 	}
 
 	return (
-		<SessionContext.Provider value={{user, load, connect, disconnect}}>
+		<SessionContext.Provider value={{user, load, sortieVolontaire, connect, disconnect}}>
 			{children}
 		</SessionContext.Provider>
 	);
