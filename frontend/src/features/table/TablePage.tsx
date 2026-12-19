@@ -8,7 +8,7 @@ import { SceneTable } from '@/three';
 import { formaterJeu, formaterHeure } from '@/lib/format';
 import { buyInLimits, type Reservation, type Table } from '@transcendence/shared';
 import { librePourMoi, placesTable } from './format';
-import { createPayment, createReservation, getMyReservations } from './api';
+import { createPayment, createReservation, getMyReservations, getMyPayments } from './api';
 import { LegendePlaces } from './LegendePlaces';
 import { BuyIn } from './BuyIn';
 import { PayementModal, type Prep } from './PayementModal';
@@ -159,8 +159,24 @@ export function TablePage() {
         setDemande({ seatId: seat.id, place: seat.seatNumber, montant, arrivee: arrival.getTime()});
     }
 
+	// la reservation en attente est sur une autre table : on dit au joueur ou elle se trouve
+    async function messageAutreTable(r: Reservation): Promise<string> {
+        const paiementResa = (await getMyPayments().catch(() => [])).find((p) => p.reservation.id === r.id);
+        if (!paiementResa)
+            return t('table.paiement.erreurAutreEnAttente');
+        const { seat, arrivalAt } = paiementResa.reservation;
+        return t('table.paiement.erreurAutreTable', {
+            casino: seat.table.casino.name,
+            table: seat.table.name,
+            place: seat.seatNumber,
+            heure: formaterHeure(new Date(arrivalAt)),
+            fin: formaterHeure(new Date(new Date(r.createdAt).getTime() + DELAI_PAIEMENT)),
+        });
+    }
+
 	//creer la resa ou retrouver celle en attente
-    async function reserver(d: Demande): Promise<string | Paiement | null> {
+	//renvoie l'id a payer, ou le message qui explique quelle reservation bloque
+    async function reserver(d: Demande): Promise<string | { message: string }> {
         try {
             return (await createReservation(d.seatId, new Date(d.arrivee))).id;
         } catch (e) {
@@ -174,10 +190,14 @@ export function TablePage() {
                 throw e;
             if (enAttente.seatId === d.seatId && new Date(enAttente.arrivalAt).getTime() === d.arrivee)
                 return enAttente.id;
+            //sur cette table : on la garde pour pouvoir la reprendre
             const attente = versPaiement(enAttente, table);
-            if (attente)
+            if (attente) {
                 setPaiement(attente);
-            return attente;
+                return { message: messageEnAttente(attente) };
+            }
+            //sur une autre table : on dit laquelle
+            return { message: await messageAutreTable(enAttente) };
         }
     }
 
@@ -188,7 +208,7 @@ export function TablePage() {
             const same = enCours !== null && enCours.seatId === d.seatId && enCours.arrivee === d.arrivee;
             const resulat = same ? enCours.reservationId : await reserver(d);
             if (typeof resulat !== 'string')
-                return { ok: false, message: resulat ? messageEnAttente(resulat) : t('table.paiement.erreurAutreEnAttente')};
+                return { ok: false, message: resulat.message};
             const reservationId = resulat;
             const { clientSecret, expiresAt } = await createPayment(reservationId, d.montant);
             setPaiement({

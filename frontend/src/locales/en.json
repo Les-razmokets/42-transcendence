@@ -358,7 +358,8 @@
       "erreurConflit": "Couldn't book: the seat was just taken, or you already have a booking that day.",
       "erreurDemande": "Booking refused: choose another arrival time.",
       "erreurEnAttente": "You have a booking awaiting payment (seat {{place}} · {{heure}}). Resume it with the same seat and time, or wait until {{fin}} to make another one.",
-      "erreurAutreEnAttente": "You already have a booking awaiting payment for another seat or time. It frees itself within 15 minutes at most."
+      "erreurAutreEnAttente": "You already have a booking awaiting payment for another seat or time. It frees itself within 15 minutes at most.",
+      "erreurAutreTable": "You have a booking awaiting payment: {{casino}}, {{table}}, seat {{place}} · {{heure}}. Resume it from that table, or wait until {{fin}} to make another one."
     }
   },
   "statut": {
