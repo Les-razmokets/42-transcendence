@@ -2,7 +2,7 @@
 	display: flex;
 	flex-direction: column;
 	gap: var(--espace-24);
-	max-width: 720px;
+	max-width: var(--conteneur-m);
   }
 
   .page h1,

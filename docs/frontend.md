@@ -234,16 +234,14 @@ La typo n'est pas faite avec des tokens isolés mais avec des **classes globales
 Deux façons de l'appliquer :
 
 ```tsx
-// 1. Dans le JSX
 <h1 className="typo-titre-1">Mes réservations</h1>
+
+// avec une classe du module en plus
+<p className={`${styles.montant} typo-affiche-titre`}>{prix}</p>
 ```
 
-```css
-/* 2. Dans un .module.css */
-.titre {
-  composes: typo-titre-2 from global;
-}
-```
+> [!NOTE]
+> On met toujours les classes `typo-*` dans le JSX, jamais avec `composes` dans un `.module.css` : `composes` marche avec Vite, mais l'éditeur le souligne comme une erreur.
 
 ### 5.3 Les icônes
 
@@ -298,7 +296,7 @@ Le projet n'utilise pas de framework CSS (Tailwind, Bootstrap…). Le design sys
 | Rôles `--fond-*`, `--texte-*`, `--action-*` | *Color roles* de Material (`surface`, `on-surface`, `primary`) |
 | Classes `typo-titre-1`, `typo-texte-base`… | Classes typographiques de Bootstrap (`.h1`, `.fs-5`) et *type scale* de Material |
 | Échelle `--espace-4` à `--espace-40` | Utilitaires d'espacement de Bootstrap (`p-1` à `p-5`) |
-| Tailles d'écran `xs`, `s`, `m`, `l` | *Breakpoints* `sm`, `md`, `lg` de Bootstrap |
+| Tailles d'écran `--xs`, `--s`, `--m` (`@custom-media`) | *Breakpoints* `sm`, `md`, `lg` de Bootstrap et leurs mixins |
 | Classes `.conteneur` + `.conteneur-xs` à `.conteneur-xl` | `.container-sm` à `.container-xl` de Bootstrap |
 
 #### Nommage
@@ -312,29 +310,49 @@ Le projet n'utilise pas de framework CSS (Tailwind, Bootstrap…). Le design sys
 
 Comme le reste de l'app est pensé « desktop d'abord », les media queries utilisent `max-width` : on écrit le style ordinateur par défaut, puis on l'adapte quand l'écran est plus petit.
 
-| Taille | Largeur | Appareil | Media query à recopier |
+| Taille | Largeur | Appareil | Media query |
 |---|---|---|---|
-| `xs` | < 640 px | téléphone | `@media (max-width: 639px)` |
-| `s` | 640 – 767 px | grand téléphone, petite tablette | `@media (max-width: 767px)` |
-| `m` | 768 – 1023 px | tablette | `@media (max-width: 1023px)` |
+| `xs` | < 640 px | téléphone | `@media (--xs)` |
+| `s` | < 768 px | grand téléphone, petite tablette | `@media (--s)` |
+| `m` | < 1024 px | tablette | `@media (--m)` |
 | `l` | ≥ 1024 px | ordinateur | styles par défaut, pas de media query |
 
-> [!WARNING]
-> Une media query **ne peut pas lire une variable CSS** : `@media (max-width: var(--…))` ne marche pas. On recopie donc **exactement** l'une des trois valeurs ci-dessus. Aucune autre valeur n'est permise (pas de `768px`, pas de `1024px`).
+Une media query **ne peut pas lire une variable CSS** (`@media (max-width: var(--…))` est ignoré). Les tailles sont donc nommées avec **`@custom-media`**, la syntaxe prévue par la norme CSS (*Media Queries Level 5*). Leurs valeurs ne sont écrites qu'à un seul endroit, [`tokens/ecrans.css`](../frontend/src/design-system/tokens/ecrans.css) :
 
 ```css
+@custom-media --xs (max-width: 639px);
+@custom-media --s (max-width: 767px);
+@custom-media --m (max-width: 1023px);
+```
+
+Les navigateurs ne comprennent pas encore `@custom-media` : c'est **Lightning CSS** (déjà fourni avec Vite) qui le traduit au build, grâce à cette ligne de `vite.config.ts` :
+
+```ts
+css: { transformer: 'lightningcss', lightningcss: { drafts: { customMedia: true } } },
+```
+
+Chaque fichier CSS qui utilise une taille d'écran **importe `ecrans.css` en première ligne**. L'import n'ajoute rien au CSS final, il déclare seulement les noms :
+
+```css
+@import '@/design-system/tokens/ecrans.css';
+
 .panneau { flex-direction: row; }
 
 /* tablette et plus petit */
-@media (max-width: 1023px) {
+@media (--m) {
     .panneau { gap: var(--espace-24); }
 }
 
 /* téléphone */
-@media (max-width: 639px) {
+@media (--xs) {
     .panneau { flex-direction: column; }
 }
 ```
+
+> [!WARNING]
+> Un nom inconnu ou un import oublié **casse le build** (`Custom media query --m is not defined`). C'est voulu : on ne peut pas écrire une autre taille d'écran par erreur. N'écris jamais de valeur en pixels dans un `@media`.
+
+C'est l'équivalent des mixins de Bootstrap (`@include media-breakpoint-down(md)`), sans Sass.
 
 #### Conteneurs
 
@@ -351,18 +369,12 @@ Un conteneur centre le contenu et limite sa largeur. On choisit la largeur dans 
 Il y a deux façons de s'en servir :
 
 ```tsx
-// dans le JSX, avec les classes globales
-<main className="conteneur conteneur-m">…</main>
+// dans le JSX, avec les classes globales (comme les typo-*)
+<main className={`${styles.page} conteneur conteneur-m`}>…</main>
 ```
 
 ```css
-/* dans un .module.css */
-.page {
-    composes: conteneur conteneur-m from global;
-    padding: var(--espace-40) var(--espace-24);
-}
-
-/* ou seulement le jeton, quand l'élément est positionné autrement */
+/* ou seulement le jeton dans un .module.css */
 .panneau { max-width: var(--conteneur-l); }
 ```
 
@@ -388,7 +400,7 @@ Aucune largeur ni hauteur n'est écrite en pixels dans un composant du design sy
 | `--hauteur-interrupteur`, `--largeur-interrupteur`, `--taille-pouce-interrupteur` | `--puce-l`, `--controle-l`, `--puce-s` |
 | `--taille-curseur`, `--taille-radio`, `--taille-point-radio` | `--puce-l`, `--puce-m`, `--puce-xs` |
 | `--avatar-m`, `--avatar-l` | `--controle-m`, 64 px |
-| `--largeur-menu`, `--hauteur-menu-max`, `--largeur-navigation` | 264, 288 et 296 px |
+| `--largeur-menu`, `--hauteur-menu-max`, `--largeur-navigation`, `--largeur-marque` | 264, 288, 296 et 56 px |
 
 ```css
 /* ❌ */ .interrupteur { width: 48px; }
@@ -405,10 +417,27 @@ Une variable CSS ne peut pas être lue *dans* un `@media`, mais elle peut y êtr
 .panneau { padding: var(--espace-panneau); } /* 32 px sur ordinateur, 24 px sur téléphone */
 ```
 
+#### Écrans de navigation sur téléphone
+
+Sur téléphone, certaines pages s'ouvrent comme un **écran à part** : l'en-tête remplace le logo par une flèche retour et le titre de la page (maquettes « 8 · Informations personnelles – Mobile » et « 10 · Paramètres – Mobile »). Une page le déclare avec le `handle` de sa route, dans `Routes.tsx` :
+
+```tsx
+{
+  path: 'parametres',
+  element: <ParametresPage />,
+  handle: { titre: 'compte.parametres.titre', details: 'entete.monCompte', retour: '/account' },
+},
+```
+
+`Layout` lit ce `handle` avec `useMatches()` et affiche, sous `--s`, l'`EnTeteTable` (retour, titre, sous-titre) à la place de l'`EnTeteLobby`. Sur ordinateur, rien ne change. Les valeurs sont des clés de traduction, et `retour` est l'URL où mène la flèche.
+
+Dans le compte, `CompteLayout` cache alors le menu et le `<h1>` de la page (le titre est dans l'en-tête ; le `<h1>` reste lisible par les lecteurs d'écran). Sur l'accueil du compte, le menu se « défait » (`display: contents`) : le profil passe en haut de la page et les liens en bas, sous les réservations (maquette « 7 · Compte – Mobile »).
+
 #### Le test qui garde le cadre
 
 [`responsive.test.ts`](../frontend/src/design-system/tokens/responsive.test.ts) parcourt tous les fichiers CSS et échoue si :
-- une media query utilise une autre valeur que 639, 767 ou 1023 px ;
+- une media query n'utilise pas un des noms `(--xs)`, `(--s)`, `(--m)` ;
+- un fichier qui a une media query n'importe pas `ecrans.css` ;
 - une largeur de contenu (`max-width` de plus de 400 px) est écrite en pixels au lieu d'utiliser un `--conteneur-*` ;
 - un composant du design system écrit une taille en `px` ou en `rem` au lieu d'utiliser un jeton.
 

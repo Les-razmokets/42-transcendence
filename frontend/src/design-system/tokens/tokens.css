@@ -1,3 +1,5 @@
+@import './ecrans.css';
+
 /* ==========================================================================
    Floor — Design tokens « Bandes rétro »
    Couleurs, typographie et espacements issus du fichier Figma « Floor ».
@@ -143,9 +145,6 @@
        --------------------------------------------------------------------- */
     --marge-page: var(--espace-40);      /* Marge autour de la page, réduite sur téléphone */
     --espace-panneau: var(--espace-32);  /* Padding des fenêtres et panneaux, réduit sur téléphone */
-    /* Anciennes marges fixes : à remplacer par --marge-page, puis à supprimer */
-    --marge-page-desktop: var(--espace-40);
-    --marge-page-mobile: var(--espace-20);
 
     /* Conteneurs : largeur max du contenu (équivalent .container-* de Bootstrap) */
     --conteneur-xs: 440px;   /* Formulaire seul : connexion */
@@ -154,12 +153,12 @@
     --conteneur-l: 920px;    /* Panneau large : buy-in */
     --conteneur-xl: 1200px;  /* Mise en page complète : compte avec menu */
 
-    /* Tailles d'écran : une media query ne lit pas les variables CSS,
-       on recopie donc EXACTEMENT ces valeurs (un test le vérifie) :
-         xs : @media (max-width: 639px)    téléphone
-         s  : @media (max-width: 767px)    grand téléphone, petite tablette
-         m  : @media (max-width: 1023px)   tablette
-         l  : au-delà, styles par défaut   ordinateur */
+    /* Tailles d'écran : nommées dans ecrans.css (@custom-media), car une
+       media query ne lit pas les variables CSS :
+         xs : @media (--xs)   < 640 px     téléphone
+         s  : @media (--s)    < 768 px     grand téléphone, petite tablette
+         m  : @media (--m)    < 1024 px    tablette
+         l  : styles par défaut            ordinateur */
 
     /* ---------------------------------------------------------------------
        Tailles — échelles xs/s/m/l. Comme la palette, on ne les utilise pas
@@ -208,6 +207,7 @@
     --largeur-menu: 264px;                       /* MenuDeroulant */
     --hauteur-menu-max: 288px;
     --largeur-navigation: 296px;                 /* Menu du compte */
+    --largeur-marque: 56px;                      /* Logo de la carte bancaire (CartePaiement) */
 
     /* ---------------------------------------------------------------------
        Animations
@@ -225,7 +225,6 @@
 /* ==========================================================================
    Typographie — une classe par style de texte Figma.
    Usage : <h1 className="typo-titre-1">…</h1>
-   Ou dans un .module.css : composes: typo-texte-fort from global;
    si une police ne se charge pas la police sans-serfi sera prise par défault
    ========================================================================== */
 
@@ -251,7 +250,7 @@
 /* ==========================================================================
    Conteneurs — centrent le contenu et limitent sa largeur.
    Usage : <main className="conteneur conteneur-m">…</main>
-   Ou dans un .module.css : composes: conteneur conteneur-m from global;
+   Ou seulement le jeton dans un .module.css : max-width: var(--conteneur-m);
    ========================================================================== */
 .conteneur     { width: 100%; margin-inline: auto; }
 .conteneur-xs  { max-width: var(--conteneur-xs); }
@@ -280,7 +279,7 @@ html {
    Jetons responsives — sur téléphone (xs), certaines valeurs changent.
    Les composants gardent le même jeton : c'est lui qui s'adapte.
    ========================================================================== */
-@media (max-width: 639px) {
+@media (--xs) {
     :root {
         --marge-page: var(--espace-20);
         --espace-panneau: var(--espace-24);

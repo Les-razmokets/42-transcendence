@@ -54,8 +54,17 @@ export const router = createBrowserRouter([
                 element: <CompteLayout />,
                 children: [
                   { index: true, element: <AccountPage /> },
-                  { path: 'informations', element: <InformationsPage /> },
-                  { path: 'parametres', element: <ParametresPage />},
+                  // sur téléphone : écrans de navigation (en-tête avec titre et retour, voir Layout)
+                  {
+                    path: 'informations',
+                    element: <InformationsPage />,
+                    handle: { titre: 'compte.informations.titre', details: 'entete.monCompte', retour: '/account' },
+                  },
+                  {
+                    path: 'parametres',
+                    element: <ParametresPage />,
+                    handle: { titre: 'compte.parametres.titre', details: 'entete.monCompte', retour: '/account' },
+                  },
                 ],
               },
               { path: 'reservations/:reservationId', element: <ConfirmationPage />},

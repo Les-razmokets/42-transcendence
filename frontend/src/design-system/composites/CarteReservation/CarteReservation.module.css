@@ -1,3 +1,5 @@
+@import '@/design-system/tokens/ecrans.css';
+
 .carte {
     display: flex;
     align-items: center;
@@ -28,12 +30,32 @@
     min-width: 0;
 }
 
+.info > span {
+    overflow-wrap: anywhere;
+}
+
 .secondaire {
     color: var(--texte-secondaire);
 }
 
 .action {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--espace-12);
     flex-shrink: 0;
+}
+
+@media (--s) {
+    .carte {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .action {
+        flex-shrink: 1;
+    }
+
+    .action > * {
+        flex: 1 1 auto;
+    }
 }

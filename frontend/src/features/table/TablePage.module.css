@@ -1,3 +1,5 @@
+@import '@/design-system/tokens/ecrans.css';
+
 /* La page prend tout l'écran : en-tête en haut, la scène 3D prend toute la place restante */
 .page {
     display: flex;
@@ -76,7 +78,7 @@
 .occupee { background: var(--chaise-occupee); }
 .taPlace { background: var(--chaise-selection); }
 
-@media (max-width: 640px) {
+@media (--xs) {
     .consigne {
         top: var(--espace-12);
     }

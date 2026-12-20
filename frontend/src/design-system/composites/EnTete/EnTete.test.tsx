@@ -173,7 +173,7 @@ describe('EnTeteTable', () => {
     const titre = screen.getByText('Casino de Montreux');
     const details = screen.getByText('20:00 · NLH 1/2');
 
-    expect(titre).toHaveClass(styles.titre);
+    expect(titre).toHaveClass('typo-titre-3');
     expect(details).toHaveClass(styles.details);
     expect(details).toHaveClass('typo-legende');
     expect(titre.parentElement).toHaveClass(styles.infos);

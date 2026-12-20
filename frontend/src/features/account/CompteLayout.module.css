@@ -1,17 +1,41 @@
+@import '@/design-system/tokens/ecrans.css';
+
 .page {
     display: grid;
-    grid-template-columns: 296px 1fr;
+    grid-template-columns: var(--largeur-navigation) 1fr;
     align-items: start;
     gap: var(--espace-40);
     box-sizing: border-box;
-    max-width: 1200px;
+    max-width: var(--conteneur-xl);
     margin: 0 auto;
     padding: var(--espace-40) var(--espace-24);
 }
 
-@media (max-width: 768px) {
+@media (--s) {
     .page {
         grid-template-columns: 1fr;
-        padding: var(--espace-24) var(--espace-16);
+        gap: var(--espace-24);
+        padding: var(--espace-24) var(--marge-page);
+    }
+
+    /* accueil du compte : le menu se défait pour se placer autour du contenu (voir NavigationCompte) */
+    .page > aside {
+        display: contents;
+    }
+
+    /* sous-pages : écran de navigation (titre et retour dans l'en-tête), pas de menu */
+    .sousPage > aside {
+        display: none;
+    }
+
+    /* le titre est déjà dans l'en-tête : on cache celui de la page à l'œil,
+       mais on le garde pour les lecteurs d'écran */
+    .sousPage h1 {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
     }
 }

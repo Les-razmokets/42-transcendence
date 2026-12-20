@@ -1,9 +1,11 @@
+@import '@/design-system/tokens/ecrans.css';
+
 .contenu {
     display: flex;
     flex-direction: column;
     gap: var(--espace-24);
     min-width: 0;
-    max-width: 640px;
+    max-width: var(--conteneur-m);
 }
 
 .contenu > h1 {
@@ -38,7 +40,7 @@
     color: var(--texte-secondaire);
 }
 
-@media (max-width: 767px) {
+@media (--s) {
     .action {
         align-self: stretch;
     }

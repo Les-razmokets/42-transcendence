@@ -425,7 +425,8 @@
       "reservations": "Meine Reservierungen",
       "informations": "Meine Daten",
       "parametres": "Einstellungen",
-      "deconnexion": "Abmelden"
+      "deconnexion": "Abmelden",
+        "retour": "Zurück zu meinem Konto"
     },
     "reservations": {
       "titre": "Meine Reservierungen",

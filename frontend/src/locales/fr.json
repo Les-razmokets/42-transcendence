@@ -425,7 +425,8 @@
         "reservations": "Mes réservations",
         "informations": "Mes informations",
         "parametres": "Paramètres",
-        "deconnexion": "Se déconnecter"
+        "deconnexion": "Se déconnecter",
+        "retour": "Retour à mon compte"
     },
     "reservations": {
         "titre": "Mes réservations",

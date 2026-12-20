@@ -1,0 +1,17 @@
+@import '@/design-system/tokens/ecrans.css';
+
+/* écran de navigation : l'en-tête avec le logo sur ordinateur,
+   l'en-tête avec titre et retour sur téléphone */
+.telephone {
+    display: none;
+}
+
+@media (--s) {
+    .ordinateur {
+        display: none;
+    }
+
+    .telephone {
+        display: block;
+    }
+}

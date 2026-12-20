@@ -3,21 +3,29 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // Garde le cadre responsive décrit dans docs/frontend.md (5.5) :
-// seules les tailles d'écran de l'échelle sont permises dans les media queries,
+// les media queries n'utilisent que les tailles d'écran nommées de ecrans.css,
 // et les largeurs de contenu passent par les jetons --conteneur-*.
 
 const SRC = path.resolve(import.meta.dirname, '../..');
 
-// xs, s et m ; l = styles par défaut, sans media query
-const TAILLES_ECRAN = ['639px', '767px', '1023px'];
+// noms déclarés dans ecrans.css (xs, s, m) ; l = styles par défaut, sans media query
+const TAILLES_ECRAN = ['(--xs)', '(--s)', '(--m)'];
 
 // au-delà, c'est une largeur de contenu : elle doit venir d'un jeton --conteneur-*
 const LARGEUR_MAX_LIBRE = 400;
 
+// on retire les commentaires et les déclarations @custom-media (seul endroit où les valeurs sont écrites),
+// en gardant les retours à la ligne pour que les numéros de ligne restent justes
+function sansCommentaires(css: string): string {
+  return css
+    .replace(/\/\*[\s\S]*?\*\//g, (bloc) => bloc.replace(/[^\n]/g, ' '))
+    .replace(/@custom-media[^;]*;/g, (bloc) => bloc.replace(/[^\n]/g, ' '));
+}
+
 function fichiersCss(): { fichier: string; contenu: string }[] {
   return readdirSync(SRC, { recursive: true, encoding: 'utf8' })
     .filter((f) => f.endsWith('.css'))
-    .map((f) => ({ fichier: f, contenu: readFileSync(path.join(SRC, f), 'utf8') }));
+    .map((f) => ({ fichier: f, contenu: sansCommentaires(readFileSync(path.join(SRC, f), 'utf8')) }));
 }
 
 function ligne(contenu: string, index: number): number {
@@ -25,17 +33,29 @@ function ligne(contenu: string, index: number): number {
 }
 
 describe('cadre responsive', () => {
-  it('les media queries n’utilisent que les tailles d’écran de l’échelle (639, 767, 1023 px)', () => {
+  it('les media queries utilisent les tailles d’écran nommées (--xs, --s, --m)', () => {
     const horsEchelle: string[] = [];
     for (const { fichier, contenu } of fichiersCss()) {
-      for (const media of contenu.matchAll(/@media[^{]*/g)) {
-        for (const largeur of media[0].matchAll(/(?:min|max)-width:\s*([\d.]+\w*)/g)) {
-          if (!largeur[0].startsWith('max') || !TAILLES_ECRAN.includes(largeur[1]))
-            horsEchelle.push(`${fichier}:${ligne(contenu, media.index)} → ${media[0].trim()}`);
-        }
+      for (const media of contenu.matchAll(/@media([^{]*)/g)) {
+        if (!TAILLES_ECRAN.includes(media[1].trim()))
+          horsEchelle.push(`${fichier}:${ligne(contenu, media.index)} → ${media[0].trim()}`);
       }
     }
     expect(horsEchelle).toEqual([]);
+  });
+
+  it('chaque fichier qui utilise une taille d’écran importe ecrans.css', () => {
+    const sansImport = fichiersCss()
+      .filter(({ contenu }) => contenu.includes('@media') && !/@import\s+['"][^'"]*ecrans\.css['"]/.test(contenu))
+      .map(({ fichier }) => fichier);
+    expect(sansImport).toEqual([]);
+  });
+
+  it('ecrans.css déclare les trois tailles d’écran', () => {
+    const ecrans = readFileSync(path.join(SRC, 'design-system/tokens/ecrans.css'), 'utf8');
+    expect(ecrans).toContain('@custom-media --xs (max-width: 639px);');
+    expect(ecrans).toContain('@custom-media --s (max-width: 767px);');
+    expect(ecrans).toContain('@custom-media --m (max-width: 1023px);');
   });
 
   it('les largeurs de contenu passent par les jetons --conteneur-*', () => {

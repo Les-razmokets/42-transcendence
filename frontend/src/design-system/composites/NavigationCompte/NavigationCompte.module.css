@@ -1,3 +1,5 @@
+@import '@/design-system/tokens/ecrans.css';
+
 .navigation {
     display: flex;
     flex-direction: column;
@@ -25,15 +27,6 @@
     overflow-wrap: anywhere;
 }
 
-.points {
-    display: flex;
-    flex-direction: column;
-    gap: var(--espace-4);
-    padding: var(--espace-16);
-    border-radius: var(--rayon-m);
-    background: var(--fond-page);
-}
-
 .menu {
     display: flex;
     flex-direction: column;
@@ -42,4 +35,30 @@
 
 .secondaire {
     color: var(--texte-secondaire);
+}
+
+.titreMenu {
+    display: none;
+}
+
+/* téléphone : le menu se « défait », ses morceaux deviennent des éléments de la page
+   (profil en haut, liens en bas, sous le contenu), comme dans la maquette mobile */
+@media (--s) {
+    .navigation {
+        display: contents;
+    }
+
+    .profil {
+        order: -2;
+    }
+
+    .menu {
+        order: 1;
+    }
+
+    .titreMenu {
+        display: block;
+        margin-bottom: var(--espace-8);
+        color: var(--texte-secondaire);
+    }
 }
