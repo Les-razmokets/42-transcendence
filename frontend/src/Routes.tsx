@@ -28,6 +28,7 @@ import {
 } from './features/admin/AdminPages';
 import { AdminUsersPage } from './features/admin/users/AdminUsersPage';
 import { ErreurPage } from './features/erreur/ErreurPage';
+import { LegalPage } from './features/legal/LegalPage';
 
 export const router = createBrowserRouter([
   {
@@ -40,6 +41,8 @@ export const router = createBrowserRouter([
       { path: 'register', element: <RegisterPage /> },
       { path: 'forgot-password', element: <ForgotPasswordPage /> },
       { path: 'signup/42', element: <SignupFortyTwoPage /> },
+      { path: 'privacy', element: <LegalPage type="confidentialite" /> },
+      { path: 'terms', element: <LegalPage type="conditions" /> },
 
       // safe
       {
