@@ -115,6 +115,11 @@ describe('SignupFortyTwoPage', () => {
 
 // Même ligne que sur /register : liens vers les pages légales, nouvel onglet.
 describe('SignupFortyTwoPage, liens légaux', () => {
+  // personne de connecté, sinon la page redirige vers "/"
+  beforeEach(() => {
+    session = { user: null, load: false };
+  });
+
   it.each([
     ["conditions d'utilisation", '/terms'],
     ['politique de confidentialité', '/privacy'],

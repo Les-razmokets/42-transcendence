@@ -568,7 +568,7 @@
         },
         "partage": {
           "titre": "Mit wem wir sie teilen",
-          "texte": "Wir verkaufen deine Daten nicht und nutzen sie nicht für Werbung. Sie werden nur geteilt mit:",
+          "texte": "Wir verkaufen deine Daten nicht und nutzen sie nicht für Werbung. Geteilt werden sie nur mit:",
           "liste": {
             "stripe": "Stripe, für die Zahlung: Du gibst deine Karte direkt bei Stripe ein, wir sehen sie nie.",
             "quarantedeux": "Der Schule 42, nur wenn du dich mit deinem 42-Konto anmeldest.",
