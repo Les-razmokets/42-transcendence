@@ -112,3 +112,16 @@ describe('SignupFortyTwoPage', () => {
     expect(screen.getByText('Page lobby')).toBeInTheDocument();
   });
 });
+
+// Même ligne que sur /register : liens vers les pages légales, nouvel onglet.
+describe('SignupFortyTwoPage, liens légaux', () => {
+  it.each([
+    ["conditions d'utilisation", '/terms'],
+    ['politique de confidentialité', '/privacy'],
+  ])('a un lien « %s » vers %s, dans un nouvel onglet', (nom, href) => {
+    renderPage();
+    const lien = screen.getByRole('link', { name: nom });
+    expect(lien).toHaveAttribute('href', href);
+    expect(lien).toHaveAttribute('target', '_blank');
+  });
+});

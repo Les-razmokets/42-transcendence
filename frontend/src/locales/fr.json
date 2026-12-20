@@ -532,15 +532,15 @@
       "sections": {
         "responsable": {
           "titre": "Qui sommes-nous",
-          "texte": "FLOOR est un projet étudiant réalisé à l'école 42 (projet ft_transcendence). C'est un service fictif de réservation de places aux tables de poker de casinos suisses. Aucun paiement réel n'a lieu : les paiements passent par Stripe en mode test et aucune somme n'est débitée. Pour toute question sur tes données, écris-nous à {{email}}."
+          "texte": "FLOOR est un projet étudiant réalisé à l'école 42 (projet ft_transcendence). C'est un service fictif de réservation de places aux tables de poker de casinos. Aucun paiement réel n'a lieu : les paiements passent par Stripe en mode test et aucune somme n'est débitée. Pour toute question sur tes données, écris-nous à {{email}}."
         },
         "donnees": {
           "titre": "Les données que nous collectons",
           "texte": "Nous ne collectons que ce dont le service a besoin :",
           "liste": {
             "compte": "Ton compte : adresse e-mail, pseudo, prénom, nom, date de naissance et, si tu le donnes, numéro de téléphone.",
-            "motDePasse": "Ton mot de passe, uniquement sous forme chiffrée (hachage argon2) : personne ne peut le lire, pas même nous.",
-            "quarantedeux": "Si tu te connectes avec 42 : le lien entre ton compte FLOOR et ton compte 42.",
+            "motDePasse": "Ton mot de passe, uniquement sous forme hachée (argon2) : personne ne peut le lire, pas même nous.",
+            "quarantedeux": "Si tu te connectes avec 42 : ton identifiant 42 (pour relier les comptes), ainsi que l'e-mail, le login et le nom que 42 nous transmet pour créer ton compte.",
             "reservations": "Tes réservations : table, place, heure d'arrivée, statut et dates (création, arrivée, départ, annulation).",
             "paiements": "Tes paiements : montant, statut et références techniques de Stripe. Jamais ton numéro de carte.",
             "technique": "Des journaux techniques du serveur, qui peuvent contenir ton adresse IP, pour la sécurité et le diagnostic."
@@ -553,16 +553,17 @@
             "age": "Vérifier que tu as au moins 18 ans : ta date de naissance ne sert qu'à ça.",
             "reservation": "Réserver une place, encaisser le buy-in, gérer les annulations et les remboursements.",
             "casino": "Permettre au personnel du casino de t'accueillir à la table.",
-            "securite": "Protéger le service : limites de requêtes, détection des abus, journaux."
+            "securite": "Protéger le service : limites de requêtes, détection des abus, journaux.",
+            "emails": "T'envoyer un e-mail de confirmation quand tu modifies tes informations, exportes tes données ou supprimes ton compte."
           }
         },
         "cookies": {
           "titre": "Cookies",
           "texte": "FLOOR n'utilise que des cookies nécessaires au fonctionnement du site, aucun cookie publicitaire ni de mesure d'audience :",
           "liste": {
-            "session": "access_token : ta session de connexion. Illisible par le JavaScript de la page (httpOnly), il expire au bout d'une heure.",
-            "quarantedeux": "oauth_token et pending_token : utilisés seulement pendant la connexion avec 42, pour quelques minutes.",
-            "stripe": "Au moment du paiement, Stripe peut déposer ses propres cookies pour détecter la fraude."
+            "session": "access_token : ta session de connexion. Illisible par le JavaScript de la page (httpOnly), il expire au bout d'une heure (réglage par défaut).",
+            "quarantedeux": "oauth_token et pending_token : utilisés seulement pendant la connexion avec 42, pour 10 minutes au plus.",
+            "stripe": "Stripe : le script de paiement de Stripe est chargé à l'ouverture du site et peut déposer ses propres cookies pour détecter la fraude."
           }
         },
         "partage": {
@@ -571,15 +572,15 @@
           "liste": {
             "stripe": "Stripe, pour le paiement : tu saisis ta carte directement chez Stripe, nous ne la voyons jamais.",
             "quarantedeux": "L'école 42, seulement si tu choisis de te connecter avec ton compte 42.",
-            "casino": "Le personnel du casino où tu réserves : il voit ton pseudo et ta réservation (table, place, heure), rien d'autre.",
-            "admin": "Les administrateurs de FLOOR, qui peuvent consulter les comptes pour gérer le service et traiter les abus."
+            "casino": "Le personnel du casino où tu réserves : il voit ton pseudo, ta réservation (table, place, heure, statut) et le paiement de ton buy-in (montant, statut). Il ne voit jamais ton nom, ton e-mail, ton téléphone ni ta date de naissance.",
+            "admin": "Les administrateurs de FLOOR, qui peuvent consulter, corriger et supprimer les comptes pour gérer le service et traiter les abus."
           }
         },
         "conservation": {
           "titre": "Combien de temps nous les gardons",
           "liste": {
             "actif": "Tant que ton compte existe, nous gardons ses données.",
-            "suppression": "Quand tu supprimes ton compte, tes données personnelles sont effacées et remplacées par des valeurs anonymes. Tes anciennes réservations et paiements restent, sans lien avec toi.",
+            "suppression": "Quand tu supprimes ton compte, tes données personnelles sont effacées et remplacées par des valeurs anonymes. Tes anciennes réservations et paiements restent, rattachés à ce compte anonyme : ils ne permettent plus de remonter jusqu'à toi.",
             "sauvegardes": "Une sauvegarde de la base est faite chaque jour et les 30 plus récentes sont gardées : une donnée effacée peut donc y rester jusqu'à 30 jours.",
             "session": "Le cookie de session expire au bout d'une heure."
           }
@@ -592,9 +593,9 @@
           "titre": "Tes droits",
           "texte": "Selon la loi suisse sur la protection des données (nLPD) et le RGPD, tu peux à tout moment, depuis « Mon compte » :",
           "liste": {
-            "acces": "Accéder à tes données et les récupérer : l'export te donne tout ton profil et tes réservations dans un fichier JSON.",
+            "acces": "Accéder à tes données et les récupérer : l'export te donne tout ton profil, tes rôles dans les casinos et tes réservations avec leurs paiements, dans un fichier JSON.",
             "rectification": "Corriger ton prénom, ton nom, ton pseudo et ton téléphone. Pour ton e-mail ou ta date de naissance, écris-nous.",
-            "effacement": "Supprimer ton compte : tes données sont anonymisées, tes réservations à venir sont annulées et remboursées, et tu es déconnecté.",
+            "effacement": "Supprimer ton compte (après confirmation par ton mot de passe ou une connexion récente) : tes données sont anonymisées, tes réservations pas encore commencées sont annulées et remboursées, et tu es déconnecté partout. La suppression est impossible pendant que tu es assis à une table, ou si tu es le seul propriétaire d'un casino.",
             "contact": "Pour toute autre demande, écris-nous à {{email}}. Tu peux aussi t'adresser à l'autorité de protection des données (en Suisse, le PFPDT)."
           }
         },
@@ -610,7 +611,7 @@
       "sections": {
         "service": {
           "titre": "Le service",
-          "texte": "FLOOR permet de réserver une place à une table de poker dans des casinos suisses et de payer le buy-in à l'avance. C'est un projet étudiant de l'école 42 : les casinos et les tables sont fictifs, les paiements sont en mode test et aucune somme réelle n'est débitée."
+          "texte": "FLOOR permet de réserver une place à une table de poker dans des casinos et de payer le buy-in à l'avance. C'est un projet étudiant de l'école 42 : les casinos et les tables sont fictifs, les paiements sont en mode test et aucune somme réelle n'est débitée."
         },
         "compte": {
           "titre": "Ton compte",
@@ -626,11 +627,11 @@
           "titre": "Réservations et paiements",
           "liste": {
             "delai": "Tu peux réserver pour une arrivée dans les 7 prochains jours.",
-            "horaires": "Les casinos sont fermés de 5 h à 8 h (heure suisse) : une journée casino va de 8 h à 5 h le lendemain.",
+            "horaires": "Les casinos sont fermés de 5 h à 8 h (heure d'Europe centrale) : une journée casino va de 8 h à 5 h le lendemain.",
             "unique": "Une seule réservation active par journée casino.",
             "paiement": "Le buy-in se paie dans les 15 minutes après la réservation. Sinon, la réservation expire et la place est libérée.",
             "annulation": "Tu peux annuler une réservation payée tant que l'heure d'arrivée n'est pas passée : le buy-in est remboursé en entier.",
-            "absence": "Si tu ne te présentes pas dans les 30 minutes après l'heure d'arrivée, la réservation est marquée « absent » et le buy-in est remboursé.",
+            "absence": "Si tu ne t'es pas présenté 30 minutes après l'heure d'arrivée (ou plus tôt, si le personnel te marque absent une fois l'heure passée), la réservation est marquée « absent » et le buy-in est remboursé.",
             "table": "Une fois assis à la table, le buy-in n'est plus remboursé : il t'a été remis en jetons, l'échange se fait à la caisse du casino."
           }
         },
@@ -649,7 +650,7 @@
         },
         "sanctions": {
           "titre": "Suspension et suppression",
-          "texte": "En cas d'abus, un administrateur peut supprimer ton compte. Tu peux toi-même supprimer ton compte à tout moment depuis « Mon compte »."
+          "texte": "En cas d'abus, un administrateur peut supprimer ton compte. Tu peux toi-même supprimer ton compte depuis « Mon compte », sauf pendant que tu es assis à une table."
         },
         "responsabilite": {
           "titre": "Responsabilité",

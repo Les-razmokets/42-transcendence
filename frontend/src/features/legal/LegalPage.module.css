@@ -1,0 +1,79 @@
+@import '@/design-system/tokens/ecrans.css';
+
+/* Même cadre que la 404 (logo + bandes), mais une page de lecture :
+   alignée en haut, texte à gauche, largeur "page de contenu". */
+.page {
+    display: flex;
+    justify-content: center;
+    min-height: 100dvh;
+    padding: var(--espace-40);
+}
+
+.contenu {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-32);
+    width: 100%;
+    max-width: var(--conteneur-m);
+}
+
+/* logo + bandes centrés en haut */
+.cadre {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--espace-20);
+}
+
+.entete {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-8);
+}
+
+.retour {
+    align-self: flex-start;
+    color: var(--texte-secondaire);
+}
+
+.retour:hover {
+    color: var(--texte-principal);
+}
+
+.date {
+    color: var(--texte-secondaire);
+}
+
+.section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-8);
+    padding-top: var(--espace-24);
+    border-top: 1px solid var(--bordure-subtile);
+}
+
+.liste {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-8);
+    padding-left: var(--espace-20);
+}
+
+.page h1,
+.page h2,
+.page p,
+.liste {
+    margin: 0;
+}
+
+/* lignes de lecture confortables, même sur grand écran */
+.page p,
+.liste {
+    max-width: 70ch;
+}
+
+@media (--s) {
+    .page {
+        padding: var(--espace-24);
+    }
+}

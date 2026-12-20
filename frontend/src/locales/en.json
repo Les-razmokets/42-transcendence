@@ -427,7 +427,7 @@
       "informations": "My details",
       "parametres": "Settings",
       "deconnexion": "Log out",
-        "retour": "Back to my account"
+      "retour": "Back to my account"
     },
     "reservations": {
       "titre": "My bookings",
@@ -532,7 +532,7 @@
       "sections": {
         "responsable": {
           "titre": "Who we are",
-          "texte": "FLOOR is a student project made at 42 school (the ft_transcendence project). It is a fictional service for booking seats at poker tables in Swiss casinos. No real payment takes place: payments go through Stripe in test mode and no money is charged. For any question about your data, write to us at {{email}}."
+          "texte": "FLOOR is a student project made at 42 school (the ft_transcendence project). It is a fictional service for booking seats at poker tables in casinos. No real payment takes place: payments go through Stripe in test mode and no money is charged. For any question about your data, write to us at {{email}}."
         },
         "donnees": {
           "titre": "The data we collect",
@@ -540,7 +540,7 @@
           "liste": {
             "compte": "Your account: email address, username, first name, last name, date of birth and, if you give it, phone number.",
             "motDePasse": "Your password, only in hashed form (argon2): nobody can read it, not even us.",
-            "quarantedeux": "If you sign in with 42: the link between your FLOOR account and your 42 account.",
+            "quarantedeux": "If you sign in with 42: your 42 user ID (to link the accounts), and the email, login and name 42 gives us, used to create your account.",
             "reservations": "Your bookings: table, seat, arrival time, status and dates (created, arrived, left, cancelled).",
             "paiements": "Your payments: amount, status and Stripe's technical references. Never your card number.",
             "technique": "Technical server logs, which may contain your IP address, for security and troubleshooting."
@@ -553,16 +553,17 @@
             "age": "To check that you are at least 18: your date of birth is used for nothing else.",
             "reservation": "To book a seat, collect the buy-in, and handle cancellations and refunds.",
             "casino": "To let the casino staff welcome you at the table.",
-            "securite": "To protect the service: request limits, abuse detection, logs."
+            "securite": "To protect the service: request limits, abuse detection, logs.",
+            "emails": "To send you a confirmation email when you change your details, export your data or delete your account."
           }
         },
         "cookies": {
           "titre": "Cookies",
           "texte": "FLOOR only uses cookies the site needs to work, no advertising or analytics cookies:",
           "liste": {
-            "session": "access_token: your sign-in session. The page's JavaScript cannot read it (httpOnly), and it expires after one hour.",
-            "quarantedeux": "oauth_token and pending_token: used only while signing in with 42, for a few minutes.",
-            "stripe": "When you pay, Stripe may set its own cookies to detect fraud."
+            "session": "access_token: your sign-in session. The page's JavaScript cannot read it (httpOnly), and it expires after one hour (default setting).",
+            "quarantedeux": "oauth_token and pending_token: used only while signing in with 42, for at most 10 minutes.",
+            "stripe": "Stripe: Stripe's payment script is loaded when the site opens and may set its own cookies to detect fraud."
           }
         },
         "partage": {
@@ -571,15 +572,15 @@
           "liste": {
             "stripe": "Stripe, for payment: you enter your card directly with Stripe, we never see it.",
             "quarantedeux": "42 school, only if you choose to sign in with your 42 account.",
-            "casino": "The staff of the casino where you book: they see your username and your booking (table, seat, time), nothing else.",
-            "admin": "FLOOR administrators, who can view accounts to run the service and handle abuse."
+            "casino": "The staff of the casino where you book: they see your username, your booking (table, seat, time, status) and your buy-in payment (amount, status). They never see your name, email, phone or date of birth.",
+            "admin": "FLOOR administrators, who can view, correct and delete accounts to run the service and handle abuse."
           }
         },
         "conservation": {
           "titre": "How long we keep it",
           "liste": {
             "actif": "As long as your account exists, we keep its data.",
-            "suppression": "When you delete your account, your personal data is erased and replaced with anonymous values. Your past bookings and payments remain, with no link to you.",
+            "suppression": "When you delete your account, your personal data is erased and replaced with anonymous values. Your past bookings and payments remain, attached to this anonymous account, so they can no longer be traced back to you.",
             "sauvegardes": "The database is backed up every day and the 30 most recent backups are kept: erased data can therefore remain in them for up to 30 days.",
             "session": "The session cookie expires after one hour."
           }
@@ -592,9 +593,9 @@
           "titre": "Your rights",
           "texte": "Under the Swiss data protection act (nFADP) and the GDPR, you can at any time, from \"My account\":",
           "liste": {
-            "acces": "Access your data and take it with you: the export gives you your whole profile and your bookings in a JSON file.",
+            "acces": "Access your data and take it with you: the export gives you your whole profile, your casino roles, and your bookings with their payments in a JSON file.",
             "rectification": "Correct your first name, last name, username and phone number. For your email or date of birth, write to us.",
-            "effacement": "Delete your account: your data is anonymised, your upcoming bookings are cancelled and refunded, and you are signed out.",
+            "effacement": "Delete your account (after confirming with your password or a recent sign-in): your data is anonymised, your bookings not yet started are cancelled and refunded, and you are signed out everywhere. Deletion is not possible while you are seated at a table, or if you are the only owner of a casino.",
             "contact": "For any other request, write to us at {{email}}. You can also contact the data protection authority (in Switzerland, the FDPIC)."
           }
         },
@@ -610,7 +611,7 @@
       "sections": {
         "service": {
           "titre": "The service",
-          "texte": "FLOOR lets you book a seat at a poker table in Swiss casinos and pay the buy-in in advance. It is a 42 school student project: the casinos and tables are fictional, payments are in test mode and no real money is charged."
+          "texte": "FLOOR lets you book a seat at a poker table in casinos and pay the buy-in in advance. It is a 42 school student project: the casinos and tables are fictional, payments are in test mode and no real money is charged."
         },
         "compte": {
           "titre": "Your account",
@@ -626,11 +627,11 @@
           "titre": "Bookings and payments",
           "liste": {
             "delai": "You can book for an arrival within the next 7 days.",
-            "horaires": "Casinos are closed from 5 am to 8 am (Swiss time): a casino day runs from 8 am to 5 am the next day.",
+            "horaires": "Casinos are closed from 5 am to 8 am (Central European time): a casino day runs from 8 am to 5 am the next day.",
             "unique": "Only one active booking per casino day.",
             "paiement": "The buy-in must be paid within 15 minutes of booking. Otherwise, the booking expires and the seat is released.",
             "annulation": "You can cancel a paid booking as long as the arrival time has not passed: the buy-in is refunded in full.",
-            "absence": "If you do not show up within 30 minutes of the arrival time, the booking is marked as a no-show and the buy-in is refunded.",
+            "absence": "If you have not shown up 30 minutes after the arrival time (or earlier, if the staff mark you absent once the arrival time has passed), the booking is marked as a no-show and the buy-in is refunded.",
             "table": "Once you are seated at the table, the buy-in is no longer refunded: it was given to you as chips, which you exchange at the casino's cash desk."
           }
         },
@@ -649,7 +650,7 @@
         },
         "sanctions": {
           "titre": "Suspension and deletion",
-          "texte": "In case of abuse, an administrator can delete your account. You can delete your account yourself at any time from \"My account\"."
+          "texte": "In case of abuse, an administrator can delete your account. You can delete your account yourself from \"My account\", except while you are seated at a table."
         },
         "responsabilite": {
           "titre": "Liability",
