@@ -111,6 +111,7 @@ services:
         condition: service_healthy
     environment:
       - MODSEC_RULE_ENGINE=DetectionOnly
+      - ALLOWED_METHODS= GET HEAD POST PATCH DELETE
     healthcheck:
       test: [ "CMD-SHELL", "wget --no-check-certificate --spider -q https://127.0.0.1:443/ && wget --no-check-certificate --spider -q https://127.0.0.1:443/api/health" ]
       interval: 5s
@@ -230,12 +231,6 @@ services:
       timeout: 3s
       retries: 10
     restart: unless-stopped
-
-  # genere-certif-vault:
-  #   image: alpine:3.24
-  #   command: [ "sh", "-c", "apk add --no-cache openssl && openssl req -x509 -newkey rsa:2048 -keyout  /infra/vault/certs/cert.key -out /infra/vault/certs/cert.crt -days 365 -nodes -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost'" ]
-  #   volumes:
-  #     - ./infra/vault/certs:/infra/vault/certs
 
   vault:
     image: hashicorp/vault:2.2.2
