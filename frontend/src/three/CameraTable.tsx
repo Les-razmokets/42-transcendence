@@ -1,5 +1,5 @@
 import { PerspectiveCamera, useGLTF } from '@react-three/drei';
-import { useThree } from '@react-three/fiber';
+import { useThree, invalidate } from '@react-three/fiber';
 import gsap from 'gsap';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Box3, Quaternion, Vector3, type PerspectiveCamera as CameraThree } from 'three';
@@ -42,6 +42,7 @@ export function CameraTable({ placeAssise, onAssis, onDebout }: CameraTableProps
     angleActuel.current = angle;
     cam.fov = angleVertical(angle, cam.aspect);
     cam.updateProjectionMatrix();
+    invalidate();
   }
 
   useLayoutEffect(() => {
@@ -50,6 +51,7 @@ export function CameraTable({ placeAssise, onAssis, onDebout }: CameraTableProps
     else if (camera.current) {
       camera.current.fov = angleVertical(angleActuel.current, aspect);
       camera.current.updateProjectionMatrix();
+      invalidate();
     }
   }, [dessus, aspect]);
 

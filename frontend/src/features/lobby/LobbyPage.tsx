@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { type Table, WS_EVENTS } from "@transcendence/shared";
+import { type Table, type TableRemovedPayload, WS_EVENTS } from "@transcendence/shared";
 import { socket } from "@/lib/socket";
 import { Notification } from "@/design-system";
 import { CarteTable } from "@/design-system/composites/CarteTable";
@@ -17,6 +17,7 @@ export function LobbyPage() {
 	const [error, setError] = useState(false);
 	const [filtres, setFiltres] = useState<Filtres>(AUCUN_FILTRE);
 
+    const casinosRef = useRef(casinos);
 	useEffect(() => {
     let annule = false;
 
@@ -27,8 +28,11 @@ export function LobbyPage() {
             const listeTables = (await Promise.all(listeCasinos.map((c) => getTables(c.id)))).flat();
             if (annule)
 				return;
+            const carteCasinos = new Map(listeCasinos.map((c) => [c.id, c.name]));
+            casinosRef.current = carteCasinos;
             setTables(listeTables.filter((table) => table.status === 'OPEN'));
-            setCasinos(new Map(listeCasinos.map((c) => [c.id, c.name])));
+            setCasinos(carteCasinos);
+            setError(false);
         } catch {
             if (!annule)
 				setError(true);
@@ -38,11 +42,51 @@ export function LobbyPage() {
         }
     }
 
+    function comparerTables(a: Table, b: Table) {
+	    const casinoA = casinosRef.current.get(a.casinoId) ?? '';
+	    const casinoB = casinosRef.current.get(b.casinoId) ?? '';
+	    return casinoA.localeCompare(casinoB) || a.name.localeCompare(b.name);
+    }
+
+    function onTable(table: Table) {
+        if (annule)
+            return;
+        if (table.status !== 'OPEN') {
+            setTables((prev) => prev.filter((t) => t.id !== table.id));
+            return;
+        }
+        if (!casinosRef.current.has(table.casinoId)) {
+            void charger();
+            return;
+        }
+        setTables((prev) => {
+            const index = prev.findIndex((t) => t.id === table.id);
+            if (index === -1) {
+                return [...prev, table].sort(comparerTables);
+            }
+            const next = [...prev];
+            next[index] = table;
+            return next;
+        });
+    }
+
+    function onTableRemoved(payload: TableRemovedPayload) {
+        if (annule)
+            return;
+        setTables((prev) => prev.filter((t) => t.id !== payload.tableId));
+    }
+
 		charger();
+        socket.on('connect', charger);
 		socket.on(WS_EVENTS.CASINO_DAY_RESET, charger);
+        socket.on(WS_EVENTS.LOBBY_TABLE, onTable);
+        socket.on(WS_EVENTS.LOBBY_TABLE_REMOVED, onTableRemoved)
 		return () => {
 			annule = true;
+            socket.off('connect', charger);
 			socket.off(WS_EVENTS.CASINO_DAY_RESET, charger);
+            socket.off(WS_EVENTS.LOBBY_TABLE, onTable);
+            socket.off(WS_EVENTS.LOBBY_TABLE_REMOVED, onTableRemoved)
 		};
 	}, []);
 

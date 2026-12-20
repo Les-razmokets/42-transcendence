@@ -16,6 +16,8 @@ export function referenceReservation(id: string): string {
 //paiement réussi
 const PAYES: PaymentStatus[] = ['SUCCEEDED', 'REFUNDED'];
 
+// meme delai que le back après 30 min de retard 
+const DELAI_RETARD = 30 * 60 * 1000;
 
 export function trierReservations(paiements: MyPayment[], maintenant: Date) {
     const aVenir: MyPayment[] = [];
@@ -25,7 +27,7 @@ export function trierReservations(paiements: MyPayment[], maintenant: Date) {
         if (!PAYES.includes(p.status))
             continue;
         const futur = p.reservation.status === 'SEATED'
-            || (p.reservation.status === 'CONFIRMED' && new Date(p.reservation.arrivalAt) > maintenant);
+            || (p.reservation.status === 'CONFIRMED' && new Date(p.reservation.arrivalAt).getTime() + DELAI_RETARD > maintenant.getTime());
         if (futur)
             aVenir.push(p);
         else
@@ -36,6 +38,11 @@ export function trierReservations(paiements: MyPayment[], maintenant: Date) {
     passees.sort((a, b) => b.reservation.arrivalAt.localeCompare(a.reservation.arrivalAt));
     
     return {aVenir, passees};
+}
+
+//le back refuse l'annulation une fois l'heure dépassé
+export function annulable(p: MyPayment, maintenant: Date): boolean {
+    return p.reservation.status === 'CONFIRMED' && new Date(p.reservation.arrivalAt) > maintenant;
 }
 
 //etat de la confirmation

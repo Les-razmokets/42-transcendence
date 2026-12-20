@@ -14,6 +14,7 @@ import { tableSchema, WS_EVENTS } from '@transcendence/shared';
 import {
   casinoIdOfStaffRoom,
   casinoStaffRoom,
+  lobbyRoom,
   tableRoom,
   userRoom,
 } from './utils/rooms';
@@ -46,6 +47,9 @@ export class WebsocketsListener {
         .to(tableRoom(event.tableId))
         .to(casinoStaffRoom(event.casinoId))
         .emit(WS_EVENTS.TABLE_STATE, parsed.data);
+      this.gateway.server
+        .to(lobbyRoom())
+        .emit(WS_EVENTS.LOBBY_TABLE, parsed.data);
     } catch (error) {
       if (error instanceof NotFoundException) {
         this.removeTable(event.tableId, event.casinoId);
@@ -200,6 +204,9 @@ export class WebsocketsListener {
         .to(tableRoom(tableId))
         .to(casinoStaffRoom(casinoId))
         .emit(WS_EVENTS.TABLE_REMOVED, { tableId });
+      this.gateway.server
+        .to(lobbyRoom())
+        .emit(WS_EVENTS.LOBBY_TABLE_REMOVED, { tableId });
       this.gateway.server
         .in(tableRoom(tableId))
         .socketsLeave(tableRoom(tableId));

@@ -7,6 +7,7 @@ Toutes les commandes se lancent à la racine du projet.
 ## Les sauvegardes
 
 - Le service `backup` fait une sauvegarde à son démarrage, puis toutes les 24 h (`scripts/db/backup.sh`).
+- Si la base est vide (aucun utilisateur, ou pas encore de tables), il ne sauvegarde rien et réessaie 5 minutes plus tard.
 - `make backup` en fait une à la main.
 - Elles sont dans `backups/`, nommées `mydatabase_AAAAMMJJ_HHMMSS.bak` (heure UTC).
 - Le service `backup` garde les 30 plus récentes.
@@ -83,7 +84,7 @@ docker compose up -d --wait db
    ls -l backups/
    ```
 
-3. La restaurer, en indiquant toujours le fichier. La plus récente peut contenir une base vide ou abîmée :
+3. La restaurer, en indiquant toujours le fichier. La plus récente peut contenir la base abîmée :
 
    ```bash
    make restore file=backups/mydatabase_AAAAMMJJ_HHMMSS.bak
@@ -103,6 +104,6 @@ Si la restauration échoue, la base actuelle n'est pas remplacée tant que la sa
 
 - Les sauvegardes sont sur la même machine que la base. Si la machine est perdue, elles le sont aussi. Une copie hors du serveur reste à mettre en place avec le VPS.
 - Avec une sauvegarde par jour, on peut perdre jusqu'à 24 h de données.
-- Chaque redémarrage du service `backup` crée une sauvegarde. Plusieurs redémarrages rapprochés réduisent donc la période couverte par les 30 fichiers.
+- Chaque redémarrage du service `backup` crée une sauvegarde, sauf si la base est vide. Plusieurs redémarrages rapprochés réduisent donc la période couverte par les 30 fichiers.
 - Un problème découvert trop tard (au-delà d'environ 30 jours) ne peut plus être réparé : toutes les sauvegardes le contiennent.
 - L'alerte Prometheus `DatabaseDown` détecte une base arrêtée (voir [`monitoring.md`](monitoring.md)), mais ne prévient personne : il faut aller voir http://localhost:9090/alerts. Des données effacées ou fausses ne sont pas détectées.

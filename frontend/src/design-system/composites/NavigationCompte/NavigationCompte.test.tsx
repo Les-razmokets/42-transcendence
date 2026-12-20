@@ -20,8 +20,7 @@ function propsDeBase(surcharge: Partial<Props> = {}): Props {
   return {
     nom: 'Dusan Fama',
     email: 'dusan@floor.ch',
-    points: '1 240',
-    libellePoints: 'Points fidélité',
+    titreMenu: 'Mon compte',
     liens,
     libelleDeconnexion: 'Se déconnecter',
     onDeconnexion: () => {},
@@ -59,15 +58,14 @@ describe('NavigationCompte', () => {
       expect(screen.getByRole('navigation')).toHaveClass(styles.navigation);
     });
 
-    it('ordonne les blocs : profil, points, menu', () => {
+    it('ordonne les blocs : profil, menu', () => {
       renderAvecRouteur();
 
       const blocs = Array.from(screen.getByRole('navigation').children);
 
-      expect(blocs).toHaveLength(3);
+      expect(blocs).toHaveLength(2);
       expect(blocs[0]).toHaveClass(styles.profil);
-      expect(blocs[1]).toHaveClass(styles.points);
-      expect(blocs[2]).toHaveClass(styles.menu);
+      expect(blocs[1]).toHaveClass(styles.menu);
     });
   });
 
@@ -99,18 +97,22 @@ describe('NavigationCompte', () => {
     });
   });
 
-  describe('points', () => {
-    it('affiche le libellé puis la valeur, avec leurs typos', () => {
+  describe('titre du menu', () => {
+    it('affiche l’intitulé en tête du menu, en surtitre', () => {
       renderAvecRouteur();
 
-      const libelle = screen.getByText('Points fidélité');
-      const valeur = screen.getByText('1 240');
+      const titre = screen.getByText('Mon compte');
 
-      expect(libelle).toHaveClass(styles.secondaire);
-      expect(libelle).toHaveClass('typo-surtitre');
-      expect(valeur).toHaveClass('typo-affiche-titre');
-      expect(libelle.parentElement).toHaveClass(styles.points);
-      expect(libelle.nextElementSibling).toBe(valeur);
+      expect(titre).toHaveClass(styles.titreMenu);
+      expect(titre).toHaveClass('typo-surtitre');
+      expect(titre.parentElement).toHaveClass(styles.menu);
+      expect(titre.parentElement!.firstElementChild).toBe(titre);
+    });
+
+    it('n’affiche pas d’intitulé sans titreMenu', () => {
+      renderAvecRouteur({ ...propsDeBase(), titreMenu: undefined });
+
+      expect(screen.queryByText('Mon compte')).not.toBeInTheDocument();
     });
   });
 

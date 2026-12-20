@@ -1,8 +1,10 @@
+@import '@/design-system/tokens/ecrans.css';
+
 .lobby {
     display: flex;
     flex-direction: column;
     gap: var(--espace-24);
-    padding: var(--marge-page-desktop);
+    padding: var(--marge-page);
 }
 
 .filtres {
@@ -20,17 +22,13 @@
     padding: 0;
 }
 
-@media (max-width: 1024px) {
+@media (--m) {
     .grille {
         grid-template-columns: repeat(2, 1fr);
     }
 }
 
-@media (max-width: 640px) {
-    .lobby {
-        padding: var(--marge-page-mobile);
-    }
-
+@media (--xs) {
     .grille {
         grid-template-columns: 1fr;
     }

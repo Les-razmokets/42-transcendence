@@ -61,3 +61,23 @@
 	flex-direction: column;
 	gap: var(--espace-8);
   }
+
+/* « Mes casinos » : chaque casino est une carte cliquable (tout le bloc est le lien) */
+.carte {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--espace-16);
+	padding: var(--espace-16) var(--espace-20);
+	background: var(--fond-surface);
+	border: 1px solid var(--bordure-subtile);
+	border-radius: var(--rayon-m);
+	color: var(--texte-principal);
+	text-decoration: none;
+	transition: background 0.15s, border-color 0.15s;
+}
+
+.carte:hover {
+	background: var(--fond-page);
+	border-color: var(--bordure-forte);
+}

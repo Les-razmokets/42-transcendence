@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import type { ReactNode } from 'react';
 import { LigneMenu } from './LigneMenu';
 import styles from './LigneMenu.module.css';
+import iconeStyles from '@/design-system/icones/Icone.module.css';
 
 // NavLink a besoin d'un routeur ; on choisit l'URL courante
 function renderAvecRouteur(ui: ReactNode, url = '/') {
@@ -43,7 +44,7 @@ describe('LigneMenu', () => {
         <LigneMenu libelle="Mes réservations" icone="ticket" link="/compte" chevron={false} />,
       );
 
-      expect(container.querySelector('svg')).toHaveAttribute('width', '20');
+      expect(container.querySelector('svg')).toHaveClass(iconeStyles.m);
     });
 
     it('cache les icônes décoratives : le nom vient du libellé seul', () => {

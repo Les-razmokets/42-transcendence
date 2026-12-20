@@ -12,15 +12,14 @@ type Lien = {
 type NavigationCompteProps = {
     nom: string;
     email: string;
-    points?: string;
-    libellePoints?: string;
+    titreMenu?: string;
     liens: Lien[];
     libelleDeconnexion: string;
     onDeconnexion: () => void;
 };
 
 export function NavigationCompte(props: NavigationCompteProps) {
-    const { nom, email, points, libellePoints, liens, libelleDeconnexion, onDeconnexion} = props;
+    const { nom, email, titreMenu, liens, libelleDeconnexion, onDeconnexion} = props;
 
     return (
         <nav className={styles.navigation}>
@@ -32,16 +31,10 @@ export function NavigationCompte(props: NavigationCompteProps) {
                     <span className={`${styles.secondaire} typo-texte-petit`}>{email}</span>
                 </div>
             </div>
-            {/* affichage des points de fidélité, seulement s'ils sont fournis */}
-            {points !== undefined && (
-                <div className={styles.points}>
-                    <span className={`${styles.secondaire} typo-surtitre`}>{libellePoints}</span>
-                    <span className="typo-affiche-titre">{points}</span>
-                </div>
-            )}
 
             {/* l'affichage des pages avec le composant ligne menu */}
             <div className={styles.menu}>
+                {titreMenu && <span className={`${styles.titreMenu} typo-surtitre`}>{titreMenu}</span>}
                 {liens.map((lien) => (
                     <LigneMenu
                         key={lien.link}

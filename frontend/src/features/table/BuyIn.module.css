@@ -1,9 +1,11 @@
+@import '@/design-system/tokens/ecrans.css';
+
 .panneau {
     position: absolute;
     left: var(--espace-16);
     right: var(--espace-16);
     bottom: var(--espace-32);
-    max-width: 920px;
+    max-width: var(--conteneur-l);
     margin-inline: auto;
     box-sizing: border-box;
 
@@ -66,7 +68,7 @@
     }
 }
 
-@media (max-width: 767px) {
+@media (--s) {
     .panneau {
         left: 0;
         right: 0;

@@ -36,7 +36,10 @@ export function SignupFortyTwoPage() {
 		setEnvoi(true);
 		try{
 			await completerInscription42(dateNaissance);
-			await connect();
+			if (await connect() === null) {
+				setErreurServeur(t('inscription.erreurServeur'));
+				return;
+			}
 			navigate('/', { replace: true });
 		}
 		catch (err) {
@@ -63,7 +66,7 @@ export function SignupFortyTwoPage() {
 	return (
 		<div className={styles.page}>
 			<form className={styles.formulaire} onSubmit={envoyer} noValidate>
-				<Logo variante="xl"/>
+				<Logo taille="xl"/>
 				<Bandes variante="epaisse"/>
 
 				<div className={styles.entete}>

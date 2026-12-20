@@ -2,6 +2,9 @@ body { margin: 0;}
 *, *::before, *::after { box-sizing: border-box;}
 
 /* Zoom carte du lobby → table 3D (View Transitions, déclenché par <Link viewTransition>) */
+.zoom-table {
+  view-transition-class: zoom-table;
+}
 ::view-transition-group(.zoom-table) {
   animation-duration: var(--duree-zoom-table);
   animation-timing-function: var(--courbe-entree-sortie);

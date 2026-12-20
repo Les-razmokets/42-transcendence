@@ -59,6 +59,9 @@ sequenceDiagram
     participant F as Front (navigateur)
     participant B as Backend
 
+    F->>B: GET /api/auth/session (pas encore de cookie)
+    B-->>F: 200 { user: null }
+
     F->>B: POST /api/auth/login { email, password }
     B-->>F: 200 + profil<br/>Set-Cookie: access_token=<JWT> (httpOnly)
     Note over F: le navigateur garde le cookie,<br/>le JS ne peut pas le lire
@@ -71,6 +74,8 @@ sequenceDiagram
     B-->>F: 204, cookie effacé
     F->>B: GET /api/users/me
     B-->>F: 401
+    F->>B: GET /api/auth/session
+    B-->>F: 200 { user: null }
 ```
 
 1. **Connexion** : `POST /api/auth/login` vérifie l'email et le mot de passe. Le backend crée alors un **JWT** signé (HS256) qui contient l'id et le rôle de l'utilisateur, et le pose dans le cookie `access_token`.
@@ -96,7 +101,7 @@ sequenceDiagram
 
 - **Envoyer le cookie** : il faut ajouter `credentials: 'include'` à chaque `fetch`. Sans ça, le navigateur n'envoie pas le cookie et toutes les routes privées renvoient 401.
 - **Ne pas stocker le jeton** : le front ne le voit jamais, et il n'y a rien à mettre dans `localStorage`.
-- **Savoir si l'utilisateur est connecté** : appeler `GET /api/users/me`. Une réponse 200 renvoie l'utilisateur, une réponse 401 veut dire qu'il n'est pas connecté.
+- **Savoir si l'utilisateur est connecté** : appeler `GET /api/auth/session`. Toujours 200 : `{ user }` s'il est connecté, `{ user: null }` sinon. Ne pas utiliser `GET /api/users/me` pour ça : il répond 401 quand personne n'est connecté, et le navigateur affiche chaque 4xx en rouge dans la console (voir [`GET /api/auth/session`](#get-apiauthsession)).
 - **Gérer le 401** : sur n'importe quelle route, il veut dire « session absente ou expirée ». Le front redirige alors vers la page de connexion.
 - **Ne pas envoyer d'id utilisateur** : le backend prend l'identité dans le JWT, pas dans le corps de la requête. Le front ne peut pas agir au nom d'un autre joueur.
 
@@ -171,6 +176,7 @@ L'IP du client est celle transmise par nginx (`X-Forwarded-For`, avec `trust pro
 | POST | `/api/auth/register` | Public | Voir ci-dessous | 201 + profil (`myProfileUserSchema`) |
 | POST | `/api/auth/login` | Public | `email`, `password` | 200 + profil, et pose le cookie |
 | POST | `/api/auth/logout` | Public | – | 204, et efface le cookie |
+| GET | `/api/auth/session` | Public | – | 200 + `{ user }` (profil de `GET /api/users/me`) ou `{ user: null }`, jamais 401 (voir ci-dessous) |
 
 Corps de `register` :
 
@@ -187,6 +193,27 @@ Erreurs : 409 si l'email ou le pseudo est déjà pris. Au login, 401 `Invalid cr
 
 > [!NOTE]
 > L'inscription **ne connecte pas** l'utilisateur : il faut appeler `login` ensuite.
+
+#### `GET /api/auth/session`
+
+Dit au front si quelqu'un est connecté, **sans jamais répondre 401**. Le front l'appelle au chargement de chaque page (`SessionProvider`).
+
+| Cas | Réponse |
+|---|---|
+| Session valide | **200** `{ user }`, avec exactement le profil de `GET /api/users/me` (`myProfileWithMembershipsSchema` : rôle relu en base, appartenances aux casinos comprises) |
+| Pas de cookie, cookie vide, invalide, expiré ou falsifié ; utilisateur supprimé | **200** `{ user: null }`, la même réponse quelle que soit la cause |
+| Vraie panne (base de données indisponible…) | **500** : une panne n'est jamais présentée comme « pas connecté » |
+
+Pourquoi cette route existe :
+
+- **« Pas connecté » est un état normal, pas une erreur.** Avec `GET /api/users/me`, chaque visiteur non connecté recevait un 401, et le navigateur affiche toute réponse 4xx en rouge dans la console, même quand le code la gère. La grille d'évaluation demande une console sans erreur.
+- **`GET /api/users/me` ne change pas** : il reste privé (401 sans session). Les autres routes privées gardent leur 401 pour une session absente ou expirée.
+
+Règles :
+
+- **Toujours un objet `{ user }`**, jamais un `null` nu : le corps reste du JSON valide pour `res.json()`, et on peut ajouter un champ plus tard sans casser le front.
+- **La route ne touche pas au cookie** : un cookie invalide ou expiré n'est pas effacé (pas d'effet de bord sur un GET). Il est remplacé au prochain login ou effacé au logout.
+- Code : `checkSession` dans `backend/src/auth/auth.controller.ts`. Il réutilise `SessionService.verify` (même vérification que `AuthGuard`) et `UsersService.me`. Seule une `UnauthorizedException` devient `{ user: null }`. Tests : `backend/test/auth.session.e2e-spec.ts`.
 
 ### Connexion avec 42
 

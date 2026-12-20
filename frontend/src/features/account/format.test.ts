@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MyPayment } from '@transcendence/shared';
-import { etatConfirmation, referenceReservation, trierReservations } from './format';
+import { annulable, etatConfirmation, referenceReservation, trierReservations } from './format';
 
 // Paiement réussi et réservation confirmée ; chaque test ne change que ce qui l'intéresse
 function paiement(
@@ -49,6 +49,18 @@ describe('trierReservations', () => {
     expect(trierReservations([p], maintenant).passees).toEqual([p]);
   });
 
+  it('garde une réservation confirmée dans « à venir » pendant les 30 min de retard tolérées', () => {
+    const p = paiement({}, { arrivalAt: '2026-12-12T17:31:00.000Z' });
+    const { aVenir, passees } = trierReservations([p], maintenant);
+    expect(aVenir).toEqual([p]);
+    expect(passees).toHaveLength(0);
+  });
+
+  it('met une réservation confirmée dans « passées » pile 30 min après l’heure d’arrivée', () => {
+    const p = paiement({}, { arrivalAt: '2026-12-12T17:30:00.000Z' });
+    expect(trierReservations([p], maintenant).passees).toEqual([p]);
+  });
+
   it('met une réservation annulée et remboursée dans « passées »', () => {
     const p = paiement({ status: 'REFUNDED' }, { status: 'CANCELLED' });
     expect(trierReservations([p], maintenant).passees).toEqual([p]);
@@ -87,6 +99,27 @@ describe('trierReservations', () => {
 
     expect(aVenir.map((p) => p.id)).toEqual(['tot', 'tard']);
     expect(passees.map((p) => p.id)).toEqual(['hier', 'avantHier']);
+  });
+});
+
+describe('annulable', () => {
+  const maintenant = new Date('2026-12-12T18:00:00.000Z');
+
+  it('autorise l’annulation d’une réservation confirmée avant l’heure d’arrivée', () => {
+    expect(annulable(paiement(), maintenant)).toBe(true);
+  });
+
+  it('refuse une fois l’heure d’arrivée passée, même pendant les 30 min de retard', () => {
+    expect(annulable(paiement({}, { arrivalAt: '2026-12-12T17:45:00.000Z' }), maintenant)).toBe(false);
+  });
+
+  it('refuse pile à l’heure d’arrivée', () => {
+    expect(annulable(paiement({}, { arrivalAt: '2026-12-12T18:00:00.000Z' }), maintenant)).toBe(false);
+  });
+
+  it('refuse une réservation qui n’est pas CONFIRMED', () => {
+    expect(annulable(paiement({}, { status: 'SEATED' }), maintenant)).toBe(false);
+    expect(annulable(paiement({ status: 'REFUNDED' }, { status: 'CANCELLED' }), maintenant)).toBe(false);
   });
 });
 

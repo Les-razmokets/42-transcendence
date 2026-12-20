@@ -1,0 +1,48 @@
+@import '@/design-system/tokens/ecrans.css';
+
+/* Même cadre que la page de connexion (LoginPage.module.css) */
+.page {
+    display: grid;
+    place-items: center;
+    min-height: 100dvh;
+    padding: var(--espace-40);
+}
+
+.contenu {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--espace-20);
+    width: 100%;
+    max-width: var(--conteneur-xs);
+}
+
+.entete {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-4);
+    width: 100%;
+    margin-top: var(--espace-8);
+    text-align: center;
+}
+
+.entete h1,
+.entete p {
+    margin: 0;
+}
+
+.code,
+.secondaire {
+    color: var(--texte-secondaire);
+}
+
+/* un lien n'est pas souligné quand il a l'apparence d'un bouton */
+.lien {
+    text-decoration: none;
+}
+
+@media (--s) {
+    .page {
+        padding: var(--espace-24);
+    }
+}

@@ -52,6 +52,10 @@ import {
  *  - a seat with a PENDING_PAYMENT or CONFIRMED reservation on the current
  *    casino day is `reserved: true` in the GET and in every `table:state`;
  *  - DELETE -> `table:removed { tableId }` to both rooms, then the table room is empty;
+ *  - TSK-101: every authenticated socket is in the `lobby` room on connect (no
+ *    join). Every table change -> `lobby:table` (full table, same as the GET,
+ *    whatever its status) as a SEPARATE event, never a `table:state` to the
+ *    lobby; DELETE -> `lobby:table-removed { tableId }`; refused change: nothing;
  *  - 5 a.m. close -> `casino:day-reset` (no payload) to EVERY socket;
  *  - a broken socket layer never turns a committed HTTP change into an error.
  *
@@ -210,10 +214,19 @@ describe('WebSocket business events (e2e)', () => {
     });
 
   // Collects everything a socket receives for `ms`.
-  const record = (socket: ClientSocket, ms = SILENCE_MS) => {
+  // TSK-101: every socket is in the lobby room, so every table change also
+  // sends it `lobby:*`. Ignored by default: the older tests are about the table
+  // and staff rooms. The lobby tests pass { lobby: true } to see everything.
+  const record = (
+    socket: ClientSocket,
+    ms = SILENCE_MS,
+    { lobby = false }: { lobby?: boolean } = {},
+  ) => {
     const got: { event: string; args: unknown[] }[] = [];
-    const onAny = (event: string, ...args: unknown[]) =>
+    const onAny = (event: string, ...args: unknown[]) => {
+      if (!lobby && event.startsWith('lobby:')) return;
       got.push({ event, args });
+    };
     socket.onAny(onAny);
     return {
       done: async () => {
@@ -941,6 +954,202 @@ describe('WebSocket business events (e2e)', () => {
         .expect(409);
 
       expect(await rec.done()).toEqual([]);
+    });
+  });
+
+  // ================================================================ TSK-101 lobby
+  describe('live lobby (TSK-101)', () => {
+    const LOBBY = 'lobby';
+    const seatOf = (state: TableMsg, n: number) =>
+      state.seats.find((s) => s.seatNumber === n)!;
+    const lobbyTable = (s: ClientSocket) => next<TableMsg>(s, 'lobby:table');
+
+    it('every authenticated socket is in the lobby room on connect, with no join', async () => {
+      const player = await connectAs('player');
+      const staff = await connectAs('floorA');
+      const ids = await idsIn(LOBBY);
+      expect(ids).toEqual(expect.arrayContaining([player.id, staff.id]));
+    });
+
+    it('a player books -> another player in no room gets lobby:table, seat reserved', async () => {
+      const t = await createTable(casinoA);
+      const idle = await connectAs('other');
+      const msg = lobbyTable(idle);
+      await http('player')
+        .post('/reservations', {
+          seatId: t.seats.find((s) => s.seatNumber === 2)!.id,
+          arrivalAt: todayArrival().toISOString(),
+        })
+        .expect(201);
+      const [state] = await msg;
+      expect(state.id).toBe(t.id);
+      expect(seatOf(state, 2)).toMatchObject({
+        status: 'FREE',
+        reserved: true,
+      });
+      expect(state.seats.filter((s) => s.reserved)).toHaveLength(1);
+    });
+
+    it('the payload is the full table, same as the HTTP GET (tableSchema, strict)', async () => {
+      const t = await createTable(casinoA);
+      const idle = await connectAs('other');
+      const msg = lobbyTable(idle);
+      await walkIn(t.id, 1).expect(200);
+      const [state, ...extra] = await msg;
+      expect(extra).toHaveLength(0);
+      expect(() => tableSchema.strict().parse(state)).not.toThrow();
+      const got = await http('other')
+        .get(`/casinos/${casinoA}/tables/${t.id}`)
+        .expect(200);
+      expect(state).toStrictEqual(got.body);
+    });
+
+    it('the player cancels -> lobby:table with the seat no longer reserved', async () => {
+      const t = await createTable(casinoA);
+      const resa = await createReservation(
+        t.seats[0].id,
+        ReservationStatus.CONFIRMED,
+        todayArrival(),
+      );
+      const idle = await connectAs('other');
+      const msg = lobbyTable(idle);
+      await http('player').delete(`/reservations/${resa}`).expect(200);
+      const [state] = await msg;
+      expect(state.id).toBe(t.id);
+      expect(seatOf(state, 1).reserved).toBe(false);
+    });
+
+    it('unpaid in time (payment cron) -> lobby:table with the seat no longer reserved', async () => {
+      const t = await createTable(casinoA);
+      await createReservation(
+        t.seats[0].id,
+        ReservationStatus.PENDING_PAYMENT,
+        todayArrival(),
+        new Date(Date.now() - 20 * 60 * 1000),
+      );
+      const idle = await connectAs('other');
+      const msg = lobbyTable(idle);
+      await reservations.expirePendingPayments();
+      const [state] = await msg;
+      expect(state.id).toBe(t.id);
+      expect(seatOf(state, 1).reserved).toBe(false);
+    });
+
+    it('the floor marks a seat occupied, then free -> lobby:table each time', async () => {
+      const t = await createTable(casinoA);
+      const idle = await connectAs('other');
+
+      const occupied = lobbyTable(idle);
+      await walkIn(t.id, 3).expect(200);
+      expect(seatOf((await occupied)[0], 3).status).toBe('OCCUPIED');
+
+      const freed = lobbyTable(idle);
+      await walkIn(t.id, 3, 'FREE').expect(200);
+      expect(seatOf((await freed)[0], 3).status).toBe('FREE');
+    });
+
+    it('the floor pauses the table, then reopens it -> lobby:table with each status', async () => {
+      const t = await createTable(casinoA);
+      const idle = await connectAs('other');
+      const setStatus = (status: string) =>
+        http('floorA')
+          .patch(`/casinos/${casinoA}/tables/${t.id}/state`, { status })
+          .expect(200);
+
+      const paused = lobbyTable(idle);
+      await setStatus('PAUSED');
+      const [p] = await paused;
+      expect(p).toMatchObject({ id: t.id, status: 'PAUSED' });
+
+      const reopened = lobbyTable(idle);
+      await setStatus('OPEN');
+      const [o] = await reopened;
+      expect(o).toMatchObject({ id: t.id, status: 'OPEN' });
+    });
+
+    it('DELETE -> exactly one lobby:table-removed { tableId }, no lobby:table', async () => {
+      const t = await createTable(casinoA);
+      const idle = await connectAs('other');
+      const rec = record(idle, 800, { lobby: true });
+      await http('ownerA')
+        .delete(`/casinos/${casinoA}/tables/${t.id}`)
+        .expect(204);
+      expect(await rec.done()).toStrictEqual([
+        { event: 'lobby:table-removed', args: [{ tableId: t.id }] },
+      ]);
+    });
+
+    it('everyone hears it: other users, the staff of THIS casino and of ANOTHER one', async () => {
+      const t = await createTable(casinoA);
+      const sockets = [
+        await connectAs('player'),
+        await connectAs('other'),
+        await watchStaff('floorA', casinoA),
+        await watchStaff('floorB', casinoB),
+      ];
+      const msgs = Promise.all(sockets.map(lobbyTable));
+      await walkIn(t.id, 1).expect(200);
+      for (const [state] of await msgs) expect(state.id).toBe(t.id);
+    });
+
+    // "No extra table:state": the table, floor and staff pages behave as before.
+    it('a socket in NO room gets lobby:table only, never table:state', async () => {
+      const t = await createTable(casinoA);
+      const idle = await connectAs('other');
+      const rec = record(idle, 800, { lobby: true });
+      await walkIn(t.id, 1).expect(200);
+      expect((await rec.done()).map((g) => g.event)).toEqual(['lobby:table']);
+    });
+
+    it('a table watcher gets ONE table:state and ONE lobby:table (two separate events)', async () => {
+      const t = await createTable(casinoA);
+      const watcher = await watchTable('player', casinoA, t.id);
+      const rec = record(watcher, 800, { lobby: true });
+      await walkIn(t.id, 1).expect(200);
+      expect((await rec.done()).map((g) => g.event).sort()).toEqual([
+        'lobby:table',
+        'table:state',
+      ]);
+    });
+
+    it('a staff socket gets ONE table:state and ONE lobby:table (two separate events)', async () => {
+      const t = await createTable(casinoA);
+      const staff = await watchStaff('floorA', casinoA);
+      const rec = record(staff, 800, { lobby: true });
+      await walkIn(t.id, 1).expect(200);
+      expect((await rec.done()).map((g) => g.event).sort()).toEqual([
+        'lobby:table',
+        'table:state',
+      ]);
+    });
+
+    it('a refused change (walk-in on a PAUSED table, 409) sends no lobby:table', async () => {
+      const t = await createTable(casinoA);
+      await prisma.pokerTable.update({
+        where: { id: t.id },
+        data: { status: 'PAUSED' },
+      });
+      const idle = await connectAs('other');
+      const rec = record(idle, SILENCE_MS, { lobby: true });
+      await walkIn(t.id, 1).expect(409);
+      expect(await rec.done()).toEqual([]);
+    });
+
+    it('26 tables change -> one lobby:table each, no join, no error on the socket', async () => {
+      const many = [];
+      for (let i = 0; i < 26; i++) many.push(await createTable(casinoA, 2));
+      const idle = await connectAs('other');
+      const errors: unknown[] = [];
+      idle.on('exception', (e: unknown) => errors.push(e));
+      const rec = record(idle, 1500, { lobby: true });
+      for (const t of many) await walkIn(t.id, 1).expect(200);
+      const got = await rec.done();
+      const ids = got
+        .filter((g) => g.event === 'lobby:table')
+        .map((g) => (g.args[0] as TableMsg).id);
+      expect(ids.sort()).toEqual(many.map((t) => t.id).sort());
+      expect(errors).toEqual([]);
+      expect(idle.connected).toBe(true);
     });
   });
 

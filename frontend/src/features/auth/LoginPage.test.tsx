@@ -32,6 +32,25 @@ const joueur: MyProfileUser = {
   updatedAt: '2026-11-01T10:00:00.000Z',
 };
 
+// ce que connect() renvoie : l'utilisateur rechargé depuis /users/me
+const joueurConnecte: MyProfileWithMemberships = {
+  ...joueur,
+  hasPassword: true,
+  memberships: [],
+};
+
+// un membre du personnel : a acces a l'admin
+const floor: MyProfileWithMemberships = {
+  ...joueurConnecte,
+  memberships: [{ casinoId: 'casino-1', casinoName: 'Casino du Lac', role: 'FLOOR' }],
+};
+
+// un admin du site, sans casino : a aussi acces a l'admin
+const admin: MyProfileWithMemberships = {
+  ...joueurConnecte,
+  role: 'ADMIN',
+};
+
 function renderLogin(state?: unknown) {
   return render(
     <MemoryRouter initialEntries={[{ pathname: '/login', state }]}>
@@ -39,6 +58,7 @@ function renderLogin(state?: unknown) {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/" element={<p>Page lobby</p>} />
         <Route path="/account" element={<p>Page compte</p>} />
+        <Route path="/admin" element={<p>Page admin</p>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -54,7 +74,7 @@ async function remplirEtEnvoyer(email: string, motDePasse: string) {
 describe('LoginPage', () => {
   beforeEach(() => {
     vi.mocked(login).mockReset();
-    connect.mockReset();
+    connect.mockReset().mockResolvedValue(joueurConnecte);
     session = { user: null, load: false };
   });
 
@@ -99,6 +119,18 @@ describe('LoginPage', () => {
   it("affiche l'erreur générique et ne redirige pas si connect échoue après le login", async () => {
     vi.mocked(login).mockResolvedValue(joueur);
     connect.mockRejectedValue(new TypeError('Failed to fetch'));
+    renderLogin();
+
+    await remplirEtEnvoyer('joueur@exemple.ch', 'MotDePasse1!');
+
+    expect(await screen.findByText('Une erreur est survenue, réessaie plus tard.')).toBeInTheDocument();
+    expect(screen.queryByText('Page lobby')).not.toBeInTheDocument();
+  });
+
+
+  it("affiche l'erreur générique si la session est vide après le login", async () => {
+    vi.mocked(login).mockResolvedValue(joueur);
+    connect.mockResolvedValue(null);
     renderLogin();
 
     await remplirEtEnvoyer('joueur@exemple.ch', 'MotDePasse1!');
@@ -154,15 +186,51 @@ describe('LoginPage', () => {
 
       expect(await screen.findByText('Page lobby')).toBeInTheDocument();
     });
+
+    it("le personnel arrive sur l'admin", async () => {
+      vi.mocked(login).mockResolvedValue(joueur);
+      connect.mockResolvedValue(floor);
+      renderLogin();
+
+      await remplirEtEnvoyer('joueur@exemple.ch', 'MotDePasse1!');
+
+      expect(await screen.findByText('Page admin')).toBeInTheDocument();
+      expect(screen.queryByText('Page lobby')).not.toBeInTheDocument();
+    });
+
+    it("un admin du site, meme sans casino, arrive sur l'admin", async () => {
+      vi.mocked(login).mockResolvedValue(joueur);
+      connect.mockResolvedValue(admin);
+      renderLogin();
+
+      await remplirEtEnvoyer('joueur@exemple.ch', 'MotDePasse1!');
+
+      expect(await screen.findByText('Page admin')).toBeInTheDocument();
+    });
+
+    it("la page d'origine reste prioritaire, meme pour le personnel", async () => {
+      vi.mocked(login).mockResolvedValue(joueur);
+      connect.mockResolvedValue(floor);
+      renderLogin({ from: '/account' });
+
+      await remplirEtEnvoyer('joueur@exemple.ch', 'MotDePasse1!');
+
+      expect(await screen.findByText('Page compte')).toBeInTheDocument();
+      expect(screen.queryByText('Page admin')).not.toBeInTheDocument();
+    });
+
+    it("le personnel arrive sur l'admin meme si SafeRoute l'a renvoye depuis le lobby", async () => {
+      vi.mocked(login).mockResolvedValue(joueur);
+      connect.mockResolvedValue(floor);
+      renderLogin({ from: '/' });
+
+      await remplirEtEnvoyer('joueur@exemple.ch', 'MotDePasse1!');
+
+      expect(await screen.findByText('Page admin')).toBeInTheDocument();
+    });
   });
 
   describe('session déjà connue', () => {
-    const joueurConnecte: MyProfileWithMemberships = {
-      ...joueur,
-      hasPassword: true,
-      memberships: [],
-    };
-
     it("n'affiche rien pendant le chargement de la session", () => {
       session = { user: null, load: true };
       renderLogin();
@@ -185,6 +253,13 @@ describe('LoginPage', () => {
 
       expect(screen.getByText('Page compte')).toBeInTheDocument();
     });
+
+    it("redirige le personnel deja connecte vers l'admin", () => {
+      session = { user: floor, load: false };
+      renderLogin();
+
+      expect(screen.getByText('Page admin')).toBeInTheDocument();
+    });
   });
 
   it("affiche « compte créé » quand on arrive depuis l'inscription", () => {
@@ -192,6 +267,7 @@ describe('LoginPage', () => {
 
     expect(screen.getByText('Compte créé, tu peux te connecter.')).toBeInTheDocument();
   });
+
   it('affiche un message si la connexion avec 42 a échoué (?error=oauth)', () => {
     render(
       <MemoryRouter initialEntries={['/login?error=oauth']}>

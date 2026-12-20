@@ -1,24 +1,22 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { MyProfileWithMemberships } from "@transcendence/shared";
-import { request, ApiError } from "../api";
+import { request } from "../api";
 import { socket } from "../socket";
 import { SessionContext } from './contexte';
+import { recupererSession } from "./api";
 
 const DELAI_MIN = 5 * 1000;
 const DELAI_MAX = 60 * 1000;
 
-function recupererUser() {
-    return request<MyProfileWithMemberships>('GET', '/users/me');
-}
-
 export function SessionProvider({ children }: {children: ReactNode}) {
     const [user, setUser] = useState<MyProfileWithMemberships | null>(null);
     const [load, setLoad] = useState(true);
+	const [sortieVolontaire, setSortieVolontaire] = useState(false);
 
 	const connecte = user !== null;
 
     useEffect(() => {
-        recupererUser()
+        recupererSession()
         .then((u) => setUser(u))
         .catch(() => setUser(null))
         .finally(() => setLoad(false))
@@ -39,17 +37,18 @@ export function SessionProvider({ children }: {children: ReactNode}) {
 
 		async function verifier() {
 			try {
-				await recupererUser();
-				if (!annule)
-					rebrancher();
-			}
-			catch (err) {
+				const session = await recupererSession();
 				if (annule)
 					return;
-				if (err instanceof ApiError && err.status === 401)
+				if (session === null)
 					setUser(null);
 				else
 					rebrancher();
+			}
+			catch {
+				if (annule)
+					return;
+				rebrancher();
 			}
 		}
 
@@ -83,7 +82,10 @@ export function SessionProvider({ children }: {children: ReactNode}) {
 	},[connecte]);
 
 	const connect = useCallback(async () => {
-		setUser(await recupererUser());
+		const session = await recupererSession();
+		setSortieVolontaire(false);
+		setUser(session);
+		return session;
 	}, []);
 
 	async function disconnect() {
@@ -94,12 +96,13 @@ export function SessionProvider({ children }: {children: ReactNode}) {
 			//logout on peut laisser vide ca catch le truc ou faire un console log
 		}
 		finally {
+			setSortieVolontaire(true);
 			setUser(null);
 		}
 	}
 
 	return (
-		<SessionContext.Provider value={{user, load, connect, disconnect}}>
+		<SessionContext.Provider value={{user, load, sortieVolontaire, connect, disconnect}}>
 			{children}
 		</SessionContext.Provider>
 	);

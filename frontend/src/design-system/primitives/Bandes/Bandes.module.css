@@ -5,7 +5,7 @@
     gap: var(--espace-4);
 }
 
-.epaisse > span { height: 4px}
+.epaisse > span { height: var(--trait-s)}
 .fine > span { height: 2px}
 
 .bandes1 { background-color: var(--bande-1)}

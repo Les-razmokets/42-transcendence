@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Elements, PaymentElement, useElements, useStripe} from '@stripe/react-stripe-js';
+import { PAYMENT_CURRENCY } from "@transcendence/shared";
 import { Bandes, Bouton, Notification } from "@/design-system";
 import { Modale } from "@/design-system/composites/Modale";
 import { LigneInfo } from "@/design-system/composites/LigneInfo";
@@ -9,31 +10,38 @@ import { apparenceStripe, stripePromise } from "@/lib/stripe";
 import styles from './PayementModal.module.css';
 import i18n from "@/lib/i18n";
 
+export type Prep = | { ok: true; reservationId: string; clientSecret: string} | { ok: false; message: string};
 
 type PayementModalProps = {
-    clientSecret: string;
-    returnUrl: string;
     casino: string;
     place: string;
     game: string;
     amount: number;
-    expireAt: number;
+    expireAt: number | null;
+    preparer: () => Promise<Prep>;
     onCancel: () => void;
-    onPaid: () => void;
+    onPaid: (reservationId: string) => void;
 };
 
 export function PayementModal(props: PayementModalProps) {
-    const { clientSecret, ...reste} = props;
-
     return (
-        <Elements stripe={stripePromise} options={{ clientSecret, appearance: apparenceStripe, locale: i18n.resolvedLanguage as 'fr' | 'en' | 'de' }}>
-            <Contenu {...reste}/>
-        </Elements>
+       <Elements
+            stripe={stripePromise}
+            options={{
+                mode: 'payment',
+                amount: props.amount,
+                currency: PAYMENT_CURRENCY,
+                appearance: apparenceStripe,
+                locale: i18n.resolvedLanguage as 'fr' | 'en' | 'de',
+            }}
+        >
+            <Contenu {...props}/>
+       </Elements>
     )
 }
 
-function Contenu(props: Omit<PayementModalProps, 'clientSecret'>) {
-    const { returnUrl, casino, place, game, amount, expireAt, onCancel, onPaid } = props;
+function Contenu(props: PayementModalProps) {
+    const { casino, place, game, amount, preparer ,expireAt, onCancel, onPaid } = props;
     const { t } = useTranslation();
     const stripe = useStripe();
     const elements = useElements();
@@ -47,24 +55,41 @@ function Contenu(props: Omit<PayementModalProps, 'clientSecret'>) {
             return;
         setEnvoi(true);
         setErreur(null);
-        const { error } = await stripe.confirmPayment({
-            elements,
-            redirect: 'if_required',
-            confirmParams: { return_url: returnUrl },
-        });
-        if (error) {
-            const lisible = error.type === 'card_error' || error.type === 'validation_error';
-            setErreur(lisible && error.message ? error.message : t('table.paiement.erreur'));
+
+        const saisie = await elements.submit();
+        if (saisie.error) {
+            setErreur(saisie.error.message ?? t('table.paiement.erreur'));
             setEnvoi(false);
             return;
         }
-        onPaid();
+
+        const prep = await preparer();
+        if (!prep.ok) {
+            setErreur(prep.message);
+            setEnvoi(false);
+            return;
+        }
+
+        const { error } = await stripe.confirmPayment({
+            elements,
+            clientSecret: prep.clientSecret,
+            redirect: 'if_required',
+            confirmParams: { return_url: `${window.location.origin}/reservations/${prep.reservationId}`},
+        });
+        if (error) {
+            const err = error.type === 'card_error' || error.type === 'validation_error';
+            setErreur(err && error.message ? error.message : t('table.paiement.erreur'));
+            setEnvoi(false);
+            return;
+        }
+        onPaid(prep.reservationId);
     }
 
     return (
         <Modale
             open
             onClose={onCancel}
+            fermable={!envoi}
             title={t('table.paiement.titre')}
             beforeTitle={<Bandes variante="fine" />}
             actions={
@@ -90,9 +115,11 @@ function Contenu(props: Omit<PayementModalProps, 'clientSecret'>) {
             {erreur && <Notification variante="erreur">{erreur}</Notification>}
 
             <p className={`${styles.secondaire} typo-legende`}>{t('table.paiement.annulation')}</p>
-            <p className={`${styles.secondaire} typo-legende`}>
-                {t('table.paiement.gardee', { heure: formaterHeure(new Date(expireAt)) })}
-            </p>
+           {expireAt !== null && (
+                <p className={`${styles.secondaire} typo-legende`}>
+                    {t('table.paiement.gardee', { heure: formaterHeure(new Date(expireAt))})}
+                </p>
+           )}
         </Modale>
     );
 }

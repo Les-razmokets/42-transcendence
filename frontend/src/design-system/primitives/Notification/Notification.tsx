@@ -16,7 +16,7 @@ export function Notification(props: NotificationProps) {
             role={erreur ? 'alert' : 'status'}
             className={`${styles.notification} ${styles[variante]} typo-texte-fort`}
         >
-        <Icone nom={erreur ? 'info' : 'coche'} taille={20}/>
+        <Icone nom={erreur ? 'info' : 'coche'} taille={'m'}/>
         <span>{children}</span>
         </div>
     )

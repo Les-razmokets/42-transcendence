@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { Notification } from './Notification';
 import styles from './Notification.module.css';
 import { icones } from '../../icones/icones.data';
+import iconeStyles from '@/design-system/icones/Icone.module.css';
 
 describe('Notification', () => {
   it('affiche son message', () => {
@@ -84,12 +85,11 @@ describe('Notification', () => {
     );
   });
 
-  it('affiche l’icône à 20px', () => {
+  it('affiche l’icône en taille m', () => {
     const { container } = render(
       <Notification>Modifications enregistrées</Notification>,
     );
 
-    expect(container.querySelector('svg')).toHaveAttribute('width', '20');
-    expect(container.querySelector('svg')).toHaveAttribute('height', '20');
+    expect(container.querySelector('svg')).toHaveClass(iconeStyles.m);
   });
 });

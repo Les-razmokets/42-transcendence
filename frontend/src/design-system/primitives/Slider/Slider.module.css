@@ -8,7 +8,7 @@
 .piste {
   appearance: none;
   width: 100%;
-  height: 28px;
+  height: var(--taille-curseur);
   margin: 0;
   background: transparent;
   cursor: pointer;
@@ -16,7 +16,7 @@
 
 /* Safari , chrome */
 .piste::-webkit-slider-runnable-track {
-  height: 4px;
+  height: var(--trait-s);
   border-radius: var(--rayon-pastille);
   background: linear-gradient(
     to right,
@@ -27,9 +27,9 @@
 
 .piste::-webkit-slider-thumb {
   appearance: none;
-  width: 28px;
-  height: 28px;
-  margin-top: -12px;
+  width: var(--taille-curseur);
+  height: var(--taille-curseur);
+  margin-top: calc((var(--trait-s) - var(--taille-curseur)) / 2);
   border-radius: var(--rayon-pastille);
   background: var(--action-principal);
   box-shadow: 0 0 8px var(--effet-ombre);
@@ -37,7 +37,7 @@
 
 /* FireFox */
 .piste::-moz-range-track {
-  height: 4px;
+  height: var(--trait-s);
   border-radius: var(--rayon-pastille);
   background: var(--controle-piste);
 }
@@ -48,8 +48,8 @@
 }
 
 .piste::-moz-range-thumb {
-  width: 28px;
-  height: 28px;
+  width: var(--taille-curseur);
+  height: var(--taille-curseur);
   border: none;
   border-radius: var(--rayon-pastille);
   background: var(--action-principal);

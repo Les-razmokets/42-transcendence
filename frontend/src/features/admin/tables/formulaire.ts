@@ -13,6 +13,10 @@ export type ErreursTable = Partial<Record<keyof ChampsTable, string>>;
 
 export const PLACES_MIN = 2;
 
+const CENTIMES_MAX = 2_147_483_647;
+//pour rester en dessous de la limite max par paiement de stripe (999'999,99)
+export const BLINDE_MAX = 6000;
+
 export function placesMax(variante: PokerVariant): number {
 	return variante === 'OMAHA' ? 8 : 10;
 }
@@ -35,7 +39,7 @@ export function enCentimes(texte: string): number | null {
 	if (!Number.isFinite(francs) || francs < 0)
 		return null;
 	const centimes = Math.round(francs * 100);
-	if (Math.abs(francs * 100 - centimes) > 0.000001)
+	if (Math.abs(francs * 100 - centimes) > 0.000001 || centimes > CENTIMES_MAX)
 		return null;
 	return centimes;
 }
@@ -50,8 +54,12 @@ export function validerTable(champs: ChampsTable): ErreursTable {
 	const grosse = enFrancs(champs.grosseBlinde);
 	if (petite === null || petite < 1)
 		e.petiteBlinde = 'admin.ecranTables.erreurBlinde';
+	else if (petite > BLINDE_MAX)
+		e.petiteBlinde = 'admin.ecranTables.erreurBlindeTropGrande';
 	if (grosse === null || grosse < 1)
 		e.grosseBlinde = 'admin.ecranTables.erreurBlinde';
+	else if (grosse > BLINDE_MAX)
+		e.grosseBlinde = 'admin.ecranTables.erreurBlindeTropGrande';
 	else if (petite !== null && grosse < petite)
 		e.grosseBlinde = 'admin.ecranTables.erreurGrosseBlinde';
 

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { Icone } from './icones';
 import { icones } from './icones.data';
+import styles from './Icone.module.css';
 
 describe('Icone', () => {
   it('est annoncée comme une image quand elle a un libellé', () => {
@@ -17,16 +18,16 @@ describe('Icone', () => {
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
   });
 
-  it('mesure 24 px par défaut', () => {
+  it('est en taille l par défaut', () => {
     const { container } = render(<Icone nom="carte" />);
 
-    expect(container.querySelector('svg')).toHaveAttribute('width', '24');
+    expect(container.querySelector('svg')).toHaveClass(styles.l);
   });
 
-  it('applique la taille demandée', () => {
-    const { container } = render(<Icone nom="carte" taille={16} />);
+  it.each(['s', 'm', 'l'] as const)('applique la classe de la taille %s', (taille) => {
+    const { container } = render(<Icone nom="carte" taille={taille} />);
 
-    expect(container.querySelector('svg')).toHaveAttribute('width', '16');
+    expect(container.querySelector('svg')).toHaveClass(styles[taille]);
   });
 
   it('dessine le tracé correspondant au nom', () => {

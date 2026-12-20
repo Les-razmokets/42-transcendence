@@ -42,3 +42,14 @@ export function casinoStaffRoom(id: string): string {
 export function casinoIdOfStaffRoom(room: string): string | null {
   return /^casino:(.+):staff$/.exec(room)?.[1] ?? null;
 }
+
+// Public room of the lobby: EVERY authenticated socket joins it at connect
+// (see WebsocketsGateway.handleConnection), with no table:join, so no join
+// throttle. It gets `lobby:table` (the full table, whatever its status: the
+// front shows only OPEN ones) on every table change, and `lobby:table-removed`
+// when a table is deleted. Same data as the table rooms and GET /tables, so
+// nothing new is exposed. Never send it `table:state`: the table and staff
+// pages listen for that one. No id, so not matched by casinoIdOfStaffRoom.
+export function lobbyRoom(): string {
+  return 'lobby';
+}

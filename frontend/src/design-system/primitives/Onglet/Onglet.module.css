@@ -13,7 +13,7 @@
 .onglet::after {
     content: '';
     align-self: stretch;
-    height: 4px;
+    height: var(--trait-s);
     border-radius: var(--rayon-pastille);
     background: transparent;
     transition: background-color var(--duree-survol) var(--courbe-sortie);

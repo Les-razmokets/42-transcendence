@@ -19,6 +19,8 @@ Ce document décrit le temps réel du projet : ce qui existe déjà, ce qui arri
 | Notifications personnelles (paiement confirmé, réservation expirée) | ✖ abandonné (le front interroge en HTTP si besoin) | 8 |
 | Limite de débit (rate limiting) par utilisateur sur les joins | ✅ prêt (20 joins / 10 s) | — |
 | Signal `stats:changed` pour le dashboard casino (réservation ou paiement changé) | ✅ prêt | TSK-91 |
+| Place réservée (`reserved`) dans l'état de la table, rafraîchi à chaque changement de réservation | ✅ prêt | TSK-99 |
+| Lobby en direct : room `lobby` (automatique), `lobby:table`, `lobby:table-removed` | ✅ prêt (back) | TSK-101 |
 
 ---
 
@@ -31,7 +33,7 @@ Ce document décrit le temps réel du projet : ce qui existe déjà, ce qui arri
   - l'en-tête `Origin` doit être **exactement** `FRONTEND_URL` (schéma + hôte + port, sans `/` final) ;
   - le cookie de session doit être valide (même vérification que HTTP).
   - Refus → le client reçoit `connect_error` avec le message générique `unauthorized`, quelle que soit la cause (la vraie cause est seulement dans les logs serveur).
-- **Acceptée** → la socket rejoint automatiquement sa room personnelle `user:<userId>`.
+- **Acceptée** → la socket rejoint automatiquement sa room personnelle `user:<userId>` **et** la room `lobby`.
 - **Expiration** : quand le JWT expire, le serveur ferme la socket (`disconnect` avec la raison `io server disconnect`). Socket.IO ne se reconnecte **pas** tout seul dans ce cas : il faut se reconnecter après un nouveau login.
 - **Logout** : `POST /api/auth/logout` efface le cookie **et** le serveur ferme les sockets de **cette session** (cet onglet et les autres onglets du même navigateur), avec la raison `io server disconnect`. Les autres appareils du même utilisateur restent connectés. Chaque login a son identifiant de session (`jti` dans le JWT, `sessionId` dans `socket.data.user`).
 - **Limites connues** :
@@ -50,9 +52,10 @@ Une room est un groupe de sockets côté serveur : un message envoyé à une roo
 | `user:<userId>` | toutes les sockets (onglets) de cet utilisateur | automatique à la connexion | ciblage de toutes les sockets d'un utilisateur (révocation, logout) ; pas de notifications (issue 8 abandonnée) |
 | `table:<tableId>` | **tout utilisateur connecté**, si la table et son casino existent et ne sont pas supprimés | `table:join` | état complet de la table : statut, blindes, places, argent sur la table (lecture pour tous, modification réservée au staff en HTTP) |
 | `casino:<casinoId>:staff` | membres FLOOR/OWNER de **ce** casino, et les ADMIN globaux | `staff:join` | le même état, pour **toutes** les tables du casino : la page staff suit le casino en un seul join |
+| `lobby` | **toutes** les sockets authentifiées | automatique à la connexion (pas de join, donc pas de limite de débit) | `lobby:table` (état complet de **chaque** table, de tous les casinos, quel que soit son statut) et `lobby:table-removed`. Mêmes données que les rooms de table et `GET /api/casinos/:casinoId/tables` : rien de nouveau n'est exposé |
 
 > [!IMPORTANT]
-> Les rooms sont **perdues à chaque reconnexion** (une socket reconnectée est une nouvelle socket, seulement dans `user:<id>`). Le front doit refaire ses `join` à **chaque** événement `connect`.
+> Les rooms sont **perdues à chaque reconnexion** (une socket reconnectée est une nouvelle socket, seulement dans `user:<id>` et `lobby`, que le serveur lui redonne). Le front doit refaire ses `join` à **chaque** événement `connect`.
 
 ### Le contrat (`@transcendence/shared`)
 
@@ -72,14 +75,16 @@ Tout est dans [`shared/src/websockets.types.ts`](../shared/src/websockets.types.
 
 | Événement | Payload | Envoyé à | Quand |
 |---|---|---|---|
-| `table:state` | `Table` (même forme que `GET /api/casinos/:casinoId/tables/:id`, argent compris) | `table:<id>` **et** `casino:<casinoId>:staff` (une seule fois pour une socket dans les deux) | après chaque changement de la table : walk-in, check-in, départ, `PATCH .../state`, `PUT` |
+| `table:state` | `Table` (même forme que `GET /api/casinos/:casinoId/tables/:id`, argent et `reserved` compris) | `table:<id>` **et** `casino:<casinoId>:staff` (une seule fois pour une socket dans les deux) | après chaque changement de la table : walk-in, check-in, départ, `PATCH .../state`, `PUT`, et chaque changement de réservation ou de paiement sur une de ses places (TSK-99 : `reserved` a pu changer) |
 | `table:removed` | `{ tableId }` | `table:<id>` et `casino:<casinoId>:staff`, puis les sockets sont **sorties** de `table:<id>` (elles restent connectées) | table supprimée (ou introuvable) |
+| `lobby:table` | `Table` (le **même** objet que `table:state`) | `lobby` | à chaque `table:state`, comme un événement **séparé** : une socket dans `lobby` et dans `table:<id>` reçoit les deux, une fois chacun. Envoyé quel que soit le statut : c'est le front qui n'affiche que les tables `OPEN` |
+| `lobby:table-removed` | `{ tableId }` (même type que `table:removed`) | `lobby` | à chaque `table:removed` (table supprimée, introuvable, ou casino supprimé). Pas pour une table mise en pause : celle-ci arrive en `lobby:table` avec son statut |
 | `casino:day-reset` | **aucun** | **toutes** les sockets connectées | cron de 5 h : toutes les places libérées, toutes les réservations en cours terminées |
 | `stats:changed` | `{ casinoId }` | `casino:<casinoId>:staff` **seulement** (pas la room de la table) | après un changement de réservation ou de paiement de ce casino : annulation, paiement expiré, no-show (manuel ou automatique), check-in, départ, paiement encaissé, remboursement. Un simple signal, sans chiffres : le front relit `GET /api/casinos/:casinoId/stats` |
 | `staff:revoked` | `{ casinoId }` | les sockets de **cet utilisateur** qui sont dans `casino:<casinoId>:staff`, puis elles en sont **sorties** (elles restent connectées et gardent leurs autres rooms) | après un changement de membre (ajout, rôle, retrait), si l'utilisateur n'a plus accès à la room staff |
 | `pong` | `{ message }` | la socket qui a envoyé `ping` | test uniquement |
 
-Rien n'est envoyé pour une transition refusée (400, 403, 404, 409) ni pour un GET. Un changement de réservation seul (annulation, expiration, no-show) n'envoie pas `table:state` : il envoie seulement `stats:changed` à la room staff. La création d'une réservation (`PENDING_PAYMENT`) n'envoie rien : elle ne compte dans les stats qu'une fois payée. Un webhook Stripe rejoué, qui ne change rien en base, n'envoie rien non plus.
+Rien n'est envoyé pour une transition refusée (400, 403, 404, 409) ni pour un GET. Un changement de réservation (création, annulation, expiration, no-show…) envoie `table:state` et `lobby:table` pour la table concernée (TSK-99 : `reserved` a pu changer), et `stats:changed` à la room staff de son casino. Un webhook Stripe rejoué, qui ne change rien en base, n'envoie rien.
 
 **Codes d'erreur** (dans l'ack, jamais de message texte : le front traduit le code)
 
@@ -118,6 +123,7 @@ Résumé de l'en-tête de [`websockets.gateway.ts`](../backend/src/websockets/we
 | 6 | Snapshot dans l'ack de `table:join` (`tableJoinAckSchema`), accès + snapshot via `TablesService.findById`, sortie de la room sur tout échec | `websockets.gateway.ts`, `shared/src/websockets.types.ts` |
 | 7 | `membership.changed` (membres) → revérification de l'accès depuis la base → `staff:revoked` ; `jti` dans le JWT, `session.ended` (logout) → déconnexion des sockets de la session | `casinos-members.service.ts`, `auth.controller.ts`, `auth.service.ts`, `session.service.ts`, `websockets.listener.ts`, `websockets.staff-access.service.ts` |
 | — | Limite de débit sur `table:join` / `staff:join` (20 / 10 s par utilisateur et par événement → `RATE_LIMITED`) | `utils/websockets.throttler-guard.ts`, `websockets.gateway.ts` |
+| TSK-101 | Room `lobby` rejointe à la connexion ; `lobby:table` à chaque changement de table, `lobby:table-removed` à chaque suppression | `utils/rooms.ts`, `websockets.gateway.ts`, `websockets.listener.ts`, `shared/src/websockets.types.ts` |
 
 Tests : unitaires dans `backend/src/websockets/tests/`, e2e dans `backend/test/websockets.*.e2e-spec.ts`. Lancer les e2e comme le Makefile :
 
@@ -147,7 +153,7 @@ Décisions :
 - **Le listener est asynchrone** (il lit la base) : `emit()` n'attend pas sa fin, donc la réponse HTTP arrive **avant** le message WebSocket. Dans les tests e2e, attendre l'événement au lieu de le vérifier tout de suite.
 - **Table supprimée** (`findById` lève `NotFoundException` : supprimée, introuvable, ou casino supprimé) : événement `table:removed { tableId }` dans les deux rooms, puis les sockets sont sorties de `table:<id>`.
 - **Cron de 5 h** : un seul événement global `casino.day-reset`, envoyé à **toutes** les sockets ; le front recharge.
-- **Réservations** : aucun événement temps réel. La règle des 2 heures reste une vérification HTTP.
+- **Réservations** : pas d'événement à elles. Depuis TSK-99, un changement de réservation renvoie l'état de sa table (`table:state`, et `lobby:table` depuis TSK-101). La règle des 2 heures reste une vérification HTTP.
 - **Événements manqués** : corrigé par le snapshot de l'issue 6 (refaire le join à chaque `connect`).
 
 ### Issue 6 : snapshot au join (terminée)
@@ -182,6 +188,20 @@ Décisions :
 ### Issue 8 : notifications (abandonnée)
 
 Paiement confirmé (webhook Stripe), réservation expirée : pas de push WebSocket. Le front recharge ces informations en HTTP quand il en a besoin. La room `user:<id>` existe toujours (elle sert à la révocation et au logout) si le sujet revient un jour.
+
+### TSK-101 : lobby en direct (terminée côté back)
+
+But : le lobby reste à jour sans rafraîchir (places libres sur les cartes, tables qui apparaissent ou disparaissent).
+
+Décisions :
+
+- **Une room `lobby`, rejointe par le serveur à la connexion**, dans le même `join` que `user:<id>`. Pas d'événement `lobby:join` : donc pas de limite de débit à atteindre (le lobby a souvent plus de 20 tables, un join par table l'aurait dépassée), et la room revient seule après une reconnexion. Si ce join échoue, la socket est déconnectée, comme pour `user:<id>`.
+- **Un événement séparé, jamais `table:state` dans le lobby** : les pages table et staff écoutent `table:state`, elles recevraient sinon les tables de tous les casinos. `to(a).to(b)` est une union de rooms, avec un seul nom d'événement : d'où deux `emit`.
+- **Toujours envoyer à la room `lobby` (`to(lobbyRoom())`), pas `server.emit`** : aujourd'hui toutes les sockets sont dans le lobby, mais le code doit dire à qui il envoie ; le test unitaire du listener échoue si on revient à un envoi à tout le monde.
+- **Aucune requête en plus** : `lobby:table` réutilise la table déjà relue et validée pour `table:state`. Une table qui ne passe pas `tableSchema`, ou une base indisponible : rien n'est envoyé au lobby non plus (surtout pas `lobby:table-removed`).
+- **Le back envoie toutes les tables, quel que soit leur statut ; le front filtre les `OPEN`.** `GET /api/casinos/:casinoId/tables` renvoie déjà toutes les tables et le lobby filtre déjà les `OPEN` au chargement : la règle « ce que le lobby affiche » reste à **un seul** endroit (le front), pour le chargement comme pour le direct. Filtrer côté back l'aurait dupliquée. Coût : chaque client reçoit aussi les tables en pause et les ignore, négligeable à notre échelle.
+- **`lobby:table-removed` veut dire « supprimée »**, pas « plus ouverte ». Même payload que `table:removed` (`TableRemovedPayload`) : même action, même type.
+- **Limite connue** : chaque socket reçoit chaque changement de chaque table. Très bien pour quelques dizaines de tables et d'utilisateurs ; à grande échelle, il faudrait une room par casino ou des messages plus petits.
 
 ### Limite de débit sur les joins (terminée)
 
@@ -218,7 +238,7 @@ Rien à faire côté WebSockets **dans** tes modules : tu ne touches ni aux sock
 | `DELETE .../tables/:id` (`deleteTable`) | idem (le listener voit `deletedAt` et envoie `table:removed`) |
 | Cron 5 h (`closeCasinoDay`) | `casino.day-reset` (sans données), une seule fois après le `updateMany` |
 
-Les réservations (création, annulation, expiration, no-show) n'émettent pas `table.changed` : un spectateur ne voit que FREE / OCCUPIED.
+Les réservations (création, annulation, expiration, no-show) n'émettent pas `table.changed` elles-mêmes : elles émettent `reservations.changed` (ci-dessous), et le listener renvoie l'état des tables concernées (TSK-99, pour `reserved`).
 
 **Stats (TSK-91).** Chaque changement de réservation ou de paiement émet `reservations.changed { reservationIds }` (`DOMAIN_EVENTS.RESERVATIONS_CHANGED`), après le commit, seulement si une ligne a vraiment changé. Le listener retrouve les casinos de ces réservations et envoie `stats:changed { casinoId }` à la room staff de chacun.
 
@@ -282,6 +302,11 @@ Les réservations (création, annulation, expiration, no-show) n'émettent pas `
 9. **Page staff après une coupure** : `staff:join` ne renvoie pas de snapshot ; refaire le GET de la liste à chaque `connect` pour rattraper les événements manqués.
 10. **`staff:revoked { casinoId }`** → l'utilisateur n'a plus accès à la page staff de ce casino : prévenir et quitter la page (la socket n'est plus dans la room ; un nouveau `staff:join` donnerait `NOT_FOUND`). Les autres pages (tables, autres casinos) ne sont pas touchées.
 11. **Dashboard stats** : sur la page stats d'un casino, faire le `staff:join { casinoId }`, puis à chaque `stats:changed { casinoId }`, relire `GET /api/casinos/:casinoId/stats` avec les mêmes filtres. Un cron qui expire plusieurs réservations d'un coup n'envoie qu'un signal par casino, mais plusieurs actions rapprochées en envoient chacune un : regrouper les relectures (par exemple une seule toutes les 2 secondes au plus). Après une coupure, refaire le GET à chaque `connect`.
+12. **Lobby (TSK-101)** : rien à rejoindre, la socket est déjà dans `lobby`. Charger les tables en HTTP comme aujourd'hui, puis :
+    - places libres d'une carte = places avec `status === 'FREE'` **et** `!reserved` ;
+    - `lobby:table` → si la table est `OPEN` : remplacer la carte de même `id`, ou l'ajouter (nom du casino depuis la liste des casinos ; recharger si le casino est inconnu) ; sinon : retirer la carte ;
+    - `lobby:table-removed { tableId }` → retirer la carte (sans effet si elle n'y est pas) ;
+    - `socket.off(...)` de chaque écouteur au démontage, comme pour `casino:day-reset`. Après une coupure, refaire le GET à chaque `connect` pour rattraper ce qui a été manqué.
 
 ### Ce qui changera avec les prochaines issues
 

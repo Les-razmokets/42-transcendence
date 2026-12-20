@@ -3,7 +3,7 @@
     justify-content: space-between;
     align-items: center;
     gap: var(--espace-16);
-    min-height: 48px;
+    min-height: var(--hauteur-ligne);
     padding: var(--espace-12) var(--espace-20);
     border: 1.5px solid var(--bordure-defaut);
     border-radius: var(--rayon-pastille);
