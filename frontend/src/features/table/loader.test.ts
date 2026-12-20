@@ -14,6 +14,9 @@ import { loadTable } from './loader';
  * l'affichage) : il demande d'abord GET /auth/session, qui ne répond jamais 401.
  */
 
+// le loader précharge le code 3D : inutile (et lent) de charger Three.js dans les tests
+vi.mock('@/three', () => ({ chargerScene: () => Promise.resolve() }));
+
 vi.mock('@/lib/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api')>()),
   request: vi.fn(),

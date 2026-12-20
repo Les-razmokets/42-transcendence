@@ -23,7 +23,7 @@ vi.mock('@/lib/api', async (importOriginal) => ({
 }));
 
 // La scène 3D ne tourne pas dans jsdom, et la socket n'est pas le sujet ici
-vi.mock('@/three', () => ({ SceneTable: () => null }));
+vi.mock('@/three', () => ({ SceneTable: () => null, chargerScene: () => Promise.resolve() }));
 vi.mock('@/lib/socket', () => ({
   socket: { connected: false, on: vi.fn(), off: vi.fn(), emit: vi.fn() },
 }));
