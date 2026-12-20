@@ -94,4 +94,14 @@ describe('cadre responsive', () => {
       expect(tokens).toContain(`.conteneur-${taille}`);
     }
   });
+
+  // Lightning CSS renomme les view-transition-class des modules (zoom-table → _1ZEqVW_zoom-table) :
+  // les règles ::view-transition-*(.zoom-table) de index.css ne les trouveraient plus
+  it('les view-transition-class sont déclarées hors des .module.css (classe globale dans index.css)', () => {
+    const dansModule = fichiersCss()
+      .filter(({ fichier }) => fichier.endsWith('.module.css'))
+      .flatMap(({ fichier, contenu }) =>
+        [...contenu.matchAll(/view-transition-class\s*:[^;}]*/g)].map((v) => `${fichier}:${ligne(contenu, v.index)} → ${v[0].trim()}`));
+    expect(dansModule).toEqual([]);
+  });
 });

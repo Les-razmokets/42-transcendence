@@ -331,6 +331,8 @@ Les navigateurs ne comprennent pas encore `@custom-media` : c'est **Lightning CS
 css: { transformer: 'lightningcss', lightningcss: { drafts: { customMedia: true } } },
 ```
 
+> **Noms renommés dans les modules.** Lightning CSS rend uniques tous les noms inventés d'un `.module.css` : classes, `@keyframes`, `view-transition-class`. Un `@keyframes` utilisé dans le même module marche. En revanche, un nom visé depuis un fichier global ne marche plus : `view-transition-class: zoom-table` deviendrait `_1ZEqVW_zoom-table`, et les règles `::view-transition-*(.zoom-table)` de `index.css` ne le trouveraient plus. C'est pour ça que `.zoom-table` est une classe globale déclarée dans `index.css`, posée dans le JSX (`CarteTable`, `TablePage`). Le test `responsive.test.ts` refuse un `view-transition-class` dans un module. Ne pas mettre `cssModules: { customIdents: false }` : les `animation` ne seraient plus renommées, alors que les `@keyframes` le seraient toujours, et l'apparition du buy-in casserait.
+
 Chaque fichier CSS qui utilise une taille d'écran **importe `ecrans.css` en première ligne**. L'import n'ajoute rien au CSS final, il déclare seulement les noms :
 
 ```css

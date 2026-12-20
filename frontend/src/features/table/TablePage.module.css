@@ -23,7 +23,6 @@
 .scene {
     position: absolute;
     inset: 0;
-    view-transition-class: zoom-table;
 }
 
 .consigne {
