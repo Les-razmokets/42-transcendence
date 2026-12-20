@@ -14,7 +14,7 @@ export async function loadTable({ params }: LoaderFunctionArgs) {
             getTable(casinoId, tableId),
             getCasino(casinoId),
             getMyReservations().catch(() => []),
-            chargerScene(),
+            chargerScene().catch(() => {}),
         ]);
         //resa en attente de paiement : apres un rechargement, le joueur doit pouvoir reprendre
         const enAttente = reservations.find((r) => r.status === 'PENDING_PAYMENT') ?? null;
