@@ -1,8 +1,11 @@
+@import './ecrans.css';
+
 /* ==========================================================================
    Floor — Design tokens « Bandes rétro »
-   Généré depuis les variables et styles du fichier Figma « Floor ».
-   Source de vérité : Figma. Si une valeur change, on la change dans Figma
-   puis on régénère ce fichier. On ne l'édite pas à la main.
+   Couleurs, typographie et espacements issus du fichier Figma « Floor ».
+   Le design est figé : ce fichier est désormais la référence. Les jetons de
+   mise en page et de tailles (conteneurs, contrôles, responsive) sont
+   propres au code. Conventions : docs/frontend.md, section 5.5.
 
    Règle d'or : dans les composants, on n'utilise QUE les tokens sémantiques
    (fond-, texte-, bordure-, action-, accent-, chaise-…). Jamais une
@@ -140,19 +143,71 @@
     /* ---------------------------------------------------------------------
        Mise en page
        --------------------------------------------------------------------- */
-    --marge-page-desktop: var(--espace-40);
-    --marge-page-mobile: var(--espace-20);
-    --point-rupture: 768px;       /* Info : les media queries ne lisent pas les variables CSS */
+    --marge-page: var(--espace-40);      /* Marge autour de la page, réduite sur téléphone */
+    --espace-panneau: var(--espace-32);  /* Padding des fenêtres et panneaux, réduit sur téléphone */
 
-    --hauteur-bouton: 48px;
-    --hauteur-bouton-icone: 44px; /* Aussi la zone tactile minimale */
-    --hauteur-filtre: 36px;
-    --hauteur-champ: 52px;
-    --hauteur-interrupteur: 28px;
+    /* Conteneurs : largeur max du contenu (équivalent .container-* de Bootstrap) */
+    --conteneur-xs: 440px;   /* Formulaire seul : connexion */
+    --conteneur-s: 560px;    /* Page étroite : confirmation, réglages admin */
+    --conteneur-m: 720px;    /* Page de contenu : compte, listes admin */
+    --conteneur-l: 920px;    /* Panneau large : buy-in */
+    --conteneur-xl: 1200px;  /* Mise en page complète : compte avec menu */
 
+    /* Tailles d'écran : nommées dans ecrans.css (@custom-media), car une
+       media query ne lit pas les variables CSS :
+         xs : @media (--xs)   < 640 px     téléphone
+         s  : @media (--s)    < 768 px     grand téléphone, petite tablette
+         m  : @media (--m)    < 1024 px    tablette
+         l  : styles par défaut            ordinateur */
+
+    /* ---------------------------------------------------------------------
+       Tailles — échelles xs/s/m/l. Comme la palette, on ne les utilise pas
+       directement dans un composant : on passe par les tailles des composants
+       ci-dessous.
+       --------------------------------------------------------------------- */
+    /* Contrôles : hauteur des éléments cliquables */
+    --controle-s: 36px;
+    --controle-m: 44px;   /* Aussi la zone tactile minimale */
+    --controle-l: 48px;
+    --controle-xl: 52px;
+
+    /* Puces : petits éléments ronds dans un contrôle */
+    --puce-xs: 12px;
+    --puce-s: 20px;
+    --puce-m: 24px;
+    --puce-l: 28px;
+
+    /* Icônes */
     --icone-s: 16px;
     --icone-m: 20px;
     --icone-l: 24px;
+
+    /* Traits : barres et soulignements (onglet actif, bandes, piste du slider) */
+    --trait-s: 4px;
+
+    /* ---------------------------------------------------------------------
+       Tailles des composants — les seules utilisées dans les .module.css
+       --------------------------------------------------------------------- */
+    --hauteur-filtre: var(--controle-s);
+    --hauteur-bouton-icone: var(--controle-m);
+    --hauteur-bouton: var(--controle-l);
+    --hauteur-ligne: var(--controle-l);          /* LigneInfo */
+    --hauteur-champ: var(--controle-xl);
+
+    --hauteur-interrupteur: var(--puce-l);
+    --largeur-interrupteur: var(--controle-l);
+    --taille-pouce-interrupteur: var(--puce-s);  /* Rond qui glisse dans l'interrupteur */
+    --taille-curseur: var(--puce-l);             /* Rond du Slider */
+    --taille-radio: var(--puce-m);
+    --taille-point-radio: var(--puce-xs);        /* Point du bouton radio coché */
+
+    --avatar-m: var(--controle-m);
+    --avatar-l: 64px;
+
+    --largeur-menu: 264px;                       /* MenuDeroulant */
+    --hauteur-menu-max: 288px;
+    --largeur-navigation: 296px;                 /* Menu du compte */
+    --largeur-marque: 56px;                      /* Logo de la carte bancaire (CartePaiement) */
 
     /* ---------------------------------------------------------------------
        Animations
@@ -170,7 +225,6 @@
 /* ==========================================================================
    Typographie — une classe par style de texte Figma.
    Usage : <h1 className="typo-titre-1">…</h1>
-   Ou dans un .module.css : composes: typo-texte-fort from global;
    si une police ne se charge pas la police sans-serfi sera prise par défault
    ========================================================================== */
 
@@ -194,6 +248,18 @@
 .typo-surtitre       { font-family: var(--police-interface), sans-serif; font-weight: 700; font-size: 0.6875rem; line-height: 1rem; letter-spacing: 0.12em; text-transform: uppercase; } /* 11 / 16 */
 
 /* ==========================================================================
+   Conteneurs — centrent le contenu et limitent sa largeur.
+   Usage : <main className="conteneur conteneur-m">…</main>
+   Ou seulement le jeton dans un .module.css : max-width: var(--conteneur-m);
+   ========================================================================== */
+.conteneur     { width: 100%; margin-inline: auto; }
+.conteneur-xs  { max-width: var(--conteneur-xs); }
+.conteneur-s   { max-width: var(--conteneur-s); }
+.conteneur-m   { max-width: var(--conteneur-m); }
+.conteneur-l   { max-width: var(--conteneur-l); }
+.conteneur-xl  { max-width: var(--conteneur-xl); }
+
+/* ==========================================================================
    Base minimale de la page
    ========================================================================== */
 html {
@@ -207,4 +273,19 @@ html {
 :focus-visible {
     outline: none;
     box-shadow: var(--anneau-focus);
+}
+
+/* ==========================================================================
+   Jetons responsives — sur téléphone (xs), certaines valeurs changent.
+   Les composants gardent le même jeton : c'est lui qui s'adapte.
+   ========================================================================== */
+@media (--xs) {
+    :root {
+        --marge-page: var(--espace-20);
+        --espace-panneau: var(--espace-24);
+    }
+
+    .typo-logo-xl        { font-size: 3.25rem;  line-height: 3.75rem; } /* 52 / 60 */
+    .typo-affiche-titre  { font-size: 2.25rem;  line-height: 2.75rem; } /* 36 / 44 */
+    .typo-titre-1        { font-size: 1.5rem;   line-height: 2rem; }    /* 24 / 32 */
 }

@@ -1,3 +1,5 @@
+@import '@/design-system/tokens/ecrans.css';
+
 .ligne {
     display: flex;
     align-items: center;
@@ -35,4 +37,11 @@
 .chevron {
   display: inline-flex;
   color: var(--texte-secondaire);
+}
+
+/* téléphone : les liens sont sous les réservations, celui de la page actuelle ne sert à rien */
+@media (--s) {
+    .actif {
+        display: none;
+    }
 }

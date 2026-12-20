@@ -262,7 +262,7 @@ export function TablePage() {
 						{t('table.direct.indisponible')} {t(`ws.erreurs.${direct.erreur}`)}
 					</Notification>
 				)}
-                <div className={styles.scene} style={{ viewTransitionName: `table-${table.id}` }}>
+                <div className={`${styles.scene} zoom-table`} style={{ viewTransitionName: `table-${table.id}` }}>
                     <SceneTable
                         places={placesTable(table, choisie, maPlace)}
                         onChoisir={enPause ? undefined : choisir}

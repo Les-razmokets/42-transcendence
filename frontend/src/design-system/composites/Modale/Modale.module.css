@@ -1,5 +1,7 @@
+@import '@/design-system/tokens/ecrans.css';
+
 .modale {
-    width: min(520px, calc(100vw - 2 * var(--marge-page-desktop)));
+    width: min(var(--conteneur-s), calc(100vw - 2 * var(--marge-page)));
     max-width: 100%;
     max-height: calc(100dvh - 2 * var(--espace-40));
     padding: 0;
@@ -18,7 +20,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--espace-16);
-    padding: var(--espace-32);
+    padding: var(--espace-panneau);
 }
 
 .contenu h2 {
@@ -40,15 +42,11 @@
     overflow: hidden;
 }
 
-@media (max-width: 767px) {
+@media (--s) {
     .modale {
         width: 100%;
         margin: auto 0 0;
         border-bottom: none;
         border-radius: var(--rayon-l) var(--rayon-l) 0 0;
-    }
-
-    .contenu {
-        padding: var(--espace-24);
     }
 }

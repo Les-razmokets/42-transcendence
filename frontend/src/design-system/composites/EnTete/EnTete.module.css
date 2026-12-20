@@ -1,3 +1,5 @@
+@import '@/design-system/tokens/ecrans.css';
+
 .enTete {
     view-transition-name: entete;
     display: flex;
@@ -10,7 +12,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: var(--espace-24) var(--marge-page-desktop);
+    padding: var(--espace-24) var(--marge-page);
 }
 
 .linkAccount {
@@ -34,13 +36,6 @@
     text-align: center;
 }
 
-.titre {
-    font-family: var(--police-interface);
-    font-weight: 700;
-    font-size: 1.125rem;
-    line-height: 1.5rem;
-}
-
 .details {
     color: var(--texte-secondaire);
 }
@@ -50,7 +45,7 @@
     text-decoration: none;
 }
 
-@media (max-width: 640px) {
+@media (--xs) {
     .mobile {
         display: inline-flex;
     }
@@ -60,6 +55,6 @@
     }
 
     .barre {
-        padding: var(--espace-16) var(--marge-page-mobile);
+        padding-block: var(--espace-16);
     }
 }

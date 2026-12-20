@@ -9,11 +9,11 @@
 }
 
 .m {
-    width: var(--hauteur-bouton-icone);
-    height: var(--hauteur-bouton-icone);
+    width: var(--avatar-m);
+    height: var(--avatar-m);
 }
 
 .l {
-    width: 64px;
-    height: 64px;
+    width: var(--avatar-l);
+    height: var(--avatar-l);
 }

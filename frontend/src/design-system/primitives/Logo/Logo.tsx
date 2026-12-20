@@ -1,7 +1,7 @@
 import styles from './Logo.module.css'
 
 type LogoProps = {
-  variante?: 'm' | 'l' | 'xl';
+  taille?: 'm' | 'l' | 'xl';
 };
 
 const classTypo = {
@@ -11,6 +11,6 @@ const classTypo = {
 } as const;
 
 export function Logo(props: LogoProps) {
-  const { variante = 'l' } = props;
-  return <span className={`${styles.logo} ${classTypo[variante]}`}>FLOOR</span>
+  const { taille = 'l' } = props;
+  return <span className={`${styles.logo} ${classTypo[taille]}`}>FLOOR</span>
 }

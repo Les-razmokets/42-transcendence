@@ -66,7 +66,7 @@ export function SignupFortyTwoPage() {
 	return (
 		<div className={styles.page}>
 			<form className={styles.formulaire} onSubmit={envoyer} noValidate>
-				<Logo variante="xl"/>
+				<Logo taille="xl"/>
 				<Bandes variante="epaisse"/>
 
 				<div className={styles.entete}>

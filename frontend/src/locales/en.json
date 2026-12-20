@@ -426,7 +426,8 @@
       "reservations": "My bookings",
       "informations": "My details",
       "parametres": "Settings",
-      "deconnexion": "Log out"
+      "deconnexion": "Log out",
+        "retour": "Back to my account"
     },
     "reservations": {
       "titre": "My bookings",

@@ -16,7 +16,7 @@ export function NotFoundPage() {
   return (
     <div className={styles.page}>
       <div className={styles.contenu}>
-        <Logo variante="xl" />
+        <Logo taille="xl" />
         <Bandes variante="epaisse" />
 
         <div className={styles.entete}>

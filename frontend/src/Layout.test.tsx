@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter, Routes, Route } from 'react-router';
+import { createMemoryRouter, RouterProvider } from 'react-router';
 import type { MyProfileWithMemberships } from '@transcendence/shared';
 import '@/lib/i18n';
 import { SessionContext, type Session } from '@/lib/session/contexte';
@@ -21,7 +21,7 @@ const joueur: MyProfileWithMemberships = {
   memberships: [{ casinoId: 'casino-1', casinoName: 'Casino du lac', role: 'FLOOR' }],
 };
 
-function renderLayout(user: MyProfileWithMemberships | null) {
+function renderLayout(user: MyProfileWithMemberships | null, url = '/') {
   const valeur: Session = {
     user,
     load: false,
@@ -30,15 +30,27 @@ function renderLayout(user: MyProfileWithMemberships | null) {
     disconnect: vi.fn(),
   };
 
+  // data router : Layout lit le handle des routes avec useMatches
+  const router = createMemoryRouter(
+    [
+      {
+        element: <Layout />,
+        children: [
+          { path: '/', element: <p>Page lobby</p> },
+          {
+            path: '/account/parametres',
+            element: <p>Page paramètres</p>,
+            handle: { titre: 'compte.parametres.titre', details: 'entete.monCompte', retour: '/account' },
+          },
+        ],
+      },
+    ],
+    { initialEntries: [url] },
+  );
+
   return render(
     <SessionContext.Provider value={valeur}>
-      <MemoryRouter initialEntries={['/']}>
-        <Routes>
-          <Route element={<Layout />}>
-            <Route path="/" element={<p>Page lobby</p>} />
-          </Route>
-        </Routes>
-      </MemoryRouter>
+      <RouterProvider router={router} />
     </SessionContext.Provider>,
   );
 }
@@ -67,5 +79,21 @@ describe('Layout', () => {
     const { container } = renderLayout(null);
 
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('affiche un seul en-tête (logo) sur une page sans handle', () => {
+    renderLayout(joueur);
+
+    expect(screen.getAllByRole('banner')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Retour à mon compte' })).not.toBeInTheDocument();
+  });
+
+  it('sur un écran de navigation, ajoute l’en-tête mobile avec le titre et le retour', () => {
+    renderLayout(joueur, '/account/parametres');
+
+    // les deux en-têtes sont dans la page, le CSS n'en montre qu'un selon la taille d'écran
+    expect(screen.getAllByRole('banner')).toHaveLength(2);
+    expect(screen.getByText('Paramètres')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retour à mon compte' })).toBeInTheDocument();
   });
 });

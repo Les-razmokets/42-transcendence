@@ -5,7 +5,7 @@
   padding: var(--espace-12) var(--espace-20);
   border-radius: var(--rayon-pastille);
   box-shadow: var(--ombre-carte);
-  max-width: min(560px, calc(100vw - 2 * var(--marge-page-mobile)));
+  max-width: min(var(--conteneur-s), calc(100vw - 2 * var(--marge-page)));
 }
 
 .notification svg { flex-shrink: 0; }

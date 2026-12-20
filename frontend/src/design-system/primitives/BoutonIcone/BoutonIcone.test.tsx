@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { BoutonIcone } from './BoutonIcone';
 import styles from './BoutonIcone.module.css';
+import iconeStyles from '@/design-system/icones/Icone.module.css';
 
 describe('BoutonIcone', () => {
   it('est annoncé avec son libellé', () => {
@@ -19,10 +20,10 @@ describe('BoutonIcone', () => {
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
   });
 
-  it('affiche une icône de 20 px', () => {
+  it('affiche une icône en taille m', () => {
     render(<BoutonIcone icone="plus" libelle="Ajouter" />);
 
-    expect(screen.getByRole('button').querySelector('svg')).toHaveAttribute('width', '20');
+    expect(screen.getByRole('button').querySelector('svg')).toHaveClass(iconeStyles.m);
   });
 
   it('appelle onClick au clic', async () => {

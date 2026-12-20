@@ -13,7 +13,7 @@ export function OptionMenu(props: OptionMenuProps) {
     return (
         <button {...reste} type="button" className={`${styles.option} ${className ?? ''}`}>
             <span className={`${styles.libelle} typo-texte-petit`}>{children}</span>
-            {selected && <Icone nom="coche" taille={16}/>}
+            {selected && <Icone nom="coche" taille={'s'}/>}
         </button>
     );
 }

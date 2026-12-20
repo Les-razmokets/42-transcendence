@@ -8,5 +8,5 @@ const meta: Meta<typeof Icone> = {
 export default meta;
 
 export const Principal: StoryObj<typeof Icone> = {
-    args: { taille: 24, nom: "carte"},
+    args: { taille: 'l', nom: "carte"},
 };

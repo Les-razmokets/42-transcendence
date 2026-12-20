@@ -2,8 +2,8 @@
   appearance: none;
   display: inline-grid;
   place-content: center;
-  width: 24px;
-  height: 24px;
+  width: var(--taille-radio);
+  height: var(--taille-radio);
   margin: 0;
   border: 2px solid var(--bordure-forte);
   border-radius: var(--rayon-pastille);
@@ -13,8 +13,8 @@
 
 .radio::before {
   content: '';
-  width: 12px;
-  height: 12px;
+  width: var(--taille-point-radio);
+  height: var(--taille-point-radio);
   border-radius: var(--rayon-pastille);
   background: var(--action-principal);
   transform: scale(0);

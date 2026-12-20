@@ -18,7 +18,7 @@ export function CarteTable(props: CarteTableProps) {
 
     const contenu = (
         <>
-            <div className={styles.cadreTable} style={{ viewTransitionName: nomTransition}}>
+            <div className={`${styles.cadreTable} zoom-table`} style={{ viewTransitionName: nomTransition}}>
                 <VueTable places={places}/>
             </div>
             <span className="typo-titre-3">{casino}</span>

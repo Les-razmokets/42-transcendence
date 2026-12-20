@@ -15,8 +15,7 @@ const meta: Meta<typeof NavigationCompte> = {
   args: {
     nom: 'Dusan Fama',
     email: 'dusan@floor.ch',
-    points: '1 240',
-    libellePoints: 'Points fidélité',
+    titreMenu: 'Mon compte',
     liens: [...liens],
     libelleDeconnexion: 'Se déconnecter',
     onDeconnexion: () => {},

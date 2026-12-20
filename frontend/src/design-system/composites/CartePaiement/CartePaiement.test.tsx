@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { CartePaiement } from './CartePaiement';
 import styles from './CartePaiement.module.css';
 import badgeStyles from '../../primitives/Badge/Badge.module.css';
+import iconeStyles from '@/design-system/icones/Icone.module.css';
 
 const props = {
   brand: 'VISA',
@@ -42,13 +43,13 @@ describe('CartePaiement', () => {
       expect(textes).toContainElement(screen.getByText('Expire 08/28'));
     });
 
-    it('affiche un chevron de 16px', () => {
+    it('affiche un chevron en taille s', () => {
       const { container } = render(<CartePaiement {...props} />);
 
       const chevron = container.querySelector(`.${styles.chevron}`);
 
       expect(chevron).toBeInTheDocument();
-      expect(chevron?.querySelector('svg')).toHaveAttribute('width', '16');
+      expect(chevron?.querySelector('svg')).toHaveClass(iconeStyles.s);
     });
 
     it('place marque, textes puis chevron dans cet ordre', () => {

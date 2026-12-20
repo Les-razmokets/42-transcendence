@@ -1,22 +1,52 @@
-import { Outlet } from "react-router";
+import { Outlet, useMatches, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
-import { EnTeteLobby } from "./design-system/composites/EnTete";
+import { EnTeteLobby, EnTeteTable } from "./design-system/composites/EnTete";
 import { useSession } from "./lib/session/contexte";
+import styles from "./Layout.module.css";
+
+// une route peut se déclarer « écran de navigation » sur téléphone (handle dans Routes.tsx) :
+// l'en-tête montre alors son titre et une flèche retour, au lieu du logo
+type EcranMobile = {
+    titre: string;
+    details: string;
+    retour: string;
+};
+
+function estEcranMobile(handle: unknown): handle is EcranMobile {
+    return typeof handle === 'object' && handle !== null && 'titre' in handle && 'retour' in handle;
+}
 
 export function Layout() {
     const { user } = useSession();
     const { t } = useTranslation();
+    const navigate = useNavigate();
+    // la route la plus profonde qui se déclare écran mobile, s'il y en a une
+    const ecran = useMatches().map((m) => m.handle).filter(estEcranMobile).at(-1);
 
     // SafeRoute garantit déjà user, mais TypeScript ne le sait pas
     if (!user)
         return null;
 
+    const nom = `${user.firstName} ${user.lastName}`;
+    const enTeteLobby = <EnTeteLobby userName={nom} libelleAccount={t('entete.monCompte')} />;
+
     return (
         <>
-            <EnTeteLobby
-                userName={`${user.firstName} ${user.lastName}`}
-                libelleAccount={t('entete.monCompte')}
-            />
+            {ecran ? (
+                <>
+                    <div className={styles.ordinateur}>{enTeteLobby}</div>
+                    <div className={styles.telephone}>
+                        <EnTeteTable
+                            userName={nom}
+                            libelleAccount={t('entete.monCompte')}
+                            titre={t(ecran.titre)}
+                            details={t(ecran.details)}
+                            libelleReturn={t('compte.menu.retour')}
+                            onRetour={() => navigate(ecran.retour)}
+                        />
+                    </div>
+                </>
+            ) : enTeteLobby}
             <main>
                 <Outlet />
             </main>

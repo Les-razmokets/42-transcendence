@@ -4,7 +4,7 @@
     align-items: center;
     gap: var(--espace-16);
     box-sizing: border-box;
-    max-width: 560px;
+    max-width: var(--conteneur-s);
     margin: 0 auto;
     padding: var(--espace-40) var(--espace-16);
     text-align: center;

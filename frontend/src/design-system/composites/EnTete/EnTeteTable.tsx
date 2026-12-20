@@ -20,7 +20,7 @@ export function EnTeteTable(props: EnTeteTableProps) {
             left={<BoutonIcone icone="fleche-gauche" libelle={libelleReturn} onClick={onRetour}/>}
             center={
                 <div className={styles.infos}>
-                    <span className={styles.titre}>{titre}</span>
+                    <span className="typo-titre-3">{titre}</span>
                     <span className={`${styles.details} typo-legende`}>{details}</span>
                 </div>
             }
