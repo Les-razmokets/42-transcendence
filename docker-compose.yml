@@ -114,6 +114,7 @@ services:
       - ALLOWED_METHODS=GET HEAD POST OPTIONS PUT PATCH DELETE
       - BLOCKING_PARANOIA=2
       - ANOMALY_INBOUND=5
+      - MODSEC_AUDIT_LOG_PARTS=AJDEHZ
     healthcheck:
       test: [ "CMD-SHELL", "wget --no-check-certificate --spider -q --header 'Host: localhost' https://127.0.0.1:443/ && wget --no-check-certificate --spider -q --header 'Host: localhost' https://127.0.0.1:443/api/health" ]
       interval: 5s
