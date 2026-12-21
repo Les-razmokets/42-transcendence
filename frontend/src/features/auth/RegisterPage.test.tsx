@@ -140,3 +140,23 @@ describe('RegisterPage', () => {
     expect(inscription).not.toHaveBeenCalled();
   });
 });
+
+// Ligne « En créant un compte, tu acceptes les conditions… et la politique… » :
+// deux liens vers les pages légales, ouverts dans un nouvel onglet
+// pour ne pas perdre ce qui est déjà tapé dans le formulaire.
+describe('RegisterPage, liens légaux', () => {
+  it.each([
+    ["conditions d'utilisation", '/terms'],
+    ['politique de confidentialité', '/privacy'],
+  ])('a un lien « %s » vers %s, dans un nouvel onglet', (nom, href) => {
+    renderRegister();
+    const lien = screen.getByRole('link', { name: nom });
+    expect(lien).toHaveAttribute('href', href);
+    expect(lien).toHaveAttribute('target', '_blank');
+  });
+
+  it('garde la mention des 18 ans', () => {
+    renderRegister();
+    expect(screen.getByText(/au moins 18 ans/)).toBeInTheDocument();
+  });
+});

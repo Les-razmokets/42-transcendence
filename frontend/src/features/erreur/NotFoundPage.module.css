@@ -1,11 +1,9 @@
-@import '@/design-system/tokens/ecrans.css';
-
 /* Même cadre que la page de connexion (LoginPage.module.css) */
 .page {
     display: grid;
     place-items: center;
     min-height: 100dvh;
-    padding: var(--espace-40);
+    padding: var(--marge-page);
 }
 
 .contenu {
@@ -39,10 +37,4 @@
 /* un lien n'est pas souligné quand il a l'apparence d'un bouton */
 .lien {
     text-decoration: none;
-}
-
-@media (--s) {
-    .page {
-        padding: var(--espace-24);
-    }
 }

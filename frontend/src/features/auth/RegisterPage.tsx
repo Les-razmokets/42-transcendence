@@ -1,6 +1,6 @@
 import { useState, type SubmitEvent } from "react";
 import { Link, useNavigate } from "react-router";
-import { useTranslation } from "react-i18next";
+import { useTranslation, Trans } from "react-i18next";
 import { Logo, Bandes, ChampSaisie, Bouton, Notification } from "@/design-system";
 import { ApiError } from "@/lib/api";
 import { SelecteurLangue } from "@/lib/SelecteurLangue";
@@ -164,6 +164,16 @@ export function RegisterPage() {
                 </Bouton>
 
                 <p className={`${styles.secondaire} typo-legende`}>{t('inscription.conditions')}</p>
+
+                <p className={`${styles.secondaire} typo-legende`}>
+                    <Trans
+                        i18nKey="legal.acceptation"
+                        components={{
+                            conditions: <Link to="/terms" target="_blank" className={styles.lien} />,
+                            confidentialite: <Link to="/privacy" target="_blank" className={styles.lien} />,
+                        }}
+                    />
+                </p>
 
                 <p className={`${styles.secondaire} typo-texte-petit`}>
                     {t('inscription.dejaCompte')}{' '}
