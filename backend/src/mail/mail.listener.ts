@@ -2,12 +2,14 @@ import { Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import {
   DOMAIN_EVENTS,
+  type UserUpdatedByAdminEvent,
   type UserDeletedEvent,
   type UserExportedEvent,
   type UserUpdatedEvent,
 } from '../common/domain-events';
 import { MailService } from './mail.service';
 import {
+  adminUpdatedEmail,
   deletedEmail,
   exportedEmail,
   updatedEmail,
@@ -35,7 +37,7 @@ export class MailListener {
     await this.trySend(
       event.userId,
       event.email,
-      deletedEmail(event.at),
+      deletedEmail(event.at, event.language),
       'deletion',
     );
   }
@@ -45,7 +47,7 @@ export class MailListener {
     await this.trySend(
       event.userId,
       event.email,
-      updatedEmail(event.fields, event.at),
+      updatedEmail(event.fields, event.at, event.language),
       'update',
     );
   }
@@ -55,8 +57,18 @@ export class MailListener {
     await this.trySend(
       event.userId,
       event.email,
-      exportedEmail(event.at),
+      exportedEmail(event.at, event.language),
       'export',
+    );
+  }
+
+  @OnEvent(DOMAIN_EVENTS.USER_UPDATED_BY_ADMIN)
+  async onUserUpdatedByAdmin(event: UserUpdatedByAdminEvent): Promise<void> {
+    await this.trySend(
+      event.userId,
+      event.email,
+      adminUpdatedEmail(event.fields, event.at),
+      'admin update',
     );
   }
 
