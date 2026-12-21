@@ -23,12 +23,6 @@
     gap: var(--espace-20);
 }
 
-.entete {
-    display: flex;
-    flex-direction: column;
-    gap: var(--espace-8);
-}
-
 .retour {
     align-self: flex-start;
     color: var(--texte-secondaire);
@@ -36,30 +30,4 @@
 
 .retour:hover {
     color: var(--texte-principal);
-}
-
-.date {
-    color: var(--texte-secondaire);
-}
-
-.section {
-    display: flex;
-    flex-direction: column;
-    gap: var(--espace-8);
-    padding-top: var(--espace-24);
-    border-top: 1px solid var(--bordure-subtile);
-}
-
-.liste {
-    display: flex;
-    flex-direction: column;
-    gap: var(--espace-8);
-    padding-left: var(--espace-20);
-}
-
-.page h1,
-.page h2,
-.page p,
-.liste {
-    margin: 0;
 }

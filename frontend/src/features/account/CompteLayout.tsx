@@ -31,8 +31,8 @@ export function CompteLayout() {
                         { libelle: t('compte.menu.reservations'), icone: 'ticket', link: '/account'},
                         { libelle: t('compte.menu.informations'), icone: 'profil', link: '/account/informations'},
                         { libelle: t('compte.menu.parametres'), icone: 'reglages', link: '/account/parametres'},
-                        { libelle: t('legal.menu.confidentialite'), icone: 'cadenas', link: '/privacy'},
-                        { libelle: t('legal.menu.conditions'), icone: 'info', link: '/terms'},
+                        { libelle: t('legal.menu.confidentialite'), icone: 'cadenas', link: '/account/privacy'},
+                        { libelle: t('legal.menu.conditions'), icone: 'info', link: '/account/terms'},
                     ]}
                     libelleDeconnexion={t('compte.menu.deconnexion')}
                     onDeconnexion={() => void deconnexion()}

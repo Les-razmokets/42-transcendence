@@ -7,7 +7,9 @@ import { CompteLayout } from './CompteLayout';
 
 /*
  * Menu « Mon compte » : en plus des pages du compte, deux entrées
- * vers les pages légales (/privacy et /terms).
+ * vers les pages légales DU COMPTE (/account/privacy et /account/terms),
+ * pour rester dans l'application (en-tête, menu, retour vers /account).
+ * Les pages publiques /privacy et /terms sont pour les visiteurs non connectés.
  */
 
 const joueur: MyProfileWithMemberships = {
@@ -42,14 +44,21 @@ function renderCompte() {
 }
 
 describe('CompteLayout, liens légaux', () => {
-  it('a une entrée « Politique de confidentialité » vers /privacy', () => {
+  it('a une entrée « Politique de confidentialité » vers /account/privacy', () => {
     renderCompte();
-    expect(screen.getByRole('link', { name: /Politique de confidentialité/ })).toHaveAttribute('href', '/privacy');
+    expect(screen.getByRole('link', { name: /Politique de confidentialité/ })).toHaveAttribute('href', '/account/privacy');
   });
 
-  it("a une entrée « Conditions d'utilisation » vers /terms", () => {
+  it("a une entrée « Conditions d'utilisation » vers /account/terms", () => {
     renderCompte();
-    expect(screen.getByRole('link', { name: /Conditions d'utilisation/ })).toHaveAttribute('href', '/terms');
+    expect(screen.getByRole('link', { name: /Conditions d'utilisation/ })).toHaveAttribute('href', '/account/terms');
+  });
+
+  it('ne renvoie plus vers les pages publiques /privacy et /terms', () => {
+    renderCompte();
+    const liens = screen.getAllByRole('link').map((lien) => lien.getAttribute('href'));
+    expect(liens).not.toContain('/privacy');
+    expect(liens).not.toContain('/terms');
   });
 
   it('garde les entrées existantes du compte', () => {
