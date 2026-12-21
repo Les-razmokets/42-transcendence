@@ -1,15 +1,20 @@
 import { useEffect, useId, useState } from 'react';
 import { useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import type { CasinoStats, Table } from '@transcendence/shared';
-import { Bouton, ChampSaisie, Notification } from '@/design-system';
+import { WS_EVENTS, type CasinoStats, type StatsChangedPayload, type Table } from '@transcendence/shared';
+import { Bouton, ChampSaisie, Icone, Notification } from '@/design-system';
 import { formaterPrix } from '@/lib/format';
+import { socket } from '@/lib/socket';
 import { getTables } from '../tables/api';
 import { ModaleConfirmation } from '../ModaleConfirmation';
+import { roomStaff } from '../useStaffRoom';
 import { getStats, lienExport, type FiltresStats } from './api';
 import { cleErreurStats } from './errors';
 import { formaterJour, formaterPourcentage, periodeParDefaut, periodeValide } from './calculs';
 import styles from './Stats.module.css';
+
+// delai pour regrouper une rafale de « stats:changed » en un seul rechargement
+const REGROUPEMENT_MS = 2000;
 
 function filtresParDefaut(): FiltresStats {
 	return { ...periodeParDefaut(new Date()), table: '' };
@@ -58,24 +63,49 @@ export function CasinoStatsPage() {
 		};
 	}, [casinoId]);
 
-	// stats : a chaque changement de filtre, seulement si la periode est valide
+	// stats : au chargement, a chaque changement de filtre, et en direct (stats:changed)
 	useEffect(() => {
 		if (!valide)
 			return;
 		let annule = false;
-		getStats(casinoId, filtres)
-			.then((s) => {
-				if (annule)
-					return;
-				setStats(s);
-				setErreur(null);
-			})
-			.catch((err) => {
-				if (!annule)
+
+		function charger() {
+			getStats(casinoId, filtres)
+				.then((s) => {
+					if (annule)
+						return;
+					setStats(s);
+					setErreur(null);
+				})
+				.catch((err) => {
+					if (annule)
+						return;
+					setStats(null);
 					setErreur(cleErreurStats(err));
-			});
+				});
+		}
+
+		// une rafale d'evenements = un seul rechargement, 2 s apres le premier
+		let regroup: ReturnType<typeof setTimeout> | undefined;
+		function statsChangees({ casinoId: concerne }: StatsChangedPayload) {
+			if (concerne !== casinoId || regroup !== undefined)
+				return;
+			regroup = setTimeout(() => {
+				regroup = undefined;
+				charger();
+			}, REGROUPEMENT_MS);
+		}
+
+		charger();
+		socket.on(WS_EVENTS.STATS_CHANGED, statsChangees);
+		// la salle staff vient d'etre (re)jointe : on rattrape ce qui a change pendant la coupure
+		roomStaff.addEventListener('rejointe', charger);
+
 		return () => {
 			annule = true;
+			clearTimeout(regroup);
+			socket.off(WS_EVENTS.STATS_CHANGED, statsChangees);
+			roomStaff.removeEventListener('rejointe', charger);
 		};
 	}, [casinoId, filtres, valide]);
 
@@ -121,17 +151,22 @@ export function CasinoStatsPage() {
 				{/* <select> au style de ChampSaisie : meme hauteur que les dates (MenuDeroulant est une pastille plus petite) */}
 				<div className={styles.champ}>
 					<label htmlFor={idTable} className="typo-libelle">{t('admin.ecranStats.table')}</label>
-					<select
-						id={idTable}
-						className={`${styles.selection} typo-texte-base`}
-						value={filtres.table}
-						onChange={(e) => setFiltres((f) => ({ ...f, table: e.target.value }))}
-					>
-						<option value="">{t('admin.ecranStats.toutesLesTables')}</option>
-						{tables.map((tb) => (
-							<option key={tb.id} value={tb.id}>{tb.name}</option>
-						))}
-					</select>
+					<div className={styles.zoneSelection}>
+						<select
+							id={idTable}
+							className={`${styles.selection} typo-texte-base`}
+							value={filtres.table}
+							onChange={(e) => setFiltres((f) => ({ ...f, table: e.target.value }))}
+						>
+							<option value="">{t('admin.ecranStats.toutesLesTables')}</option>
+							{tables.map((tb) => (
+								<option key={tb.id} value={tb.id}>{tb.name}</option>
+							))}
+						</select>
+						<span className={styles.fleche}>
+							<Icone nom="chevron-bas" taille="s" />
+						</span>
+					</div>
 				</div>
 				<Bouton variante="secondaire" onClick={() => setFiltres(filtresParDefaut())}>
 					{t('admin.ecranStats.reinitialiser')}

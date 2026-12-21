@@ -33,15 +33,12 @@ export function formaterPourcentage(taux: number): string {
 	return new Intl.NumberFormat(getLocale(), {style: 'percent', maximumFractionDigits: 0}).format(taux);
 }
 
-export function formaterJour(jour: string, court = false): string {
-	const options: Intl.DateTimeFormatOptions = court
-		? {day: '2-digit', month: '2-digit', timeZone: 'UTC'}
-		: {day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC'}
-	return new Intl.DateTimeFormat(getLocale(), options).format(new Date(`${jour}T12:00:00Z`));
-}
-
-export function proportion(valeur: number, max: number): number {
-	if (max <= 0)
-		return 0;
-	return Math.min(100, Math.max(0, (valeur / max) * 100));
+// '2026-12-20' -> '20.12.2026', dans la langue choisie
+export function formaterJour(jour: string): string {
+	return new Intl.DateTimeFormat(getLocale(), {
+		day: '2-digit',
+		month: '2-digit',
+		year: 'numeric',
+		timeZone: 'UTC',
+	}).format(new Date(`${jour}T12:00:00Z`));
 }
