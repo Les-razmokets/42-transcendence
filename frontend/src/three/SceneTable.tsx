@@ -16,7 +16,7 @@ export type SceneTableProps = {
 
 export function SceneTable({ places, onChoisir, placeAssise = null, onAssis, onDebout }: SceneTableProps) {
   return (
-    <Canvas flat dpr={[1, 2]}>
+    <Canvas flat dpr={[1, 1.5]} frameloop='demand'>
 
       {/* Repris de jeton_floor.blend (Blender Z-haut → Three Y-haut : (x, y, z) → (x, z, −y)) */}
       <ambientLight intensity={0.55} />

@@ -1,0 +1,39 @@
+.contenu {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-32);
+    width: 100%;
+    max-width: var(--conteneur-m);
+}
+
+.entete {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-8);
+}
+
+.date {
+    color: var(--texte-secondaire);
+}
+
+.section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-8);
+    padding-top: var(--espace-24);
+    border-top: 1px solid var(--bordure-subtile);
+}
+
+.liste {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-8);
+    padding-left: var(--espace-20);
+}
+
+.contenu h1,
+.contenu h2,
+.contenu p,
+.liste {
+    margin: 0;
+}

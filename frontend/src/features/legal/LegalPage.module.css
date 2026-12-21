@@ -1,0 +1,33 @@
+/* Même cadre que la 404 (logo + bandes), mais une page de lecture :
+   alignée en haut, texte à gauche, largeur "page de contenu". */
+.page {
+    display: flex;
+    justify-content: center;
+    min-height: 100dvh;
+    padding: var(--marge-page);
+}
+
+.contenu {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espace-32);
+    width: 100%;
+    max-width: var(--conteneur-m);
+}
+
+/* logo + bandes centrés en haut */
+.cadre {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--espace-20);
+}
+
+.retour {
+    align-self: flex-start;
+    color: var(--texte-secondaire);
+}
+
+.retour:hover {
+    color: var(--texte-principal);
+}

@@ -5,7 +5,6 @@
     "email": "E-Mail",
     "emailIndication": "du@beispiel.ch",
     "motDePasse": "Passwort",
-    "oublie": "Passwort vergessen?",
     "seConnecter": "Anmelden",
     "enCours": "Anmelden…",
     "ou": "oder",
@@ -57,11 +56,6 @@
     "recommencer": "Neu mit 42 starten",
     "erreurConflit": "Konto konnte nicht erstellt werden. Wenn du schon ein Konto hast, melde dich mit deinem Passwort an.",
     "retourConnexion": "Zurück zur Anmeldung"
-  },
-  "motDePasseOublie": {
-    "titre": "Passwort vergessen",
-    "bientot": "Diese Funktion kommt bald. Wende dich bis dahin an den Support.",
-    "retour": "Zurück zur Anmeldung"
   },
   "admin": {
     "titre": "Verwaltung",
@@ -454,7 +448,7 @@
       "informations": "Meine Daten",
       "parametres": "Einstellungen",
       "deconnexion": "Abmelden",
-        "retour": "Zurück zu meinem Konto"
+      "retour": "Zurück zu meinem Konto"
     },
     "reservations": {
       "titre": "Meine Reservierungen",
@@ -543,6 +537,151 @@
       "RATE_LIMITED": "Zu viele Anfragen, versuch es in ein paar Sekunden noch einmal.",
       "TIMEOUT": "Der Server antwortet nicht, versuch es noch einmal.",
       "DECONNECTE": "Verbindung verloren, neuer Verbindungsversuch…"
+    }
+  },
+  "legal": {
+    "menu": {
+      "confidentialite": "Datenschutzerklärung",
+      "conditions": "Nutzungsbedingungen"
+    },
+    "acceptation": "Mit der Kontoerstellung akzeptierst du die <conditions>Nutzungsbedingungen</conditions> und die <confidentialite>Datenschutzerklärung</confidentialite>.",
+    "miseAJour": "Zuletzt aktualisiert: 20. Dezember 2026",
+    "retour": "Zurück",
+    "confidentialite": {
+      "titre": "Datenschutzerklärung",
+      "intro": "Diese Seite erklärt, welche Daten FLOOR erhebt, wozu, wie lange sie aufbewahrt werden und wie du deine Rechte ausüben kannst.",
+      "sections": {
+        "responsable": {
+          "titre": "Wer wir sind",
+          "texte": "FLOOR ist ein Studierendenprojekt der Schule 42 (Projekt ft_transcendence). Es ist ein fiktiver Dienst, um Plätze an Pokertischen in Casinos zu reservieren. Es finden keine echten Zahlungen statt: Zahlungen laufen über Stripe im Testmodus, und es wird kein Geld abgebucht. Bei Fragen zu deinen Daten schreib uns an {{email}}."
+        },
+        "donnees": {
+          "titre": "Welche Daten wir erheben",
+          "texte": "Wir erheben nur, was der Dienst braucht:",
+          "liste": {
+            "compte": "Dein Konto: E-Mail-Adresse, Benutzername, Vorname, Nachname, Geburtsdatum und, falls du sie angibst, Telefonnummer.",
+            "motDePasse": "Dein Passwort, nur als Hash (argon2): Niemand kann es lesen, auch wir nicht.",
+            "quarantedeux": "Wenn du dich mit 42 anmeldest: deine 42-Benutzer-ID (zur Verknüpfung der Konten) sowie die E-Mail, den Login und den Namen, die 42 uns zur Kontoerstellung übermittelt.",
+            "reservations": "Deine Reservierungen: Tisch, Platz, Ankunftszeit, Status und Zeitpunkte (Erstellung, Ankunft, Abgang, Stornierung).",
+            "paiements": "Deine Zahlungen: Betrag, Status und technische Referenzen von Stripe. Nie deine Kartennummer.",
+            "technique": "Technische Server-Protokolle, die deine IP-Adresse enthalten können, für Sicherheit und Fehlersuche."
+          }
+        },
+        "finalites": {
+          "titre": "Wozu wir sie verwenden",
+          "liste": {
+            "compte": "Um dein Konto zu erstellen und zu verwalten und dich anzumelden.",
+            "age": "Um zu prüfen, dass du mindestens 18 Jahre alt bist: Dein Geburtsdatum dient nur dazu.",
+            "reservation": "Um einen Platz zu reservieren, das Buy-in einzuziehen und Stornierungen und Rückerstattungen abzuwickeln.",
+            "casino": "Damit das Casinopersonal dich am Tisch empfangen kann.",
+            "securite": "Um den Dienst zu schützen: Anfragelimits, Missbrauchserkennung, Protokolle.",
+            "emails": "Um dir eine Bestätigungs-E-Mail zu senden, wenn du deine Angaben änderst, deine Daten exportierst oder dein Konto löschst."
+          }
+        },
+        "cookies": {
+          "titre": "Cookies",
+          "texte": "FLOOR verwendet nur Cookies, die für den Betrieb der Website nötig sind, keine Werbe- oder Analyse-Cookies:",
+          "liste": {
+            "session": "access_token: deine Anmeldesitzung. Das JavaScript der Seite kann es nicht lesen (httpOnly), und es läuft nach einer Stunde ab (Standardeinstellung).",
+            "quarantedeux": "oauth_token und pending_token: nur während der Anmeldung mit 42, für höchstens 10 Minuten.",
+            "stripe": "Stripe: Das Zahlungsskript von Stripe wird beim Öffnen der Website geladen und kann eigene Cookies setzen, um Betrug zu erkennen."
+          }
+        },
+        "partage": {
+          "titre": "Mit wem wir sie teilen",
+          "texte": "Wir verkaufen deine Daten nicht und nutzen sie nicht für Werbung. Geteilt werden sie nur mit:",
+          "liste": {
+            "stripe": "Stripe, für die Zahlung: Du gibst deine Karte direkt bei Stripe ein, wir sehen sie nie.",
+            "quarantedeux": "Der Schule 42, nur wenn du dich mit deinem 42-Konto anmeldest.",
+            "casino": "Dem Personal des Casinos, in dem du reservierst: Es sieht deinen Benutzernamen, deine Reservierung (Tisch, Platz, Uhrzeit, Status) und die Zahlung deines Buy-ins (Betrag, Status). Es sieht nie deinen Namen, deine E-Mail, deine Telefonnummer oder dein Geburtsdatum.",
+            "admin": "Den Administratoren von FLOOR, die Konten einsehen, korrigieren und löschen können, um den Dienst zu betreiben und Missbrauch zu behandeln."
+          }
+        },
+        "conservation": {
+          "titre": "Wie lange wir sie aufbewahren",
+          "liste": {
+            "actif": "Solange dein Konto besteht, bewahren wir seine Daten auf.",
+            "suppression": "Wenn du dein Konto löschst, werden deine personenbezogenen Daten gelöscht und durch anonyme Werte ersetzt. Deine früheren Reservierungen und Zahlungen bleiben bestehen, verknüpft mit diesem anonymen Konto, sodass sie nicht mehr auf dich zurückgeführt werden können.",
+            "sauvegardes": "Die Datenbank wird täglich gesichert, und die 30 neuesten Sicherungen werden aufbewahrt: Gelöschte Daten können dort also bis zu 30 Tage bleiben.",
+            "session": "Das Sitzungs-Cookie läuft nach einer Stunde ab."
+          }
+        },
+        "securite": {
+          "titre": "Sicherheit",
+          "texte": "Die Website ist nur über HTTPS erreichbar. Passwörter werden gehasht, das Sitzungs-Cookie ist für JavaScript nicht lesbar, die Server-Geheimnisse liegen in einem Tresor (Vault), und jede Aktion ist den Rollen vorbehalten, die dazu berechtigt sind."
+        },
+        "droits": {
+          "titre": "Deine Rechte",
+          "texte": "Nach dem Schweizer Datenschutzgesetz (revDSG) und der DSGVO kannst du jederzeit unter «Mein Konto»:",
+          "liste": {
+            "acces": "Auf deine Daten zugreifen und sie mitnehmen: Der Export gibt dir dein ganzes Profil, deine Rollen in Casinos und deine Reservierungen mit ihren Zahlungen als JSON-Datei.",
+            "rectification": "Vorname, Nachname, Benutzername und Telefonnummer korrigieren. Für deine E-Mail oder dein Geburtsdatum schreib uns.",
+            "effacement": "Dein Konto löschen (nach Bestätigung mit deinem Passwort oder einer kürzlichen Anmeldung): Deine Daten werden anonymisiert, deine noch nicht begonnenen Reservierungen storniert und erstattet, und du wirst überall abgemeldet. Das Löschen ist nicht möglich, solange du an einem Tisch sitzt oder der einzige Eigentümer eines Casinos bist.",
+            "contact": "Für alle anderen Anliegen schreib uns an {{email}}. Du kannst dich auch an die Datenschutzbehörde wenden (in der Schweiz an den EDÖB)."
+          }
+        },
+        "modifications": {
+          "titre": "Änderungen",
+          "texte": "Wir können diese Erklärung ändern. Das Datum der letzten Aktualisierung steht oben auf der Seite."
+        }
+      }
+    },
+    "conditions": {
+      "titre": "Nutzungsbedingungen",
+      "intro": "Mit der Nutzung von FLOOR akzeptierst du diese Bedingungen. Lies sie, bevor du ein Konto erstellst.",
+      "sections": {
+        "service": {
+          "titre": "Der Dienst",
+          "texte": "Mit FLOOR reservierst du einen Platz an einem Pokertisch in Casinos und bezahlst das Buy-in im Voraus. Es ist ein Studierendenprojekt der Schule 42: Die Casinos und Tische sind fiktiv, Zahlungen laufen im Testmodus, und es wird kein echtes Geld abgebucht."
+        },
+        "compte": {
+          "titre": "Dein Konto",
+          "liste": {
+            "age": "Du musst mindestens 18 Jahre alt sein.",
+            "exactitude": "Deine Angaben müssen korrekt sein.",
+            "unique": "Ein Konto pro Person.",
+            "motDePasse": "Du bist für dein Passwort verantwortlich: Gib es nicht weiter.",
+            "quarantedeux": "Du kannst dich auch mit deinem 42-Konto anmelden."
+          }
+        },
+        "reservations": {
+          "titre": "Reservierungen und Zahlungen",
+          "liste": {
+            "delai": "Du kannst für eine Ankunft in den nächsten 7 Tagen reservieren.",
+            "horaires": "Die Casinos sind von 5 bis 8 Uhr (mitteleuropäische Zeit) geschlossen: Ein Casinotag geht von 8 Uhr bis 5 Uhr am nächsten Tag.",
+            "unique": "Nur eine aktive Reservierung pro Casinotag.",
+            "paiement": "Das Buy-in muss innerhalb von 15 Minuten nach der Reservierung bezahlt werden. Sonst verfällt die Reservierung und der Platz wird frei.",
+            "annulation": "Eine bezahlte Reservierung kannst du stornieren, solange die Ankunftszeit nicht vorbei ist: Das Buy-in wird vollständig erstattet.",
+            "absence": "Erscheinst du nicht innerhalb von 30 Minuten nach der Ankunftszeit (oder früher, wenn das Personal dich nach der Ankunftszeit als abwesend markiert), wird die Reservierung als «nicht erschienen» markiert und das Buy-in erstattet.",
+            "table": "Sobald du am Tisch sitzt, wird das Buy-in nicht mehr erstattet: Du hast es als Jetons erhalten, die du an der Casinokasse tauschst."
+          }
+        },
+        "personnel": {
+          "titre": "Das Casinopersonal",
+          "texte": "Jedes Casino gibt seinem Personal eine Rolle auf FLOOR (Floor oder Eigentümer). Das Personal sieht die Reservierungen seines Casinos, erfasst Ankünfte, Abgänge und Nichterscheinen und verwaltet den Zustand der Tische."
+        },
+        "usage": {
+          "titre": "Nutzungsregeln",
+          "texte": "Es ist verboten:",
+          "liste": {
+            "comptes": "Auf das Konto einer anderen Person zuzugreifen oder es zu versuchen.",
+            "securite": "Die Schutzmechanismen der Website zu umgehen oder massenhaft Anfragen zu senden (die Website begrenzt die Zahl der Anfragen).",
+            "faux": "Falsche Angaben zu machen, insbesondere zu deinem Alter."
+          }
+        },
+        "sanctions": {
+          "titre": "Sperrung und Löschung",
+          "texte": "Bei Missbrauch kann ein Administrator dein Konto löschen. Du kannst dein Konto selbst unter «Mein Konto» löschen, außer wenn du gerade an einem Tisch sitzt."
+        },
+        "responsabilite": {
+          "titre": "Haftung",
+          "texte": "FLOOR ist ein Studierendenprojekt, das ohne Gewähr bereitgestellt wird, ohne Garantie für Verfügbarkeit oder Fehlerfreiheit. Keine Reservierung begründet einen echten Anspruch gegenüber einem Casino."
+        },
+        "modifications": {
+          "titre": "Änderungen",
+          "texte": "Diese Bedingungen können sich ändern. Das Datum der letzten Aktualisierung steht oben auf der Seite. Bei Fragen: {{email}}."
+        }
+      }
     }
   }
 }

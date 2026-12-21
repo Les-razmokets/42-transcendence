@@ -1,6 +1,6 @@
 import { useState, type SubmitEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
-import { useTranslation } from "react-i18next";
+import { useTranslation, Trans } from "react-i18next";
 import { Bandes, Bouton, ChampSaisie, Logo, Notification } from "@/design-system";
 import { ApiError } from "@/lib/api";
 import { useSession } from "@/lib/session/contexte";
@@ -103,6 +103,16 @@ export function SignupFortyTwoPage() {
 				)}
 
 				<p className={`${styles.secondaire} typo-legende`}>{t('inscription.conditions')}</p>
+
+        <p className={`${styles.secondaire} typo-legende`}>
+          <Trans
+            i18nKey="legal.acceptation"
+            components={{
+              conditions: <Link to="/terms" target="_blank" className={styles.lien} />,
+              confidentialite: <Link to="/privacy" target="_blank" className={styles.lien} />,
+            }}
+          />
+        </p>
 
 				<Link to="/login" className={`${styles.lien} typo-texte-petit`}>
 				{t('inscription42.retourConnexion')}

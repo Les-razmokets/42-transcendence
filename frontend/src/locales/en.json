@@ -5,7 +5,6 @@
     "email": "Email",
     "emailIndication": "you@example.ch",
     "motDePasse": "Password",
-    "oublie": "Forgot your password?",
     "seConnecter": "Sign in",
     "enCours": "Signing in…",
     "ou": "or",
@@ -57,11 +56,6 @@
     "recommencer": "Start over with 42",
     "erreurConflit": "Couldn't create the account. If you already have an account, sign in with your password.",
     "retourConnexion": "Back to sign in"
-  },
-  "motDePasseOublie": {
-    "titre": "Forgot password",
-    "bientot": "This feature is coming soon. In the meantime, contact support.",
-    "retour": "Back to sign in"
   },
   "admin": {
     "titre": "Admin",
@@ -454,7 +448,7 @@
       "informations": "My details",
       "parametres": "Settings",
       "deconnexion": "Log out",
-        "retour": "Back to my account"
+      "retour": "Back to my account"
     },
     "reservations": {
       "titre": "My bookings",
@@ -543,6 +537,151 @@
       "RATE_LIMITED": "Too many requests, try again in a few seconds.",
       "TIMEOUT": "The server is not responding, please try again.",
       "DECONNECTE": "Connection lost, reconnecting…"
+    }
+  },
+  "legal": {
+    "menu": {
+      "confidentialite": "Privacy policy",
+      "conditions": "Terms of service"
+    },
+    "acceptation": "By creating an account, you accept the <conditions>terms of service</conditions> and the <confidentialite>privacy policy</confidentialite>.",
+    "miseAJour": "Last updated: 20 December 2026",
+    "retour": "Back",
+    "confidentialite": {
+      "titre": "Privacy policy",
+      "intro": "This page explains what data FLOOR collects, why, how long it is kept and how you can exercise your rights.",
+      "sections": {
+        "responsable": {
+          "titre": "Who we are",
+          "texte": "FLOOR is a student project made at 42 school (the ft_transcendence project). It is a fictional service for booking seats at poker tables in casinos. No real payment takes place: payments go through Stripe in test mode and no money is charged. For any question about your data, write to us at {{email}}."
+        },
+        "donnees": {
+          "titre": "The data we collect",
+          "texte": "We only collect what the service needs:",
+          "liste": {
+            "compte": "Your account: email address, username, first name, last name, date of birth and, if you give it, phone number.",
+            "motDePasse": "Your password, only in hashed form (argon2): nobody can read it, not even us.",
+            "quarantedeux": "If you sign in with 42: your 42 user ID (to link the accounts), and the email, login and name 42 gives us, used to create your account.",
+            "reservations": "Your bookings: table, seat, arrival time, status and dates (created, arrived, left, cancelled).",
+            "paiements": "Your payments: amount, status and Stripe's technical references. Never your card number.",
+            "technique": "Technical server logs, which may contain your IP address, for security and troubleshooting."
+          }
+        },
+        "finalites": {
+          "titre": "Why we use it",
+          "liste": {
+            "compte": "To create and manage your account, and sign you in.",
+            "age": "To check that you are at least 18: your date of birth is used for nothing else.",
+            "reservation": "To book a seat, collect the buy-in, and handle cancellations and refunds.",
+            "casino": "To let the casino staff welcome you at the table.",
+            "securite": "To protect the service: request limits, abuse detection, logs.",
+            "emails": "To send you a confirmation email when you change your details, export your data or delete your account."
+          }
+        },
+        "cookies": {
+          "titre": "Cookies",
+          "texte": "FLOOR only uses cookies the site needs to work, no advertising or analytics cookies:",
+          "liste": {
+            "session": "access_token: your sign-in session. The page's JavaScript cannot read it (httpOnly), and it expires after one hour (default setting).",
+            "quarantedeux": "oauth_token and pending_token: used only while signing in with 42, for at most 10 minutes.",
+            "stripe": "Stripe: Stripe's payment script is loaded when the site opens and may set its own cookies to detect fraud."
+          }
+        },
+        "partage": {
+          "titre": "Who we share it with",
+          "texte": "We do not sell your data and do not use it for advertising. It is only shared with:",
+          "liste": {
+            "stripe": "Stripe, for payment: you enter your card directly with Stripe, we never see it.",
+            "quarantedeux": "42 school, only if you choose to sign in with your 42 account.",
+            "casino": "The staff of the casino where you book: they see your username, your booking (table, seat, time, status) and your buy-in payment (amount, status). They never see your name, email, phone or date of birth.",
+            "admin": "FLOOR administrators, who can view, correct and delete accounts to run the service and handle abuse."
+          }
+        },
+        "conservation": {
+          "titre": "How long we keep it",
+          "liste": {
+            "actif": "As long as your account exists, we keep its data.",
+            "suppression": "When you delete your account, your personal data is erased and replaced with anonymous values. Your past bookings and payments remain, attached to this anonymous account, so they can no longer be traced back to you.",
+            "sauvegardes": "The database is backed up every day and the 30 most recent backups are kept: erased data can therefore remain in them for up to 30 days.",
+            "session": "The session cookie expires after one hour."
+          }
+        },
+        "securite": {
+          "titre": "Security",
+          "texte": "The site is only available over HTTPS. Passwords are hashed, the session cookie cannot be read by JavaScript, server secrets are kept in a vault (Vault), and each action is restricted to the roles allowed to do it."
+        },
+        "droits": {
+          "titre": "Your rights",
+          "texte": "Under the Swiss data protection act (nFADP) and the GDPR, you can at any time, from \"My account\":",
+          "liste": {
+            "acces": "Access your data and take it with you: the export gives you your whole profile, your casino roles, and your bookings with their payments in a JSON file.",
+            "rectification": "Correct your first name, last name, username and phone number. For your email or date of birth, write to us.",
+            "effacement": "Delete your account (after confirming with your password or a recent sign-in): your data is anonymised, your bookings not yet started are cancelled and refunded, and you are signed out everywhere. Deletion is not possible while you are seated at a table, or if you are the only owner of a casino.",
+            "contact": "For any other request, write to us at {{email}}. You can also contact the data protection authority (in Switzerland, the FDPIC)."
+          }
+        },
+        "modifications": {
+          "titre": "Changes",
+          "texte": "We may change this policy. The date of the last update is shown at the top of the page."
+        }
+      }
+    },
+    "conditions": {
+      "titre": "Terms of service",
+      "intro": "By using FLOOR, you accept these terms. Read them before creating an account.",
+      "sections": {
+        "service": {
+          "titre": "The service",
+          "texte": "FLOOR lets you book a seat at a poker table in casinos and pay the buy-in in advance. It is a 42 school student project: the casinos and tables are fictional, payments are in test mode and no real money is charged."
+        },
+        "compte": {
+          "titre": "Your account",
+          "liste": {
+            "age": "You must be at least 18 years old.",
+            "exactitude": "The information you give must be accurate.",
+            "unique": "One account per person.",
+            "motDePasse": "You are responsible for your password: do not share it.",
+            "quarantedeux": "You can also sign in with your 42 account."
+          }
+        },
+        "reservations": {
+          "titre": "Bookings and payments",
+          "liste": {
+            "delai": "You can book for an arrival within the next 7 days.",
+            "horaires": "Casinos are closed from 5 am to 8 am (Central European time): a casino day runs from 8 am to 5 am the next day.",
+            "unique": "Only one active booking per casino day.",
+            "paiement": "The buy-in must be paid within 15 minutes of booking. Otherwise, the booking expires and the seat is released.",
+            "annulation": "You can cancel a paid booking as long as the arrival time has not passed: the buy-in is refunded in full.",
+            "absence": "If you have not shown up 30 minutes after the arrival time (or earlier, if the staff mark you absent once the arrival time has passed), the booking is marked as a no-show and the buy-in is refunded.",
+            "table": "Once you are seated at the table, the buy-in is no longer refunded: it was given to you as chips, which you exchange at the casino's cash desk."
+          }
+        },
+        "personnel": {
+          "titre": "Casino staff",
+          "texte": "Each casino gives its staff a role on FLOOR (floor or owner). Staff see their casino's bookings, mark arrivals, departures and no-shows, and manage the state of the tables."
+        },
+        "usage": {
+          "titre": "Rules of use",
+          "texte": "It is forbidden to:",
+          "liste": {
+            "comptes": "Access, or try to access, someone else's account.",
+            "securite": "Get around the site's protections or send requests in bulk (the site limits the number of requests).",
+            "faux": "Give false information, in particular about your age."
+          }
+        },
+        "sanctions": {
+          "titre": "Suspension and deletion",
+          "texte": "In case of abuse, an administrator can delete your account. You can delete your account yourself from \"My account\", except while you are seated at a table."
+        },
+        "responsabilite": {
+          "titre": "Liability",
+          "texte": "FLOOR is a student project provided as is, with no guarantee of availability or of being error-free. No booking gives any real right with a casino."
+        },
+        "modifications": {
+          "titre": "Changes",
+          "texte": "These terms may change. The date of the last update is shown at the top of the page. For any question: {{email}}."
+        }
+      }
     }
   }
 }

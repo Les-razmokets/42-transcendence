@@ -1,5 +1,5 @@
 import { useCursor, useGLTF } from '@react-three/drei';
-import { type ThreeEvent } from '@react-three/fiber';
+import { type ThreeEvent, invalidate } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useState } from 'react';
 import { Mesh, MeshStandardMaterial, type Object3D } from 'three';
 import { nomPlace, trouverPlace, URL_MODELE } from './modele';
@@ -51,6 +51,7 @@ export function Table({ places, onChoisir, interactif = true }: TableProps) {
       tissu.emissive.set(couleurs3D.lueurSurvol);
       tissu.emissiveIntensity = interactif && i === survol && places[i] === 'libre' ? 0.35 : 0;
     });
+    invalidate();
   }, [tissus, places, survol, interactif]);
 
   return (
