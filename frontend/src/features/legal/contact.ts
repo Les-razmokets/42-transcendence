@@ -1,0 +1,1 @@
+export const CONTACT_LEGAL = 'confidentialite@floor-transcendence.example';
