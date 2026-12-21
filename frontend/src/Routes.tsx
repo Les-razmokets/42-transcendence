@@ -28,6 +28,8 @@ import {
 } from './features/admin/AdminPages';
 import { AdminUsersPage } from './features/admin/users/AdminUsersPage';
 import { ErreurPage } from './features/erreur/ErreurPage';
+import { LegalPage } from './features/legal/LegalPage';
+import { LegalContenu } from './features/legal/LegalContenu';
 
 export const router = createBrowserRouter([
   {
@@ -40,6 +42,8 @@ export const router = createBrowserRouter([
       { path: 'register', element: <RegisterPage /> },
       { path: 'forgot-password', element: <ForgotPasswordPage /> },
       { path: 'signup/42', element: <SignupFortyTwoPage /> },
+      { path: 'privacy', element: <LegalPage type="confidentialite" /> },
+      { path: 'terms', element: <LegalPage type="conditions" /> },
 
       // safe
       {
@@ -64,6 +68,16 @@ export const router = createBrowserRouter([
                     path: 'parametres',
                     element: <ParametresPage />,
                     handle: { titre: 'compte.parametres.titre', details: 'entete.monCompte', retour: '/account' },
+                  },
+                  {
+                    path: 'privacy',
+                    element: <LegalContenu type="confidentialite" />,
+                    handle: { titre: 'legal.confidentialite.titre', details: 'entete.monCompte', retour: '/account' }
+                  },
+                  {
+                    path: 'terms',
+                    element: <LegalContenu type="conditions" />,
+                    handle: { titre: 'legal.conditions.titre', details: 'entete.monCompte', retour: '/account' }
                   },
                 ],
               },
