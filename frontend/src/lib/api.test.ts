@@ -16,7 +16,10 @@ function dernierEnTete(nom: string): string | null {
 }
 
 beforeEach(() => {
-  fetchMock.mockReset().mockResolvedValue(new Response('{}', { status: 200 }));
+  // une réponse NEUVE par appel : un corps ne se lit qu'une fois
+  fetchMock
+    .mockReset()
+    .mockImplementation(() => Promise.resolve(new Response('{}', { status: 200 })));
   vi.stubGlobal('fetch', fetchMock);
 });
 

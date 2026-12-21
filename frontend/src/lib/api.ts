@@ -1,3 +1,6 @@
+import { DEFAULT_LANGUAGE } from "@transcendence/shared";
+import i18n from "./i18n";
+
 const BASE_URL = import.meta.env.VITE_API_URL ?? '/api';
 
 export class ApiError extends Error {
@@ -9,11 +12,17 @@ export class ApiError extends Error {
     }
 };
 
+function readLanguage(): string {
+    return i18n.resolvedLanguage ?? DEFAULT_LANGUAGE;
+}
+
 export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const headers: Record<string, string> = { 'Accept-Language': readLanguage() };
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
     const res = await fetch(`${BASE_URL}${path}`, {
         method,
         credentials: 'include',
-        headers: body !== undefined ? { 'Content-Type': 'application/json'} : undefined,
+        headers,
         body: body !== undefined ? JSON.stringify(body) : undefined,
     });
 
