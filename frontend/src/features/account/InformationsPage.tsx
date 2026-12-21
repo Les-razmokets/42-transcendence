@@ -8,6 +8,7 @@ import { useSession } from "@/lib/session/contexte";
 import { updateMe, type ModifProfil } from "./api";
 import styles from './InformationsPage.module.css';
 import { getLocale } from "@/lib/format";
+import { NOM_MAX_LEN } from "../auth/validation";
 
 type Champs = { prenom: string; nom: string; pseudo: string; tel: string };
 type Erreurs = Partial<Record<keyof Champs, string>>;
@@ -56,8 +57,12 @@ export function InformationsPage() {
 		const e: Erreurs = {};
 		if (champs.prenom.trim() === '')
 			e.prenom = t('inscription.erreurObligatoire');
+		else if (champs.prenom.trim().length > NOM_MAX_LEN)
+			e.prenom = t('inscription.erreurTropLong', { max: NOM_MAX_LEN });
 		if (champs.nom.trim() === '')
 			e.nom = t('inscription.erreurObligatoire');
+		else if (champs.nom.trim().length > NOM_MAX_LEN)
+			e.nom = t('inscription.erreurTropLong', {max : NOM_MAX_LEN});
 		if (modif.pseudo !== undefined) {
 			if (modif.pseudo.length === 0 || modif.pseudo.length > PSEUDO_MAX_LEN || !PSEUDO_PATTERN.test(modif.pseudo))
 				e.pseudo = t('inscription.erreurPseudo');
