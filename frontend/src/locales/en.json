@@ -5,7 +5,6 @@
     "email": "Email",
     "emailIndication": "you@example.ch",
     "motDePasse": "Password",
-    "oublie": "Forgot your password?",
     "seConnecter": "Sign in",
     "enCours": "Signing in…",
     "ou": "or",
@@ -57,11 +56,6 @@
     "recommencer": "Start over with 42",
     "erreurConflit": "Couldn't create the account. If you already have an account, sign in with your password.",
     "retourConnexion": "Back to sign in"
-  },
-  "motDePasseOublie": {
-    "titre": "Forgot password",
-    "bientot": "This feature is coming soon. In the meantime, contact support.",
-    "retour": "Back to sign in"
   },
   "admin": {
     "titre": "Admin",

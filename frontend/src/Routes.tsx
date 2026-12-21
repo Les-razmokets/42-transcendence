@@ -9,7 +9,6 @@ import { CompteLayout } from './features/account/CompteLayout';
 import { InformationsPage } from './features/account/InformationsPage';
 import { ParametresPage } from './features/account/ParametresPage';
 import { NotFoundPage } from './features/erreur/NotFoundPage';
-import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage';
 import { SafeRoute } from './SafeRoute';
 import { loadTable } from './features/table/loader';
 import { CasinoTablesPage } from './features/admin/tables/CasinoTablesPage';
@@ -40,7 +39,6 @@ export const router = createBrowserRouter([
       { path: 'login', element: <LoginPage /> },
       { path: 'status', element: <StatusPage /> },
       { path: 'register', element: <RegisterPage /> },
-      { path: 'forgot-password', element: <ForgotPasswordPage /> },
       { path: 'signup/42', element: <SignupFortyTwoPage /> },
       { path: 'privacy', element: <LegalPage type="confidentialite" /> },
       { path: 'terms', element: <LegalPage type="conditions" /> },

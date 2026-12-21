@@ -5,7 +5,6 @@
     "email": "E-Mail",
     "emailIndication": "du@beispiel.ch",
     "motDePasse": "Passwort",
-    "oublie": "Passwort vergessen?",
     "seConnecter": "Anmelden",
     "enCours": "Anmelden…",
     "ou": "oder",
@@ -57,11 +56,6 @@
     "recommencer": "Neu mit 42 starten",
     "erreurConflit": "Konto konnte nicht erstellt werden. Wenn du schon ein Konto hast, melde dich mit deinem Passwort an.",
     "retourConnexion": "Zurück zur Anmeldung"
-  },
-  "motDePasseOublie": {
-    "titre": "Passwort vergessen",
-    "bientot": "Diese Funktion kommt bald. Wende dich bis dahin an den Support.",
-    "retour": "Zurück zur Anmeldung"
   },
   "admin": {
     "titre": "Verwaltung",
