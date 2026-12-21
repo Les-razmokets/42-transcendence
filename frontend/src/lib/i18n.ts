@@ -1,5 +1,6 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
+import { LANGUAGES, DEFAULT_LANGUAGE } from '@transcendence/shared'
 import fr from '../locales/fr.json';
 import en from '../locales/en.json';
 import de from '../locales/de.json';
@@ -15,8 +16,8 @@ i18n.use(initReactI18next).use(LanguageDetector).init({
         en: {translation: en},
         de: {translation: de},
     },
-    supportedLngs: ['en', 'fr', 'de'],
-    fallbackLng: 'en',
+    supportedLngs: LANGUAGES,
+    fallbackLng: DEFAULT_LANGUAGE,
     detection: {
         order: ['localStorage', 'navigator'],
         caches: ['localStorage'],

@@ -18,9 +18,9 @@ import {
 const AT = new Date('2026-12-14T09:30:00.000Z');
 
 const all = [
-  ['export', exportedEmail(AT)],
-  ['modification', updatedEmail(['firstName'], AT)],
-  ['suppression', deletedEmail(AT)],
+  ['export', exportedEmail(AT, 'en')],
+  ['modification', updatedEmail(['firstName'], AT, 'en')],
+  ['suppression', deletedEmail(AT, 'en')],
 ] as const;
 
 describe('templates des emails de confirmation', () => {
@@ -67,20 +67,20 @@ describe('templates des emails de confirmation', () => {
 
   describe('modification', () => {
     it('nomme chaque champ modifié, lisiblement', () => {
-      const { text } = updatedEmail(['firstName', 'phone'], AT);
+      const { text } = updatedEmail(['firstName', 'phone'], AT, 'en');
       expect(text.toLowerCase()).toContain('first name');
       expect(text.toLowerCase()).toContain('phone');
     });
 
     it('ne nomme pas les champs non modifiés', () => {
-      const { text } = updatedEmail(['pseudo'], AT);
+      const { text } = updatedEmail(['pseudo'], AT, 'en');
       expect(text.toLowerCase()).not.toContain('first name');
       expect(text.toLowerCase()).not.toContain('last name');
       expect(text.toLowerCase()).not.toContain('phone');
     });
 
     it("n'affiche pas les clés techniques camelCase", () => {
-      const { text } = updatedEmail(['firstName', 'lastName'], AT);
+      const { text } = updatedEmail(['firstName', 'lastName'], AT, 'en');
       expect(text).not.toContain('firstName');
       expect(text).not.toContain('lastName');
     });
@@ -88,7 +88,7 @@ describe('templates des emails de confirmation', () => {
 
   describe('suppression', () => {
     it('dit que le compte a été supprimé', () => {
-      expect(deletedEmail(AT).text.toLowerCase()).toContain('deleted');
+      expect(deletedEmail(AT, 'en').text.toLowerCase()).toContain('deleted');
     });
   });
 });
