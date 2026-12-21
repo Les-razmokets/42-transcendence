@@ -1,5 +1,9 @@
 import { createParamDecorator, ExecutionContext } from '@nestjs/common';
-import { DEFAULT_LANGUAGE, type Language, LANGUAGES } from '@transcendence/shared';
+import {
+  DEFAULT_LANGUAGE,
+  type Language,
+  LANGUAGES,
+} from '@transcendence/shared';
 
 const isLanguage = (value: string): value is Language =>
   (LANGUAGES as readonly string[]).includes(value);
@@ -12,7 +16,7 @@ export const requestLanguageFactory = (
     headers: Record<string, string | string[] | undefined>;
   }>();
   const header = req.headers['accept-language'];
-  const raw = Array.isArray(header) ? header.join(','): header;
+  const raw = Array.isArray(header) ? header.join(',') : header;
   if (!raw) return DEFAULT_LANGUAGE;
 
   const lang = raw
@@ -21,6 +25,6 @@ export const requestLanguageFactory = (
     .find(isLanguage);
 
   return lang ?? DEFAULT_LANGUAGE;
-}
+};
 
 export const RequestLanguage = createParamDecorator(requestLanguageFactory);

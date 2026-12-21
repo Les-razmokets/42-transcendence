@@ -10,6 +10,7 @@ import { User, Prisma, ReservationStatus } from '../generated/prisma/client';
 import { FRESH_SESSION_SEC, UserInfo } from './utils/users.struct';
 import {
   ExportMyProfileCompleteInput,
+  type Language,
   MyProfileWithMembershipsInput,
 } from '@transcendence/shared';
 import { UpdateMeDto, UsersCreationDto, UsersDeleteDto } from './dto/users.dto';
@@ -165,7 +166,7 @@ export class UsersService {
 
   // GDPR erasure: the row is kept (reservations and payments still point to it) but anonymized.
   // Everything in the database happens in one transaction: all of it or nothing.
-  async deleteAccount(userId: string): Promise<void> {
+  async deleteAccount(userId: string, language: Language): Promise<void> {
     // Filled inside the transaction, sent in the event after the commit.
     let ids: CancelledUserReservations = { cancelledIds: [], expiredIds: [] };
     let email: string;
@@ -229,6 +230,7 @@ export class UsersService {
       ...ids,
       email,
       at: new Date(),
+      language,
     } satisfies UserDeletedEvent);
   }
 
@@ -267,7 +269,10 @@ export class UsersService {
 
   // GDPR access: the profile from me() + every reservation with its payment.
   // Kept apart from me(), which runs on every page load and must stay light.
-  async exportMe(userId: string): Promise<ExportMyProfileCompleteInput> {
+  async exportMe(
+    userId: string,
+    language: Language,
+  ): Promise<ExportMyProfileCompleteInput> {
     const user = await this.me(userId);
     // payment: true also loads the Stripe ids; exportMyProfileCompleteSchema strips them on the way out.
     const reservations = await this.prisma.reservation.findMany({
@@ -291,6 +296,7 @@ export class UsersService {
       userId,
       email: user.email,
       at: new Date(),
+      language,
     } satisfies UserExportedEvent);
     return { ...user, reservations };
   }
@@ -299,6 +305,7 @@ export class UsersService {
   async updateMe(
     userId: string,
     dto: UpdateMeDto,
+    language: Language,
   ): Promise<MyProfileWithMembershipsInput> {
     // @IsOptional (added by PartialType) lets null through: refuse it on NOT NULL columns.
     // phone: null is allowed on purpose (removes the number).
@@ -342,6 +349,7 @@ export class UsersService {
       email: myProfile.email,
       fields,
       at: new Date(),
+      language,
     } satisfies UserUpdatedEvent);
     return myProfile;
   }

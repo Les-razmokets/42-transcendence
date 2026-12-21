@@ -331,6 +331,7 @@ describe('WebsocketsListener (behaviour)', () => {
         expiredIds,
         email: 'gone@example.test',
         at: new Date(),
+        language: 'en',
       });
 
     it('the tables of the cancelled AND expired reservations get a table:state', async () => {

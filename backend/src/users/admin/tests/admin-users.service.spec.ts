@@ -264,10 +264,10 @@ describe('AdminUsersService', () => {
   });
 
   describe('remove', () => {
-    it('deletes another user through the GDPR flow', async () => {
+    it('deletes another user through the GDPR flow, email in English', async () => {
       await service.remove(ADMIN_ID, USER_ID);
 
-      expect(deleteAccount).toHaveBeenCalledWith(USER_ID);
+      expect(deleteAccount).toHaveBeenCalledWith(USER_ID, 'en');
     });
 
     it('409 when an admin targets their own account, nothing deleted', async () => {
