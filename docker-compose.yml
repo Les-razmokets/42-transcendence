@@ -111,9 +111,10 @@ services:
         condition: service_healthy
     environment:
       - MODSEC_RULE_ENGINE=DetectionOnly
-      - ALLOWED_METHODS= GET HEAD POST PATCH DELETE
+      - ALLOWED_METHODS=GET HEAD POST OPTIONS PUT PATCH DELETE
+      - BLOCKING_PARANOIA=2
     healthcheck:
-      test: [ "CMD-SHELL", "wget --no-check-certificate --spider -q https://127.0.0.1:443/ && wget --no-check-certificate --spider -q https://127.0.0.1:443/api/health" ]
+      test: [ "CMD-SHELL", "wget --no-check-certificate --spider -q --header 'Host: localhost' https://127.0.0.1:443/ && wget --no-check-certificate --spider -q --header 'Host: localhost' https://127.0.0.1:443/api/health" ]
       interval: 5s
       timeout: 3s
       retries: 10
