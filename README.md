@@ -136,7 +136,7 @@ We split the work by area: two people on the frontend, two on the backend and on
 | Shared | Zod schemas used by both sides |
 | Database | PostgreSQL 18 |
 | Payment | Stripe |
-| Infrastructure | Docker Compose, nginx, Prometheus, Grafana, Mailpit |
+| Infrastructure | Docker Compose, nginx, ModSecurity with OWASP CRS, Prometheus, Grafana, Mailpit |
 | Tests | Jest, Supertest, Vitest, Testing Library |
 
 ### Why these choices
@@ -224,9 +224,9 @@ Major = 2 points, Minor = 1 point. 14 points are required.
 | Advanced permissions | Major | 2 | Done | Frédéric, Léo, Lylah |
 | Analytics dashboard | Major | 2 | In progress (backend done, page to do) | Frédéric, TODO |
 | Additional browsers | Minor | 1 | To do | TODO |
-| WAF and Vault | Major | 2 | In progress (Vault done, WAF to do) | Lucas |
+| WAF and Vault | Major | 2 | Done | Lucas |
 
-Done: 20 points. Total if everything is finished: 25 points. The subject counts at most 19 (14 required + 5 bonus).
+Done: 22 points. Total if everything is finished: 25 points. The subject counts at most 19 (14 required + 5 bonus).
 
 TODO: remove the modules that are not finished before the evaluation.
 
@@ -260,7 +260,7 @@ TODO: remove the modules that are not finished before the evaluation.
 
 **Additional browsers.** TODO: list the tested browsers and the known limits.
 
-**WAF and Vault.** The secrets are stored encrypted in HashiCorp Vault, not in the `.env` file. Each service that needs secrets has its own Vault Agent, which can only read the secrets of that service and gives them to it in a file kept in memory. Vault is on its own Docker network and only accepts TLS 1.3. The choices, tests and limits are in [docs/vault.md](docs/vault.md). TODO: the WAF is not started. Both parts are needed to get the points.
+**WAF and Vault.** nginx runs ModSecurity with the OWASP Core Rule Set in blocking mode (paranoia level 2), so attacks get a 403 before they reach the application. The choices, exceptions, tests and limits are in [docs/waf.md](docs/waf.md). The secrets are stored encrypted in HashiCorp Vault, not in the `.env` file. Each service that needs secrets has its own Vault Agent, which can only read the secrets of that service and gives them to it in a file kept in memory. Vault is on its own Docker network and only accepts TLS 1.3. The choices, tests and limits are in [docs/vault.md](docs/vault.md).
 
 ### Module of choice: online payment with Stripe
 
@@ -332,6 +332,7 @@ Challenge: TODO
 
 - Docker setup and Makefile
 - nginx and HTTPS
+- WAF: ModSecurity and OWASP CRS, exceptions and tests
 - GitHub Actions
 - Prometheus and Grafana
 - Status page, backups and restore

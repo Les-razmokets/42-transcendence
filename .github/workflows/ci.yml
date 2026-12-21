@@ -67,8 +67,10 @@ jobs:
 
     - name: Run backend e2e tests
       run: docker compose run --rm backend npm run test:e2e
-      
+
+    - name: Run verify-waf tests
+      run: ./scripts/tests/verify-waf.sh
+
     - name: Dump logs on failure
       if: failure()
       run: docker compose logs
-
