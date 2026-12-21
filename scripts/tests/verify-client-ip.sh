@@ -19,7 +19,7 @@ echo ""
 echo "== Test 1: a spoofed X-Forwarded-For must not escape the rate limit =="
 CODES=""
 for i in 1 2 3 4 5 6; do
-  CODE=$(curl -sk -o /dev/null -w "%{http_code}" -X POST https://127.0.0.1/api/auth/login \
+  CODE=$(curl -sk -o /dev/null -w "%{http_code}" -X POST https://127.0.0.1:8443/api/auth/login \
     -H "Content-Type: application/json" \
     -H "X-Forwarded-For: 10.0.0.$i" \
     -d "$LOGIN")
@@ -42,7 +42,7 @@ sleep 3
 
 HOST_CODES=""
 for i in 1 2 3 4 5 6; do
-  CODE=$(curl -sk -o /dev/null -w "%{http_code}" -X POST https://127.0.0.1/api/auth/login \
+  CODE=$(curl -sk -o /dev/null -w "%{http_code}" -X POST https://127.0.0.1:8443/api/auth/login \
     -H "Content-Type: application/json" -d "$LOGIN")
   HOST_CODES="$HOST_CODES $CODE"
 done

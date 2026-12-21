@@ -5,7 +5,6 @@
     "email": "E-mail",
     "emailIndication": "vous@exemple.ch",
     "motDePasse": "Mot de passe",
-    "oublie": "Mot de passe oublié ?",
     "seConnecter": "Se connecter",
     "enCours": "Connexion…",
     "ou": "ou",
@@ -36,10 +35,12 @@
     "dejaCompte": "Déjà un compte ?",
     "seConnecter": "Se connecter",
     "erreurObligatoire": "Ce champ est obligatoire",
-    "erreurPseudo": "Pseudo invalide",
+    "erreurPseudo": "Pseudo invalide : lettres, chiffres, « _ » et « - » uniquement, 20 caractères max.",
     "erreurEmail": "Adresse e-mail invalide",
-    "erreurMotDePasse": "Mot de passe trop faible",
+    "erreurMotDePasse": "Mot de passe trop faible : 8 caractères min. avec une majuscule, une minuscule, un chiffre et un symbole.",
     "erreurAge": "Tu dois avoir au moins 18 ans.",
+    "erreurDateInvalide": "Date de naissance invalide",
+    "erreurTropLong": "Trop long : {{max}} caractères max.",
     "erreurEmailUtilise": "Cette adresse e-mail est déjà utilisée",
     "erreurTropDeTentatives": "Trop de tentatives, réessaie dans une minute.",
     "erreurServeur": "Une erreur est survenue, réessaie plus tard.",
@@ -57,11 +58,6 @@
     "recommencer": "Recommencer avec 42",
     "erreurConflit": "Impossible de créer le compte. Si tu as déjà un compte, connecte-toi avec ton mot de passe.",
     "retourConnexion": "Retour à la connexion"
-  },
-  "motDePasseOublie": {
-    "titre": "Mot de passe oublié",
-    "bientot": "Cette fonctionnalité arrive bientôt. En attendant, contacte le support.",
-    "retour": "Retour à la connexion"
   },
   "admin": {
     "titre": "Administration",

@@ -13,7 +13,7 @@ flowchart TB
         direction TB
 
         subgraph Entree["Entrée"]
-            Nginx["nginx<br/>HTTPS :443 · HTTP :80 → redirection"]
+            Nginx["nginx + WAF<br/>ModSecurity + OWASP CRS<br/>HTTPS :443 · HTTP :80 → redirection"]
             Certif["genere-certif<br/>(une fois au démarrage)<br/>certificat auto-signé"]
         end
 
@@ -67,6 +67,7 @@ flowchart TB
 **Notes qui ne tiennent pas dans le dessin :**
 - Ports publiés sur la machine, tous sur `127.0.0.1` uniquement : nginx (`8443` en HTTPS, `8080` en HTTP, modifiables avec `HTTPS_PORT` / `HTTP_PORT` dans le `.env`), `db` (`5432`), `prometheus` (`9090`), `grafana` (`3001`). Le backend et le frontend ne sont **pas** publiés : on passe forcément par nginx.
 - nginx résout les noms `frontend` et `backend` à chaque requête (`resolver 127.0.0.11`). Sans ça, il garderait l'ancienne adresse IP d'un conteneur recréé et renverrait des erreurs.
+- Toute requête qui entre par nginx passe d'abord par le WAF : une attaque reçoit un 403. Voir [`waf.md`](waf.md).
 - nginx renvoie 403 sur `/api/metrics` : seules les métriques lues depuis le réseau Docker (par Prometheus) passent. Voir [`monitoring.md`](monitoring.md).
 - Deux réseaux Docker : `vault-networks` relie `vault`, `vault-init` et les `vault-agent-*`, qui ne sont que là et n'ont pas accès à internet. Tout le reste est sur `default`. Les flèches en pointillés entre les deux sont des fichiers partagés par un volume, pas des échanges réseau.
 - Ordre de démarrage (`depends_on`) :

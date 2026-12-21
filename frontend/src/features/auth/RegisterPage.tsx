@@ -5,7 +5,7 @@ import { Logo, Bandes, ChampSaisie, Bouton, Notification } from "@/design-system
 import { ApiError } from "@/lib/api";
 import { SelecteurLangue } from "@/lib/SelecteurLangue";
 import { inscription, type DonneeInscription } from "./api";
-import { estMajeur } from "./validation";
+import { estMajeur, NOM_MAX_LEN, isEmail, isValideDate } from "./validation";
 import { OAUTH_PSEUDO_PREFIX, PSEUDO_MAX_LEN, PSEUDO_PATTERN } from "@transcendence/shared";
 import styles from "./LoginPage.module.css";
 
@@ -33,25 +33,40 @@ export function RegisterPage() {
 
     function valider(): Erreurs {
         const e: Erreurs = {};
-        if (!champs.prenom.trim())
+
+        const prenom = champs.prenom.trim();
+        if (!prenom)
             e.prenom = t('inscription.erreurObligatoire');
-        if (!champs.nom.trim())
+        else if (prenom.length > NOM_MAX_LEN)
+            e.prenom = t('inscription.erreurTropLong', { max: NOM_MAX_LEN });
+
+        const nom = champs.nom.trim();
+        if (!nom)
             e.nom = t('inscription.erreurObligatoire');
-		const pseudo = champs.pseudo.trim().toLowerCase();
+        else if (nom.length > NOM_MAX_LEN)
+            e.nom = t('inscription.erreurTropLong', { max: NOM_MAX_LEN });
+
+        const pseudo = champs.pseudo.trim().toLowerCase();
         if (pseudo.length > PSEUDO_MAX_LEN || !PSEUDO_PATTERN.test(pseudo))
             e.pseudo = t('inscription.erreurPseudo');
         else if (pseudo.startsWith(OAUTH_PSEUDO_PREFIX))
             e.pseudo = t('inscription.erreurPseudo42');
-        if (!champs.email.includes('@'))
+
+        if (!isEmail(champs.email))
             e.email = t('inscription.erreurEmail');
+
         if (!REGEX_MOT_DE_PASSE.test(champs.motDePasse))
             e.motDePasse = t('inscription.erreurMotDePasse');
         if (confirmation !== champs.motDePasse)
             e.confirmation = t('inscription.erreurConfirmation');
+
         if (!champs.dateNaissance)
             e.dateNaissance = t('inscription.erreurObligatoire');
+        else if (!isValideDate(champs.dateNaissance))
+            e.dateNaissance = t('inscription.erreurDateInvalide');
         else if (!estMajeur(champs.dateNaissance))
             e.dateNaissance = t('inscription.erreurAge');
+
         return e;
     }
 
@@ -77,8 +92,12 @@ export function RegisterPage() {
             }
             else if (err instanceof ApiError && err.status === 429)
                 setErreurServeur(t('inscription.erreurTropDeTentatives'));
-            else if (err instanceof ApiError && err.status === 400)
-                setErreurServeur(t('inscription.erreurDonnees'));
+            else if (err instanceof ApiError && err.status === 400) {
+                if (err.message.includes('email'))
+                    setErreurs({email: t('inscription.erreurEmail')});
+                else
+                    setErreurServeur(t('inscription.erreurDonnees'));
+            }
             else
                 setErreurServeur(t('inscription.erreurServeur'));
         } finally {
