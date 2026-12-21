@@ -133,6 +133,7 @@ describe('template : modification par un admin (#16)', () => {
     const { text } = adminUpdatedEmail(['phone'], AT);
     expect(text).toContain('2026');
     expect(text).toContain('10:30');
+    expect(text).not.toMatch(/GMT|Coordinated Universal Time/);
   });
 
   it("dit quoi faire si l'utilisateur n'était pas au courant", () => {
