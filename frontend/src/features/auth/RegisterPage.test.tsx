@@ -114,6 +114,29 @@ describe('RegisterPage', () => {
 
     expect(await screen.findByText('Ce pseudo est déjà utilisé')).toBeInTheDocument();
   });
+  // filet de sécurité si le back refuse un e-mail que le front a laissé passer
+  it("affiche l'erreur sous l'e-mail si le back le refuse (400)", async () => {
+    vi.mocked(inscription).mockRejectedValue(new ApiError(400, 'email must be an email'));
+    renderRegister();
+
+    await remplir();
+    await envoyer();
+
+    expect(await screen.findByText('Adresse e-mail invalide')).toBeInTheDocument();
+    expect(screen.queryByText('Les informations envoyées sont invalides.')).not.toBeInTheDocument();
+  });
+
+  it('garde le message général pour un autre 400', async () => {
+    vi.mocked(inscription).mockRejectedValue(new ApiError(400, 'birthDate must be a Date instance'));
+    renderRegister();
+
+    await remplir();
+    await envoyer();
+
+    expect(await screen.findByText('Les informations envoyées sont invalides.')).toBeInTheDocument();
+    expect(screen.queryByText('Adresse e-mail invalide')).not.toBeInTheDocument();
+  });
+
   it('refuse un pseudo qui commence par 42 (réservé aux comptes 42)', async () => {
     renderRegister();
 

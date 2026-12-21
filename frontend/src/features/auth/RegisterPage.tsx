@@ -92,8 +92,12 @@ export function RegisterPage() {
             }
             else if (err instanceof ApiError && err.status === 429)
                 setErreurServeur(t('inscription.erreurTropDeTentatives'));
-            else if (err instanceof ApiError && err.status === 400)
-                setErreurServeur(t('inscription.erreurDonnees'));
+            else if (err instanceof ApiError && err.status === 400) {
+                if (err.message.includes('email'))
+                    setErreurs({email: t('inscription.erreurEmail')});
+                else
+                    setErreurServeur(t('inscription.erreurDonnees'));
+            }
             else
                 setErreurServeur(t('inscription.erreurServeur'));
         } finally {

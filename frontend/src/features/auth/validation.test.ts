@@ -1,12 +1,38 @@
 import { describe, it, expect } from 'vitest';
 import { estMajeur, isEmail, isValideDate, NOM_MAX_LEN } from './validation';
 
+// mêmes réponses que IsEmail du back (validator) : vérifié adresse par adresse
 describe('isEmail', () => {
-  it.each(['dusan@exemple.ch', 'a.b-c@sous.domaine.com', '  dusan@exemple.ch  '])('accepte %s', (email) => {
+  it.each([
+    'dusan@exemple.ch',
+    'a.b-c@sous.domaine.com',
+    'prenom+tag@gmail.com',
+    'a_b@ex-emple.ch',
+    'é@exemple.ch',
+    'a@exämple.ch',
+    '  dusan@exemple.ch  ',
+  ])('accepte %s', (email) => {
     expect(isEmail(email)).toBe(true);
   });
 
-  it.each(['', 'dusan', 'dusan@', '@exemple.ch', 'a@b', 'du san@exemple.ch'])('refuse « %s »', (email) => {
+  it.each([
+    '',
+    'dusan',
+    'dusan@',
+    '@exemple.ch',
+    'a@b',
+    'du san@exemple.ch',
+    'a@b..com',
+    'a..b@exemple.ch',
+    'a@exemple.c',
+    '.a@exemple.ch',
+    'a.@exemple.ch',
+    'a@-exemple.ch',
+    'a@exemple-.ch',
+    'a@exemple.ch.',
+    'a@exemple.123',
+    'a@localhost',
+  ])('refuse « %s »', (email) => {
     expect(isEmail(email)).toBe(false);
   });
 });
