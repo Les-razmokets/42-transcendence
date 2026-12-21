@@ -96,7 +96,7 @@ services:
 
   genere-certif:
     image: alpine:3.24
-    command: [ "sh", "-c", "apk add --no-cache openssl && openssl req -x509 -newkey rsa:2048 -keyout  /infra/nginx/certs/cert.key -out /infra/nginx/certs/cert.crt -days 365 -nodes -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost'" ]
+    command: [ "sh", "-c", "apk add --no-cache openssl && openssl req -x509 -newkey rsa:2048 -keyout  /infra/nginx/certs/cert.key -out /infra/nginx/certs/cert.crt -days 365 -nodes -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost' && chown 101 /infra/nginx/certs/cert.key" ]
     volumes:
       - ./infra/nginx/certs:/infra/nginx/certs
 
@@ -110,9 +110,10 @@ services:
       frontend:
         condition: service_healthy
     environment:
-      - MODSEC_RULE_ENGINE=DetectionOnly
+      - MODSEC_RULE_ENGINE=On
       - ALLOWED_METHODS=GET HEAD POST OPTIONS PUT PATCH DELETE
       - BLOCKING_PARANOIA=2
+      - ANOMALY_INBOUND=5
     healthcheck:
       test: [ "CMD-SHELL", "wget --no-check-certificate --spider -q --header 'Host: localhost' https://127.0.0.1:443/ && wget --no-check-certificate --spider -q --header 'Host: localhost' https://127.0.0.1:443/api/health" ]
       interval: 5s
