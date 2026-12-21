@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { AdminUsersPageInput, DEFAULT_LANGUAGE } from '@transcendence/shared';
+import { AdminUsersPageInput } from '@transcendence/shared';
 import {
   DOMAIN_EVENTS,
   type UserRoleChangedEvent,
@@ -154,8 +154,9 @@ export class AdminUsersService {
     if (id === adminId) {
       throw new ConflictException('You cannot delete your own account here.');
     }
-    // Always in English: the request comes from the admin, whose language says
+    // Always in English, written out like adminUpdatedEmail (not DEFAULT_LANGUAGE,
+    // which may change): the request comes from the admin, whose language says
     // nothing about the user's (ticket #16).
-    await this.usersService.deleteAccount(id, DEFAULT_LANGUAGE);
+    await this.usersService.deleteAccount(id, 'en');
   }
 }

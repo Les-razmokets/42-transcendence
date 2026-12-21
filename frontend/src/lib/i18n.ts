@@ -1,6 +1,6 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
-import { LANGUAGES, DEFAULT_LANGUAGE } from '@transcendence/shared'
+import { LANGUAGES, DEFAULT_LANGUAGE } from '@transcendence/shared';
 import fr from '../locales/fr.json';
 import en from '../locales/en.json';
 import de from '../locales/de.json';

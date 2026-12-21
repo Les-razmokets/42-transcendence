@@ -72,7 +72,7 @@ export class MailListener {
     );
   }
 
-  // One try/catch for the three emails: never throws, logs the userId and the error code only.
+  // One try/catch for every email: never throws, logs the userId and the error code only.
   private async trySend(
     userId: string,
     to: string,

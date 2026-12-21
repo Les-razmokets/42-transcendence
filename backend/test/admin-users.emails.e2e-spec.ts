@@ -31,7 +31,7 @@ import {
  *    l'admin, sa langue n'est pas celle de l'utilisateur ;
  *  - DELETE /admin/users/:id envoie déjà l'email de suppression : en anglais
  *    aussi, pour la même raison ;
- *  - une requête refusée (400, 403, 404, 409) n'envoie rien.
+ *  - une requête refusée (400, 401, 403, 404, 409) n'envoie rien.
  */
 
 describe('Admin edits send an email to the user (e2e)', () => {
@@ -210,6 +210,25 @@ describe('Admin edits send an email to the user (e2e)', () => {
         await admin.patch(`${BASE}/${adminId}`).send({ role: 'USER' }).expect(409);
         await settle();
         expect(send).not.toHaveBeenCalled();
+      });
+
+      it('401 : PATCH sans session', async () => {
+        const target = await register();
+        await request(server())
+          .patch(`${BASE}/${target.id}`)
+          .send({ firstName: 'Bea' })
+          .expect(401);
+        await settle();
+        expect(send).not.toHaveBeenCalled();
+      });
+
+      it('401 : DELETE sans session, le compte reste intact', async () => {
+        const target = await register();
+        await request(server()).delete(`${BASE}/${target.id}`).expect(401);
+        await settle();
+        expect(send).not.toHaveBeenCalled();
+        const row = await prisma.user.findUnique({ where: { id: target.id } });
+        expect(row?.deletedAt).toBeNull();
       });
 
       it("403 : un utilisateur qui n'est pas admin", async () => {

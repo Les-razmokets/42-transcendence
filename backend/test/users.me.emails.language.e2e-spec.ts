@@ -195,6 +195,30 @@ describe('GDPR emails in the user language (e2e)', () => {
       expect(send).not.toHaveBeenCalled();
     });
 
+    it("400 : une modification refusée n'envoie rien", async () => {
+      const me = await newUser();
+      await me.agent
+        .patch('/api/users/me')
+        .set('Accept-Language', 'de')
+        .send({ firstName: null })
+        .expect(400);
+      await new Promise((r) => setTimeout(r, 300));
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    // sans agent : aucun cookie de session
+    const anonymous: [string, () => request.Test][] = [
+      ['export', () => request(server()).get('/api/users/me/export')],
+      ['modification', () => request(server()).patch('/api/users/me').send({ firstName: 'Bea' })],
+      ['suppression', () => request(server()).delete('/api/users/me').send({ password: PASSWORD })],
+    ];
+
+    it.each(anonymous)("401 : %s sans session n'envoie rien", async (_label, call) => {
+      await call().set('Accept-Language', 'de').expect(401);
+      await new Promise((r) => setTimeout(r, 300));
+      expect(send).not.toHaveBeenCalled();
+    });
+
     it('deux utilisateurs en même temps, chacun dans sa langue', async () => {
       const [a, b] = await Promise.all([newUser(), newUser()]);
       await Promise.all([
