@@ -5,7 +5,6 @@
     "email": "E-mail",
     "emailIndication": "vous@exemple.ch",
     "motDePasse": "Mot de passe",
-    "oublie": "Mot de passe oublié ?",
     "seConnecter": "Se connecter",
     "enCours": "Connexion…",
     "ou": "ou",
@@ -57,11 +56,6 @@
     "recommencer": "Recommencer avec 42",
     "erreurConflit": "Impossible de créer le compte. Si tu as déjà un compte, connecte-toi avec ton mot de passe.",
     "retourConnexion": "Retour à la connexion"
-  },
-  "motDePasseOublie": {
-    "titre": "Mot de passe oublié",
-    "bientot": "Cette fonctionnalité arrive bientôt. En attendant, contacte le support.",
-    "retour": "Retour à la connexion"
   },
   "admin": {
     "titre": "Administration",

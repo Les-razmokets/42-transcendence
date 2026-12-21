@@ -103,10 +103,6 @@ export function LoginPage() {
 					onChange={(e) => setPassword(e.target.value)}
 				/>
 
-				<Link to="/forgot-password" className={`${styles.lien} typo-texte-petit`}>
-					{t('connexion.oublie')}
-				</Link>
-
 				<Bouton type="submit" disabled={enCours} className={styles.large}>
 					{ enCours ? t('connexion.enCours') : t('connexion.seConnecter')}
 				</Bouton>
