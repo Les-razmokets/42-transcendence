@@ -5,7 +5,6 @@
     "email": "Email",
     "emailIndication": "you@example.ch",
     "motDePasse": "Password",
-    "oublie": "Forgot your password?",
     "seConnecter": "Sign in",
     "enCours": "Signing in…",
     "ou": "or",
@@ -36,10 +35,12 @@
     "dejaCompte": "Already have an account?",
     "seConnecter": "Sign in",
     "erreurObligatoire": "This field is required",
-    "erreurPseudo": "Invalid username",
+    "erreurPseudo": "Invalid username: letters, numbers, “_” and “-” only, 20 characters max.",
     "erreurEmail": "Invalid email address",
-    "erreurMotDePasse": "Password too weak",
+    "erreurMotDePasse": "Password too weak: at least 8 characters, with an uppercase letter, a lowercase letter, a number and a symbol.",
     "erreurAge": "You must be at least 18 years old.",
+    "erreurDateInvalide": "Invalid date of birth",
+    "erreurTropLong": "Too long: {{max}} characters max.",
     "erreurEmailUtilise": "This email address is already in use",
     "erreurTropDeTentatives": "Too many attempts, try again in a minute.",
     "erreurServeur": "Something went wrong, try again later.",
@@ -57,11 +58,6 @@
     "recommencer": "Start over with 42",
     "erreurConflit": "Couldn't create the account. If you already have an account, sign in with your password.",
     "retourConnexion": "Back to sign in"
-  },
-  "motDePasseOublie": {
-    "titre": "Forgot password",
-    "bientot": "This feature is coming soon. In the meantime, contact support.",
-    "retour": "Back to sign in"
   },
   "admin": {
     "titre": "Admin",

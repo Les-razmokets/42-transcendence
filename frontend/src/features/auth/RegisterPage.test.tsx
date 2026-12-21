@@ -50,9 +50,9 @@ describe('RegisterPage', () => {
 
     // prénom, nom et date de naissance
     expect(screen.getAllByText('Ce champ est obligatoire')).toHaveLength(3);
-    expect(screen.getByText('Pseudo invalide')).toBeInTheDocument();
+    expect(screen.getByText(/^Pseudo invalide : lettres, chiffres/)).toBeInTheDocument();
     expect(screen.getByText('Adresse e-mail invalide')).toBeInTheDocument();
-    expect(screen.getByText('Mot de passe trop faible')).toBeInTheDocument();
+    expect(screen.getByText(/^Mot de passe trop faible : 8 caractères min/)).toBeInTheDocument();
     expect(inscription).not.toHaveBeenCalled();
   });
 
@@ -62,7 +62,7 @@ describe('RegisterPage', () => {
     await remplir('MotDePasse1');
     await envoyer();
 
-    expect(screen.getByText('Mot de passe trop faible')).toBeInTheDocument();
+    expect(screen.getByText(/^Mot de passe trop faible : 8 caractères min/)).toBeInTheDocument();
     expect(inscription).not.toHaveBeenCalled();
   });
 
@@ -114,6 +114,29 @@ describe('RegisterPage', () => {
 
     expect(await screen.findByText('Ce pseudo est déjà utilisé')).toBeInTheDocument();
   });
+  // filet de sécurité si le back refuse un e-mail que le front a laissé passer
+  it("affiche l'erreur sous l'e-mail si le back le refuse (400)", async () => {
+    vi.mocked(inscription).mockRejectedValue(new ApiError(400, 'email must be an email'));
+    renderRegister();
+
+    await remplir();
+    await envoyer();
+
+    expect(await screen.findByText('Adresse e-mail invalide')).toBeInTheDocument();
+    expect(screen.queryByText('Les informations envoyées sont invalides.')).not.toBeInTheDocument();
+  });
+
+  it('garde le message général pour un autre 400', async () => {
+    vi.mocked(inscription).mockRejectedValue(new ApiError(400, 'birthDate must be a Date instance'));
+    renderRegister();
+
+    await remplir();
+    await envoyer();
+
+    expect(await screen.findByText('Les informations envoyées sont invalides.')).toBeInTheDocument();
+    expect(screen.queryByText('Adresse e-mail invalide')).not.toBeInTheDocument();
+  });
+
   it('refuse un pseudo qui commence par 42 (réservé aux comptes 42)', async () => {
     renderRegister();
 
@@ -136,7 +159,41 @@ describe('RegisterPage', () => {
     await user.type(screen.getByLabelText('Pseudo'), 'a'.repeat(21));
     await envoyer();
 
-    expect(screen.getByText('Pseudo invalide')).toBeInTheDocument();
+    expect(screen.getByText(/^Pseudo invalide : lettres, chiffres/)).toBeInTheDocument();
+    expect(inscription).not.toHaveBeenCalled();
+  });
+
+  // mêmes limites que le back (users.dto.ts) : sinon il répond 400 sans dire quel champ
+  it('refuse un prénom et un nom de plus de 50 caractères', async () => {
+    renderRegister();
+
+    await remplir();
+    fireEvent.change(screen.getByLabelText('Prénom'), { target: { value: 'a'.repeat(51) } });
+    fireEvent.change(screen.getByLabelText('Nom'), { target: { value: 'b'.repeat(51) } });
+    await envoyer();
+
+    expect(screen.getAllByText('Trop long : 50 caractères max.')).toHaveLength(2);
+    expect(inscription).not.toHaveBeenCalled();
+  });
+
+  it('refuse un e-mail sans domaine complet', async () => {
+    renderRegister();
+
+    await remplir();
+    fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: 'dusan@exemple' } });
+    await envoyer();
+
+    expect(screen.getByText('Adresse e-mail invalide')).toBeInTheDocument();
+    expect(inscription).not.toHaveBeenCalled();
+  });
+
+  it('refuse une date de naissance avant 1900', async () => {
+    renderRegister();
+
+    await remplir('MotDePasse1!', '1899-12-31');
+    await envoyer();
+
+    expect(screen.getByText('Date de naissance invalide')).toBeInTheDocument();
     expect(inscription).not.toHaveBeenCalled();
   });
 });
