@@ -233,13 +233,19 @@ describe('AdminUsersService', () => {
   });
 
   describe('update, user.role-changed', () => {
+    // update also emits user.updated-by-admin (the email): only look at the role event here.
+    const roleEvents = () =>
+      emit.mock.calls.filter(
+        ([name]) => name === DOMAIN_EVENTS.USER_ROLE_CHANGED,
+      );
+
     it('is emitted once, with the user id only, AFTER the write', async () => {
       emit.mockImplementation(() => {
         expect(update).toHaveBeenCalledTimes(1);
       });
       await service.update(ADMIN_ID, USER_ID, dto({ role: 'USER' }));
 
-      expect(emit.mock.calls).toEqual([
+      expect(roleEvents()).toEqual([
         [DOMAIN_EVENTS.USER_ROLE_CHANGED, { userId: USER_ID }],
       ]);
     });
@@ -247,7 +253,7 @@ describe('AdminUsersService', () => {
     it('is not emitted when the role is not part of the update', async () => {
       await service.update(ADMIN_ID, USER_ID, dto({ firstName: 'Jane' }));
 
-      expect(emit).not.toHaveBeenCalled();
+      expect(roleEvents()).toEqual([]);
     });
 
     it('is not emitted when the change is refused or fails', async () => {
@@ -260,6 +266,131 @@ describe('AdminUsersService', () => {
       ).rejects.toBeInstanceOf(NotFoundException);
 
       expect(emit).not.toHaveBeenCalled();
+    });
+  });
+
+  /*
+   * Ticket #16: a successful admin edit emails the user. The event carries the
+   * user's id and address (from the updated row), the NAMES of the fields sent
+   * (role included, never their values), the time, and no language: the email
+   * is always in English. A refused or failed edit emits nothing.
+   */
+  describe('update, user.updated-by-admin', () => {
+    const adminEvents = () =>
+      emit.mock.calls.filter(
+        ([name]) => name === DOMAIN_EVENTS.USER_UPDATED_BY_ADMIN,
+      );
+    const onlyPayload = () => {
+      expect(adminEvents()).toHaveLength(1);
+      return adminEvents()[0][1] as Record<string, unknown>;
+    };
+
+    it('is emitted once, AFTER the write', async () => {
+      emit.mockImplementation((name) => {
+        if (name === DOMAIN_EVENTS.USER_UPDATED_BY_ADMIN)
+          expect(update).toHaveBeenCalledTimes(1);
+      });
+      await service.update(ADMIN_ID, USER_ID, dto({ firstName: 'Jane' }));
+
+      expect(adminEvents()).toHaveLength(1);
+    });
+
+    it("carries the user's id and the address of the updated row", async () => {
+      await service.update(ADMIN_ID, USER_ID, dto({ firstName: 'Jane' }));
+
+      const payload = onlyPayload();
+      expect(payload.userId).toBe(USER_ID);
+      expect(payload.email).toBe(row.email);
+    });
+
+    it('carries the time of the change', async () => {
+      const before = Date.now();
+      await service.update(ADMIN_ID, USER_ID, dto({ firstName: 'Jane' }));
+
+      const { at } = onlyPayload();
+      expect(at).toBeInstanceOf(Date);
+      expect((at as Date).getTime()).toBeGreaterThanOrEqual(before);
+      expect((at as Date).getTime()).toBeLessThanOrEqual(Date.now());
+    });
+
+    it('carries no language: the email is always in English', async () => {
+      await service.update(ADMIN_ID, USER_ID, dto({ firstName: 'Jane' }));
+
+      expect(onlyPayload()).not.toHaveProperty('language');
+    });
+
+    it.each([
+      ['a name only', { firstName: 'Jane' }, ['firstName']],
+      ['the role only', { role: 'ADMIN' }, ['role']],
+      ['phone: null (number removed)', { phone: null }, ['phone']],
+      [
+        'every field',
+        {
+          firstName: 'Jane',
+          lastName: 'Doe',
+          phone: '+41790000000',
+          role: 'USER',
+        },
+        ['firstName', 'lastName', 'phone', 'role'],
+      ],
+    ])('names the fields sent: %s', async (_label, body, expected) => {
+      await service.update(ADMIN_ID, USER_ID, dto(body));
+
+      expect([...(onlyPayload().fields as string[])].sort()).toEqual(
+        [...expected].sort(),
+      );
+    });
+
+    it('does not name a field that is present but undefined', async () => {
+      await service.update(
+        ADMIN_ID,
+        USER_ID,
+        dto({ firstName: 'Jane', lastName: undefined }),
+      );
+
+      expect(onlyPayload().fields).toEqual(['firstName']);
+    });
+
+    it('never carries the values', async () => {
+      await service.update(
+        ADMIN_ID,
+        USER_ID,
+        dto({ firstName: 'Jane', phone: '+41790000000', role: 'ADMIN' }),
+      );
+
+      const json = JSON.stringify(onlyPayload());
+      expect(json).not.toContain('Jane');
+      expect(json).not.toContain('790000000');
+      expect(json).not.toContain('ADMIN');
+    });
+
+    it('is also emitted when an admin edits their own account', async () => {
+      await service.update(ADMIN_ID, ADMIN_ID, dto({ firstName: 'Jane' }));
+
+      expect(adminEvents()).toHaveLength(1);
+    });
+
+    it.each([
+      ['400, empty body', ADMIN_ID, USER_ID, {}],
+      ['400, firstName: null', ADMIN_ID, USER_ID, { firstName: null }],
+      ['409, own role', ADMIN_ID, ADMIN_ID, { role: 'USER' }],
+    ])(
+      'is not emitted when refused (%s)',
+      async (_label, adminId, id, body) => {
+        await expect(service.update(adminId, id, dto(body))).rejects.toThrow();
+
+        expect(update).not.toHaveBeenCalled();
+        expect(adminEvents()).toEqual([]);
+      },
+    );
+
+    it('is not emitted when the write fails (404)', async () => {
+      update.mockRejectedValue(prismaError('P2025'));
+      await expect(
+        service.update(ADMIN_ID, USER_ID, dto({ firstName: 'Jane' })),
+      ).rejects.toBeInstanceOf(NotFoundException);
+
+      expect(adminEvents()).toEqual([]);
     });
   });
 

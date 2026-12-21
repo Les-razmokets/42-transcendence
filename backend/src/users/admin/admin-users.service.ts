@@ -9,6 +9,7 @@ import { AdminUsersPageInput, DEFAULT_LANGUAGE } from '@transcendence/shared';
 import {
   DOMAIN_EVENTS,
   type UserRoleChangedEvent,
+  type UserUpdatedByAdminEvent,
 } from '../../common/domain-events';
 import { Prisma, User } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -16,6 +17,14 @@ import { AdminUserUpdateDto } from '../dto/admin-users.dto';
 import { UsersService } from '../users.service';
 
 type AdminUserRow = Omit<User, 'passwordHash'>;
+
+// Every field an admin can change (AdminUserUpdateDto): the email names the ones sent.
+const ADMIN_UPDATABLE_FIELDS = [
+  'firstName',
+  'lastName',
+  'phone',
+  'role',
+] as const;
 
 @Injectable()
 export class AdminUsersService {
@@ -126,6 +135,18 @@ export class AdminUsersService {
         userId: id,
       } satisfies UserRoleChangedEvent);
     }
+
+    // After the write: email to the user, always in English (#16). Also sent when an
+    // admin edits their own account. !== undefined: phone: null (number removed) counts.
+    const fields = ADMIN_UPDATABLE_FIELDS.filter(
+      (key) => dto[key] !== undefined,
+    );
+    this.events.emit(DOMAIN_EVENTS.USER_UPDATED_BY_ADMIN, {
+      userId: user.id,
+      email: user.email,
+      fields,
+      at: new Date(),
+    } satisfies UserUpdatedByAdminEvent);
     return user;
   }
 
