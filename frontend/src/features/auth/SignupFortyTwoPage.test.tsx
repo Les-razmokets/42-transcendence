@@ -51,6 +51,17 @@ describe('SignupFortyTwoPage', () => {
     expect(completerInscription42).not.toHaveBeenCalled();
   });
 
+  // même limite que le back (MinDate 1900-01-01 dans users.dto.ts)
+  it('refuse une date de naissance avant 1900', async () => {
+    renderPage();
+
+    choisirDate('1899-12-31');
+    await envoyer();
+
+    expect(screen.getByText('Date de naissance invalide')).toBeInTheDocument();
+    expect(completerInscription42).not.toHaveBeenCalled();
+  });
+
   it('refuse une personne de moins de 18 ans', async () => {
     renderPage();
 

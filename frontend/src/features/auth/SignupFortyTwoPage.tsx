@@ -5,7 +5,7 @@ import { Bandes, Bouton, ChampSaisie, Logo, Notification } from "@/design-system
 import { ApiError } from "@/lib/api";
 import { useSession } from "@/lib/session/contexte";
 import { completerInscription42} from "./api";
-import { estMajeur } from "./validation";
+import { estMajeur, isValideDate } from "./validation";
 import styles from "./LoginPage.module.css";
 
 export function SignupFortyTwoPage() {
@@ -25,6 +25,10 @@ export function SignupFortyTwoPage() {
 
 		if(!dateNaissance) {
 			setErreurDate(t('inscription.erreurObligatoire'));
+			return;
+		}
+		if (!isValideDate(dateNaissance)) {
+			setErreurDate(t('inscription.erreurDateInvalide'));
 			return;
 		}
 		if(!estMajeur(dateNaissance)) {

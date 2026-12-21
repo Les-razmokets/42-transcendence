@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { MyProfileWithMemberships } from '@transcendence/shared';
 import '@/lib/i18n';
@@ -84,6 +84,18 @@ describe('InformationsPage', () => {
     await enregistrer();
 
     expect(screen.getByText('Ce champ est obligatoire')).toBeInTheDocument();
+    expect(updateMe).not.toHaveBeenCalled();
+  });
+
+  // même limite que le back (MaxLength 50 dans users.dto.ts)
+  it('refuse un prénom et un nom de plus de 50 caractères sans appeler le back', async () => {
+    render(<InformationsPage />);
+
+    fireEvent.change(screen.getByLabelText('Prénom'), { target: { value: 'a'.repeat(51) } });
+    fireEvent.change(screen.getByLabelText('Nom'), { target: { value: 'b'.repeat(51) } });
+    await enregistrer();
+
+    expect(screen.getAllByText('Trop long : 50 caractères max.')).toHaveLength(2);
     expect(updateMe).not.toHaveBeenCalled();
   });
 
