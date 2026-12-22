@@ -112,7 +112,7 @@ Sur un serveur joignable depuis internet, on pourrait remplacer `stripe-cli` par
 
 ## 5. Tester
 
-### Tests automatiques (`make test`)
+### Tests automatiques
 
 | Fichier | Contenu |
 |---|---|

@@ -110,7 +110,6 @@ docker compose exec vault-agent-grafana cat /tmpfs/admin_password
 | --- | --- |
 | `make down` | Stop the containers |
 | `make logs` | Show the logs |
-| `make test` | Run the backend and frontend tests |
 | `make vault-secrets` | Store the external secrets (Stripe and 42) in Vault |
 | `make backup` | Save the database |
 | `make restore` | Restore the latest backup, or another one with `file=backups/<name>.bak` |
@@ -348,13 +347,19 @@ Challenge: TODO
 - Status page, backups and restore
 - Vault: server, unsealing, secret generation, one AppRole and one Vault Agent for each service, dedicated network and TLS
 
-Challenge: TODO
+Challenge: starting the whole project with a single command, while Vault needs its unseal key after every restart and external secrets (Stripe, 42) that cannot be generated.
 
 ## Known Limitations
 
 - Stripe only works in test mode.
 - Emails are kept in Mailpit and are not really sent.
 - The password cannot be reset or changed.
+- The HTTPS certificate is self-signed, so the browser shows a warning.
+- The frontend runs with the Vite development server, not a production build.
+- The Vault unseal key is kept on the same machine as Vault: anyone with access to Docker can read it.
+- `make backup` saves the database, not the Vault data.
+- The WAF only checks the traffic that goes through nginx: Prometheus, Mailpit and the Stripe webhook (through `stripe-cli`) do not.
+- More limits are listed in [docs/waf.md](docs/waf.md) and [docs/vault.md](docs/vault.md).
 
 ## Resources
 
@@ -369,6 +374,10 @@ Challenge: TODO
 - [three.js](https://threejs.org/docs/)
 - [Docker Compose](https://docs.docker.com/compose/)
 - [Prometheus](https://prometheus.io/docs/) and [Grafana](https://grafana.com/docs/)
+- [nginx](https://nginx.org/en/docs/)
+- [ModSecurity](https://github.com/owasp-modsecurity/ModSecurity), [OWASP Core Rule Set](https://coreruleset.org/docs/) and its [Docker image](https://github.com/coreruleset/modsecurity-crs-docker)
+- [HashiCorp Vault](https://developer.hashicorp.com/vault/docs)
+- [GitHub Actions](https://docs.github.com/en/actions)
 - [42 API](https://api.intra.42.fr/apidoc)
 - [GDPR text](https://eur-lex.europa.eu/eli/reg/2016/679/oj)
 
@@ -382,4 +391,4 @@ TODO: each member checks and completes this part.
 - **Léo**: TODO
 - **Dusan**: TODO
 - **Lylah**: TODO
-- **Lucas**: TODO
+- **Lucas**: used Claude to help write documentation, explain specific cases, write the comments of the ModSecurity exceptions, and as an assistant to review pull requests.
