@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   TABLE_VIDE,
-  BLINDE_MAX,
   enCentimes,
   enFrancs,
   placesMax,
@@ -10,7 +9,7 @@ import {
   versChamps,
   type ChampsTable,
 } from './formulaire';
-import type { Table } from '@transcendence/shared';
+import { MAX_BLIND, type Table } from '@transcendence/shared';
 
 
 const valide: ChampsTable = {
@@ -188,7 +187,7 @@ describe('versChamps', () => {
 	  });
 	});
 	it('refuse une blinde au-dessus du maximum', () => {
-		const e = validerTable({ ...TABLE_VIDE, nom: 'T', petiteBlinde: '1', grosseBlinde: String(BLINDE_MAX + 1) });
+		const e = validerTable({ ...TABLE_VIDE, nom: 'T', petiteBlinde: '1', grosseBlinde: String(MAX_BLIND + 1) });
 		expect(e.grosseBlinde).toBe('admin.ecranTables.erreurBlindeTropGrande');
 	  });
 

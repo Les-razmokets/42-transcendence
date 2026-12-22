@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, jest } from '@jest/globals';
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
 import { CasinosService } from '../casinos.service'; // adjust paths / names to your project
@@ -21,6 +21,17 @@ const prismaError = (code: string) =>
   new Prisma.PrismaClientKnownRequestError('stubbed prisma error', {
     code,
     clientVersion: 'test',
+  });
+
+// P2002 as the pg driver adapter reports it: the violated unique index
+// sits in meta.driverAdapterError.cause.constraint.index
+const uniqueError = (index?: string) =>
+  new Prisma.PrismaClientKnownRequestError('stubbed unique violation', {
+    code: 'P2002',
+    clientVersion: 'test',
+    meta: index
+      ? { driverAdapterError: { cause: { constraint: { index } } } }
+      : undefined,
   });
 
 const definedOnly = (obj: Record<string, unknown>) =>
@@ -117,6 +128,37 @@ describe('CasinosService', () => {
       create.mockRejectedValue(boom);
 
       await expect(service.createCasino(dto)).rejects.toBe(boom);
+    });
+
+    it('P2002 on the name index: 409 "name already in use."', async () => {
+      create.mockRejectedValue(uniqueError('Casino_name_key'));
+
+      const error = await capture(service.createCasino(dto));
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).message).toBe('name already in use.');
+    });
+
+    it('P2002 on the address index: 409 "address already in use."', async () => {
+      create.mockRejectedValue(uniqueError('Casino_address_key'));
+
+      const error = await capture(service.createCasino(dto));
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).message).toBe(
+        'address already in use.',
+      );
+    });
+
+    it('P2002 without index info: 409 with a generic message', async () => {
+      create.mockRejectedValue(uniqueError());
+
+      const error = await capture(service.createCasino(dto));
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).message).toBe(
+        'Name or address already in use.',
+      );
     });
   });
 
@@ -300,8 +342,53 @@ describe('CasinosService', () => {
       );
     });
 
-    it('any other Prisma error is NOT turned into a 404', async () => {
-      const other = prismaError('P2002');
+    // was a 500 before: update only handled P2025
+    it('P2002 on the name index (another casino has it): 409, not a 500', async () => {
+      update.mockRejectedValue(uniqueError('Casino_name_key'));
+
+      const error = await capture(
+        service.updateCasino('c1', dto({ name: 'Taken' })),
+      );
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).message).toBe('name already in use.');
+    });
+
+    it('P2002 on the address index: 409 "address already in use."', async () => {
+      update.mockRejectedValue(uniqueError('Casino_address_key'));
+
+      const error = await capture(
+        service.updateCasino('c1', dto({ address: 'Taken 1' })),
+      );
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).message).toBe(
+        'address already in use.',
+      );
+    });
+
+    it('update and create give the same 409 for the same conflict', async () => {
+      update.mockRejectedValue(uniqueError('Casino_name_key'));
+      create.mockRejectedValue(uniqueError('Casino_name_key'));
+
+      const fromUpdate = await capture(
+        service.updateCasino('c1', dto({ name: 'Taken' })),
+      );
+      const fromCreate = await capture(
+        service.createCasino({
+          name: 'Taken',
+          city: 'Lausanne',
+          address: 'Rue 1',
+        } as Parameters<CasinosService['createCasino']>[0]),
+      );
+
+      expect((fromUpdate as ConflictException).getResponse()).toEqual(
+        (fromCreate as ConflictException).getResponse(),
+      );
+    });
+
+    it('any other Prisma error is turned into neither a 404 nor a 409', async () => {
+      const other = prismaError('P2003');
       update.mockRejectedValue(other);
 
       await expect(

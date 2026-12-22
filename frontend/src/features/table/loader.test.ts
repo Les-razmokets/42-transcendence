@@ -99,4 +99,21 @@ describe('loadTable', () => {
 
     expect(chemins()).not.toContain('/users/me');
   });
+
+  it('ADMIN : ne demande pas ses réservations (403), pas de réservation en attente', async () => {
+    back({ user: { ...joueur, role: 'ADMIN' } });
+
+    const donnees = await loadTable(args());
+
+    expect(chemins()).not.toContain('/reservations');
+    expect(donnees).toMatchObject({ table, casino, enAttente: null });
+  });
+
+  it('USER : demande ses réservations (reprise d’un paiement en attente)', async () => {
+    back({ user: joueur });
+
+    await loadTable(args());
+
+    expect(chemins()).toContain('/reservations');
+  });
 });

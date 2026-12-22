@@ -3,6 +3,7 @@ import { getTable, getCasino, getMyReservations } from './api';
 import { recupererSession } from '@/lib/session/api';
 import { ApiError } from '@/lib/api';
 import { chargerScene } from '@/three';
+import { peutReserver } from '@/lib/session/droit';
 
 export async function loadTable({ params }: LoaderFunctionArgs) {
     const {casinoId = '', tableId = ''} = params;
@@ -13,7 +14,7 @@ export async function loadTable({ params }: LoaderFunctionArgs) {
         const [table, casino, reservations] = await Promise.all([
             getTable(casinoId, tableId),
             getCasino(casinoId),
-            getMyReservations().catch(() => []),
+            peutReserver(session) ? getMyReservations().catch(() => []) : [],
             chargerScene().catch(() => {}),
         ]);
         //resa en attente de paiement : apres un rechargement, le joueur doit pouvoir reprendre

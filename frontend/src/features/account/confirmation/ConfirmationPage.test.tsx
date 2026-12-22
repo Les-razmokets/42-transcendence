@@ -1,13 +1,20 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import type { MyPayment } from '@transcendence/shared';
+import type { MyPayment, MyProfileWithMemberships } from '@transcendence/shared';
+import { currentUserMock } from '@/lib/mocks/session';
 import '@/lib/i18n';
 import { ConfirmationPage } from './ConfirmationPage';
 import { getMyPayment } from '../api';
 
 // On remplace l'appel réseau : chaque test choisit ce que « renvoie le back »
 vi.mock('../api', () => ({ getMyPayment: vi.fn() }));
+
+// session : USER par defaut, un test peut passer en ADMIN
+let utilisateur: MyProfileWithMemberships = currentUserMock;
+vi.mock('@/lib/session/contexte', () => ({
+  useSession: () => ({ user: utilisateur, load: false, connect: vi.fn(), disconnect: vi.fn() }),
+}));
 
 const ID = 'abcdef12-3456-7890-abcd-ef1234567890';
 
@@ -48,6 +55,7 @@ function renderConfirmation(adresse = `/reservations/${ID}`) {
 
 beforeEach(() => {
   vi.mocked(getMyPayment).mockReset();
+  utilisateur = currentUserMock;
 });
 
 describe('ConfirmationPage', () => {
@@ -75,6 +83,15 @@ describe('ConfirmationPage', () => {
     renderConfirmation();
 
     expect(await screen.findByText('Réservation introuvable')).toBeInTheDocument();
+  });
+
+  it('ADMIN : n’appelle pas le back (403) et affiche « introuvable »', () => {
+    utilisateur = { ...currentUserMock, role: 'ADMIN' };
+
+    renderConfirmation();
+
+    expect(getMyPayment).not.toHaveBeenCalled();
+    expect(screen.getByText('Réservation introuvable')).toBeInTheDocument();
   });
 
   it('affiche une erreur si le chargement échoue', async () => {

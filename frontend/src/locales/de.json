@@ -340,6 +340,7 @@
       "mid": "Hälfte · {{montant}}",
       "max": "Max. · {{montant}}",
       "continuer": "Weiter zur Zahlung",
+      "reserveJoueurs": "Administratorkonten können keinen Platz reservieren.",
       "arrivee": "Ankunftszeit"
     },
     "paiement": {

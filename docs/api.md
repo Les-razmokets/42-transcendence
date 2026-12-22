@@ -499,10 +499,11 @@ Règles communes :
 - **Autre casino** : une table qui existe mais appartient à un autre casino renvoie **404**, comme une table inconnue ou supprimée.
 - **Casino supprimé** : ses tables ne sont plus visibles (`GET …/tables` renvoie `[]`, `GET …/tables/:id` renvoie 404).
 - **Champs en trop** : tout champ hors de la liste renvoie 400 (par exemple `casinoId` dans le corps, ou `name` sur `/state`).
+- `name` : obligatoire, 50 caractères max, espaces retirés au début et à la fin (un nom fait seulement d'espaces renvoie 400).
 - `variant` vaut `TEXAS_HOLDEM` ou `OMAHA`.
-- `smallBlind` et `bigBlind` sont des entiers ≥ 1, et `bigBlind` doit être ≥ `smallBlind` (sinon 400).
+- `smallBlind` et `bigBlind` sont des entiers de 1 à 6000 (`MAX_BLIND`, `shared/src/payments.ts`, même limite que le formulaire du front), et `bigBlind` doit être ≥ `smallBlind` (sinon 400). Avec un buy-in max de 150 big blinds, 6000 garde le plus gros paiement (900 000 CHF) sous la limite Stripe de 999 999,99 par paiement.
 - `maxSeats` va de 2 à 10, et 8 au maximum en `OMAHA` (sinon 400).
-- `moneyOnTable` est un entier ≥ 0. Le modifier met à jour `moneyUpdatedAt`.
+- `moneyOnTable` est un entier de 0 à 2 147 483 647 (limite d'un `Int` Postgres, sinon 400). Le modifier met à jour `moneyUpdatedAt`.
 
 Règles de `PUT …/tables/:id` (changement de `maxSeats`) :
 - **En hausse** : les places manquantes sont créées (ou réactivées si elles avaient été supprimées).
@@ -633,6 +634,8 @@ Fonctionnement complet, configuration et tests : [`docs/payments.md`](payments.m
 | POST | `/api/payments/webhook` | Public (signature Stripe) | Événement Stripe brut | 200 (corps vide) |
 | GET | `/api/payments/me` | `USER` | – | `MyPayment[]` du joueur connecté |
 | GET | `/api/casinos/:casinoId/payments?status=&from=&to=` | `FLOOR` | – | `{ items: CasinoPayment[], totals: { collected, refunded } }` |
+
+**Rôle** : `POST /api/reservations/:id/payment` et `GET /api/payments/me` sont limitées au rôle `USER` (`@Roles(Role.USER)`). Un compte `ADMIN` ne joue pas et reçoit 403.
 
 Règles de `POST /api/reservations/:id/payment` :
 - **Montant** : entier de 50 à 150 big blinds de la table, par pas de 5 big blinds, en centimes (`buyInLimits(bigBlind)`, `shared/src/payments.ts`). Sinon 400.

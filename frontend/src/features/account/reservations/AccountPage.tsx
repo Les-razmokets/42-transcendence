@@ -4,6 +4,8 @@ import type { MyPayment } from "@transcendence/shared";
 import { Notification, Onglet } from "@/design-system";
 import { CarteReservation } from "@/design-system/composites/CarteReservation";
 import { formaterHeure, formaterJour, formaterPrix } from "@/lib/format";
+import { useSession } from "@/lib/session/contexte";
+import { peutReserver } from "@/lib/session/droit";
 import { getMyPayment } from "../api";
 import { useNavigate } from "react-router";
 import { referenceReservation, trierReservations, type ResumeReservation, annulable, finAttente, infoTexte } from "../format";
@@ -24,8 +26,12 @@ export function AccountPage() {
 	const [qr, setQr] = useState<ResumeReservation | null>(null);
 	const [aAnnuler, setAAnnuler] = useState<ResumeReservation | null>(null);
 	const [succes, setSucces] = useState<string | null>(null);
+	// un ADMIN ne reserve pas : pas d'appel (403), liste vide
+	const autorise = peutReserver(useSession().user);
 
 	useEffect(() => {
+		if (!autorise)
+			return;
 		let actif = true;
 		getMyPayment()
 			.then((liste) => {
@@ -41,7 +47,7 @@ export function AccountPage() {
 					setErreur(true);
 			});
 		return () => { actif = false; };
-	}, [version]);
+	}, [version, autorise]);
 
 
 	function resumer(p: MyPayment): ResumeReservation {
@@ -67,7 +73,7 @@ export function AccountPage() {
 		setVersion((v) => v + 1);
 	}
 
-	const chargement = reservations === null && !erreur;
+	const chargement = autorise && reservations === null && !erreur;
 	const liste = reservations === null ? [] : reservations[onglet];
 	const now = reservations?.maintenant ?? new Date(0);
 
@@ -91,7 +97,7 @@ export function AccountPage() {
 				<p className={`${styles.secondaire} typo-texte-base`}>{t('compte.reservations.chargement')}</p>
 			)}
 
-			{reservations !== null && liste.length === 0 && (
+			{(reservations !== null || !autorise) && liste.length === 0 && (
 				<p className={`${styles.secondaire} typo-texte-base`}>
 					{t(`compte.reservations.vide.${onglet}`)}
 				</p>

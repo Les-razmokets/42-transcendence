@@ -11,6 +11,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.config';
+import { MAX_BLIND } from '@transcendence/shared';
 import { PrismaService } from '../src/prisma/prisma.service';
 import {
   CasinoRole,
@@ -353,6 +354,28 @@ describe('/api/casinos/:casinoId/tables (e2e)', () => {
         .patch(`${tablesUrl(casinoId)}/${tableId}/state`)
         .send({ moneyOnTable: -1 })
         .expect(400);
+    });
+
+    // moneyOnTable is a Postgres Int: above 2^31 - 1, Prisma would crash (500)
+    it('money = 2^31 -> 400, money unchanged (not a 500)', async () => {
+      const before = (await readTable(tableId)).moneyOnTable;
+
+      await floor
+        .patch(`${tablesUrl(casinoId)}/${tableId}/state`)
+        .send({ moneyOnTable: 2 ** 31 })
+        .expect(400);
+
+      expect((await readTable(tableId)).moneyOnTable).toBe(before);
+    });
+
+    it('money = 2^31 - 1 (largest Int) -> 200, stored', async () => {
+      const res = await floor
+        .patch(`${tablesUrl(casinoId)}/${tableId}/state`)
+        .send({ moneyOnTable: 2 ** 31 - 1 })
+        .expect(200);
+
+      expect(res.body.moneyOnTable).toBe(2 ** 31 - 1);
+      expect((await readTable(tableId)).moneyOnTable).toBe(2 ** 31 - 1);
     });
 
     it('no membership -> 404', async () => {
@@ -763,6 +786,102 @@ describe('/api/casinos/:casinoId/tables (e2e)', () => {
         .expect(400);
 
       expect((await readTable(tableId)).name).toBe(before);
+    });
+
+    // the name is trimmed before validation: blank is empty, spaces don't count
+    it('POST, only spaces -> 400, nothing created', async () => {
+      const before = await countTables();
+
+      await owner.post(tablesUrl(casinoId)).send(body('     ')).expect(400);
+
+      expect(await countTables()).toBe(before);
+    });
+
+    it('PUT, only spaces -> 400, the table keeps its name', async () => {
+      const before = (await readTable(tableId)).name;
+
+      await owner
+        .put(`${tablesUrl(casinoId)}/${tableId}`)
+        .send(body('     '))
+        .expect(400);
+
+      expect((await readTable(tableId)).name).toBe(before);
+    });
+
+    it('POST, surrounding spaces -> 201, name stored trimmed', async () => {
+      const name = `${prefix}-trimmed`;
+      const res = await owner
+        .post(tablesUrl(casinoId))
+        .send(body(`   ${name}   `))
+        .expect(201);
+
+      expect(res.body.name).toBe(name);
+      expect((await readTable(res.body.id)).name).toBe(name);
+    });
+
+    it('POST, 50 characters plus surrounding spaces -> 201 (spaces not counted)', async () => {
+      const name = nameOf(NAME_MAX);
+      const res = await owner
+        .post(tablesUrl(casinoId))
+        .send(body(`  ${name}  `))
+        .expect(201);
+
+      expect(res.body.name).toBe(name);
+    });
+  });
+
+  // Blinds: at most MAX_BLIND (6000 CHF), shared with the front form.
+  // 150 big blinds x 6000 = 900 000 CHF: the largest buy-in stays under
+  // Stripe's 999 999.99 per-payment limit.
+  describe('blinds: MAX_BLIND max (POST and PUT)', () => {
+    const body = (smallBlind: number, bigBlind: number) => ({
+      name: `${prefix}-blinds`,
+      variant: PokerVariant.TEXAS_HOLDEM,
+      smallBlind,
+      bigBlind,
+      maxSeats: 4,
+    });
+    const countTables = () =>
+      prisma.pokerTable.count({ where: { casinoId, deletedAt: null } });
+
+    it('POST, big blind = MAX_BLIND -> 201 (the limit is inclusive)', async () => {
+      const res = await owner
+        .post(tablesUrl(casinoId))
+        .send(body(MAX_BLIND, MAX_BLIND))
+        .expect(201);
+
+      expect(res.body.bigBlind).toBe(MAX_BLIND);
+    });
+
+    it('POST, big blind = MAX_BLIND + 1 -> 400, nothing created', async () => {
+      const before = await countTables();
+
+      await owner
+        .post(tablesUrl(casinoId))
+        .send(body(1, MAX_BLIND + 1))
+        .expect(400);
+
+      expect(await countTables()).toBe(before);
+    });
+
+    it('POST, small blind = MAX_BLIND + 1 -> 400', async () => {
+      await owner
+        .post(tablesUrl(casinoId))
+        .send(body(MAX_BLIND + 1, MAX_BLIND + 1))
+        .expect(400);
+    });
+
+    it('PUT, big blind = MAX_BLIND + 1 -> 400, blinds unchanged', async () => {
+      const before = await readTable(tableId);
+
+      await owner
+        .put(`${tablesUrl(casinoId)}/${tableId}`)
+        .send(body(1, MAX_BLIND + 1))
+        .expect(400);
+
+      const after = await readTable(tableId);
+      expect(after.smallBlind).toBe(before.smallBlind);
+      expect(after.bigBlind).toBe(before.bigBlind);
     });
   });
 });

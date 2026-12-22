@@ -12,13 +12,15 @@ type BuyInProps = {
     min: number;
     max: number;
     step: number;
+    bloque?: boolean;
     onContinue: (montant: number, arrival: Date) => void;
 };
 
 export function BuyIn(props: BuyInProps) {
-    const { details, min, max, step, onContinue} = props;
+    const { details, min, max, step, bloque = false, onContinue} = props;
     const { t } = useTranslation();
     const idTitle = useId();
+    const idBloque = useId();
 
     const mid = min + Math.round((max - min) / 2 / step) * step;
     const [montant, setMontant] = useState(mid);
@@ -75,10 +77,14 @@ export function BuyIn(props: BuyInProps) {
                 </div>
                 <Bouton 
                     className={styles.continuer}
-                    disabled={arrival === null}
+                    disabled={bloque || arrival === null}
+                    aria-describedby={bloque ? idBloque : undefined}
                     onClick={() => arrival && onContinue(montant, arrival)}>
                     {t('table.buyIn.continuer')}
                 </Bouton>
+                {bloque && (
+                    <p id={idBloque} className={`${styles.details} typo-texte-base`}>{t('table.buyIn.reserveJoueurs')}</p>
+                )}
 
             </div>
 
