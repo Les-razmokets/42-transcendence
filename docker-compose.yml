@@ -155,6 +155,7 @@ services:
       - GF_SERVER_ROOT_URL=https://localhost:${HTTPS_PORT:-8443}/grafana/
       - GF_SECURITY_ADMIN_PASSWORD=$$__file{/run/secrets/admin_password}
       - GF_SERVER_SERVE_FROM_SUB_PATH=true
+      - GF_METRICS_ENABLED=false
     restart: unless-stopped
     volumes:
       - grafana-data:/var/lib/grafana
