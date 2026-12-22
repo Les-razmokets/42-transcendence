@@ -59,12 +59,12 @@ export function TablePage() {
     const { user } = useSession();
     const { t } = useTranslation();
     const navigate = useNavigate();
-    const [choisie, setChoisie] = useState<number | null>(null);
+    //modif ici pour reprendre la resa en attente renvoyer par le loader
+    const [paiement, setPaiement] = useState<Paiement | null>(() => donnees && donnees !== 'introuvable' && donnees.enAttente ? versPaiement(donnees.enAttente, donnees.table) : null);
+    const [choisie, setChoisie] = useState<number | null>(() => paiement ? paiement.place - 1 : null);
     const [etape, setEtape] = useState<Etape>('choix');
     const [assise, setAssise] = useState(false);
 	const [demande, setDemande] = useState<Demande | null>(null);
-    //modif ici pour reprendre la resa en attente renvoyer par le loader
-    const [paiement, setPaiement] = useState<Paiement | null>(() => donnees && donnees !== 'introuvable' && donnees.enAttente ? versPaiement(donnees.enAttente, donnees.table) : null);
     const [erreur, setErreur] = useState<string | null>(null);
     const [placePerdue, setPlacePerdue] = useState(false);
 	const {casinoId = '', tableId = ''} = useParams();

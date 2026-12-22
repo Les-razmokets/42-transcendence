@@ -438,6 +438,9 @@
       "place": "{{table}} · Platz {{place}}",
       "paye": "Bezahlter Buy-in: {{montant}}",
       "rembourse": "Erstattet: {{montant}}",
+      "enAttente": "Zahlung ausstehend: {{montant}} · Platz reserviert bis {{heure}}",
+      "reprendre": "Zahlung fortsetzen",
+      "remboursementEnCours": "Erstattung läuft: {{montant}}",
       "qr": "QR-Code der Reservierung",
       "afficherQr": "QR-Code anzeigen",
       "annuler": "Stornieren"
