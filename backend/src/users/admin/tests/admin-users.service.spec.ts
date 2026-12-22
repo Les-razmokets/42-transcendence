@@ -50,8 +50,15 @@ describe('AdminUsersService', () => {
     update = stub(row);
     deleteAccount = stub(undefined);
     emit = jest.fn();
-    // Array form of $transaction: the queries are already started, wait for all
-    const $transaction = jest.fn((ops: Promise<unknown>[]) => Promise.all(ops));
+    const prismaUser = { findMany, count, findFirst, update };
+    // $transaction in both forms: an array (list: the queries are already
+    // started, wait for all) or a callback (update: read then write, given the
+    // same stubbed client as `tx`).
+    const $transaction = jest.fn((arg: unknown) =>
+      typeof arg === 'function'
+        ? (arg as (tx: unknown) => Promise<unknown>)({ user: prismaUser })
+        : Promise.all(arg as Promise<unknown>[]),
+    );
 
     const moduleRef = await Test.createTestingModule({
       providers: [
@@ -59,7 +66,7 @@ describe('AdminUsersService', () => {
         {
           provide: PrismaService,
           useValue: {
-            user: { findMany, count, findFirst, update },
+            user: prismaUser,
             $transaction,
           },
         },
@@ -391,6 +398,193 @@ describe('AdminUsersService', () => {
       ).rejects.toBeInstanceOf(NotFoundException);
 
       expect(adminEvents()).toEqual([]);
+    });
+  });
+
+  /*
+   * The admin form always sends firstName, lastName, phone and role. The service
+   * compares with the database: only the fields that REALLY change are written,
+   * named in the email and trigger the role event. Nothing changed: 200 with the
+   * current row, no write, no event.
+   */
+  describe('update, only what really changed', () => {
+    // The user as stored, and the body the admin form sends when nothing is touched.
+    const stored = {
+      ...row,
+      firstName: 'Alice',
+      lastName: 'Martin',
+      phone: '+41791234567',
+      role: 'USER',
+    };
+    const formBody = {
+      firstName: 'Alice',
+      lastName: 'Martin',
+      phone: '+41791234567',
+      role: 'USER',
+    };
+
+    const eventsNamed = (name: string) =>
+      emit.mock.calls.filter(([n]) => n === name);
+    const adminEvents = () => eventsNamed(DOMAIN_EVENTS.USER_UPDATED_BY_ADMIN);
+    const roleEvents = () => eventsNamed(DOMAIN_EVENTS.USER_ROLE_CHANGED);
+    const namedFields = () =>
+      (adminEvents()[0][1] as { fields: string[] }).fields;
+
+    beforeEach(() => {
+      findFirst.mockResolvedValue(stored);
+    });
+
+    it('reads the active user before writing', async () => {
+      await service.update(
+        ADMIN_ID,
+        USER_ID,
+        dto({ ...formBody, firstName: 'Bea' }),
+      );
+
+      expect(findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: USER_ID, deletedAt: null } }),
+      );
+      expect(findFirst.mock.invocationCallOrder[0]).toBeLessThan(
+        update.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('the whole form sent, one field changed: only that field is named', async () => {
+      await service.update(
+        ADMIN_ID,
+        USER_ID,
+        dto({ ...formBody, firstName: 'Bea' }),
+      );
+
+      expect(adminEvents()).toHaveLength(1);
+      expect(namedFields()).toEqual(['firstName']);
+    });
+
+    it('two fields changed out of four: both, and only them', async () => {
+      await service.update(
+        ADMIN_ID,
+        USER_ID,
+        dto({ ...formBody, lastName: 'Keller', role: 'ADMIN' }),
+      );
+
+      expect([...namedFields()].sort()).toEqual(['lastName', 'role']);
+    });
+
+    it('nothing changed: the current row, no write, no event', async () => {
+      await expect(
+        service.update(ADMIN_ID, USER_ID, dto(formBody)),
+      ).resolves.toEqual(stored);
+
+      expect(update).not.toHaveBeenCalled();
+      expect(emit).not.toHaveBeenCalled();
+    });
+
+    it('phone: null on a number already empty is not a change', async () => {
+      findFirst.mockResolvedValue({ ...stored, phone: null });
+
+      await service.update(
+        ADMIN_ID,
+        USER_ID,
+        dto({ ...formBody, phone: null }),
+      );
+
+      expect(update).not.toHaveBeenCalled();
+      expect(emit).not.toHaveBeenCalled();
+    });
+
+    it('phone: null on an existing number is a change', async () => {
+      await service.update(
+        ADMIN_ID,
+        USER_ID,
+        dto({ ...formBody, phone: null }),
+      );
+
+      expect(namedFields()).toEqual(['phone']);
+    });
+
+    it('a number set on an empty phone is a change', async () => {
+      findFirst.mockResolvedValue({ ...stored, phone: null });
+
+      await service.update(ADMIN_ID, USER_ID, dto(formBody));
+
+      expect(namedFields()).toEqual(['phone']);
+    });
+
+    it('same role sent with another change: no user.role-changed', async () => {
+      await service.update(
+        ADMIN_ID,
+        USER_ID,
+        dto({ ...formBody, firstName: 'Bea' }),
+      );
+
+      expect(roleEvents()).toEqual([]);
+      expect(namedFields()).not.toContain('role');
+    });
+
+    it('a really different role: user.role-changed once, and role named', async () => {
+      await service.update(
+        ADMIN_ID,
+        USER_ID,
+        dto({ ...formBody, role: 'ADMIN' }),
+      );
+
+      expect(roleEvents()).toEqual([
+        [DOMAIN_EVENTS.USER_ROLE_CHANGED, { userId: USER_ID }],
+      ]);
+      expect(namedFields()).toEqual(['role']);
+    });
+
+    it('a field not sent is never named, even if it would differ', async () => {
+      await service.update(ADMIN_ID, USER_ID, dto({ firstName: 'Bea' }));
+
+      expect(namedFields()).toEqual(['firstName']);
+    });
+
+    it('an admin editing their own account, nothing changed: no email', async () => {
+      const { role: _role, ...ownForm } = formBody; // the form never sends their own role
+      await service.update(ADMIN_ID, ADMIN_ID, dto(ownForm));
+
+      expect(update).not.toHaveBeenCalled();
+      expect(emit).not.toHaveBeenCalled();
+    });
+
+    it('404 when the user does not exist or is deleted: nothing written, no event', async () => {
+      findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.update(
+          ADMIN_ID,
+          USER_ID,
+          dto({ ...formBody, firstName: 'Bea' }),
+        ),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(update).not.toHaveBeenCalled();
+      expect(emit).not.toHaveBeenCalled();
+    });
+
+    it('404 when the account is deleted between the read and the write: no event', async () => {
+      update.mockRejectedValue(prismaError('P2025'));
+
+      await expect(
+        service.update(
+          ADMIN_ID,
+          USER_ID,
+          dto({ ...formBody, firstName: 'Bea' }),
+        ),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(emit).not.toHaveBeenCalled();
+    });
+
+    it('the write keeps the deletedAt guard', async () => {
+      await service.update(
+        ADMIN_ID,
+        USER_ID,
+        dto({ ...formBody, firstName: 'Bea' }),
+      );
+
+      expect(update).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: USER_ID, deletedAt: null } }),
+      );
     });
   });
 

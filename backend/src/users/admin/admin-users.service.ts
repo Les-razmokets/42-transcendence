@@ -107,17 +107,36 @@ export class AdminUsersService {
       throw new ConflictException('You cannot change your own role.');
     }
 
-    let user: AdminUserRow;
+    let result: {
+      user: AdminUserRow;
+      fields: (typeof ADMIN_UPDATABLE_FIELDS)[number][];
+    };
     try {
-      user = await this.prisma.user.update({
-        where: { id, deletedAt: null },
-        data: {
-          firstName: dto.firstName,
-          lastName: dto.lastName,
-          phone: dto.phone,
-          role: dto.role,
-        },
-        omit: { passwordHash: true },
+      result = await this.prisma.$transaction(async (tx) => {
+        const before = await tx.user.findFirst({
+          where: { id, deletedAt: null },
+          omit: { passwordHash: true },
+        });
+        if (!before) throw new NotFoundException();
+
+        // Sent AND different from the database. phone: null on an empty number = no change.
+        const fields = ADMIN_UPDATABLE_FIELDS.filter(
+          (key) => dto[key] !== undefined && dto[key] !== before[key],
+        );
+        if (fields.length === 0) return { user: before, fields };
+
+        const user = await tx.user.update({
+          // deletedAt: null again: a deletion may have landed since the read
+          where: { id, deletedAt: null },
+          data: {
+            firstName: dto.firstName,
+            lastName: dto.lastName,
+            phone: dto.phone,
+            role: dto.role,
+          },
+          omit: { passwordHash: true },
+        });
+        return { user, fields };
       });
     } catch (error) {
       if (
@@ -129,18 +148,18 @@ export class AdminUsersService {
       throw error;
     }
 
-    // After the write: the listener re-reads the role from the database.
-    if (dto.role !== undefined) {
+    const { user, fields } = result;
+    // Nothing really changed: no write, no event, no email.
+    if (fields.length === 0) return user;
+
+    // After the commit: the listener re-reads the role from the database.
+    if (fields.includes('role')) {
       this.events.emit(DOMAIN_EVENTS.USER_ROLE_CHANGED, {
         userId: id,
       } satisfies UserRoleChangedEvent);
     }
 
-    // After the write: email to the user, always in English (#16). Also sent when an
-    // admin edits their own account. !== undefined: phone: null (number removed) counts.
-    const fields = ADMIN_UPDATABLE_FIELDS.filter(
-      (key) => dto[key] !== undefined,
-    );
+    // After the commit: email to the user, always in English (#16), changed fields only.
     this.events.emit(DOMAIN_EVENTS.USER_UPDATED_BY_ADMIN, {
       userId: user.id,
       email: user.email,

@@ -96,7 +96,10 @@ describe('Admin edits send an email to the user (e2e)', () => {
 
     const me = await register();
     adminId = me.id;
-    await prisma.user.update({ where: { id: adminId }, data: { role: Role.ADMIN } });
+    await prisma.user.update({
+      where: { id: adminId },
+      data: { role: Role.ADMIN },
+    });
     admin = await login(me.email);
   });
 
@@ -118,7 +121,10 @@ describe('Admin edits send an email to the user (e2e)', () => {
   describe('PATCH /admin/users/:id', () => {
     it("un seul email, à l'utilisateur modifié, pas à l'admin", async () => {
       const target = await register();
-      await admin.patch(`${BASE}/${target.id}`).send({ firstName: 'Bea' }).expect(200);
+      await admin
+        .patch(`${BASE}/${target.id}`)
+        .send({ firstName: 'Bea' })
+        .expect(200);
       await waitForSends(1);
       await settle();
 
@@ -135,7 +141,9 @@ describe('Admin edits send an email to the user (e2e)', () => {
       await waitForSends(1);
 
       const [, subject, text] = send.mock.calls[0];
-      expect(subject).toBe(adminUpdatedEmail(['firstName'], new Date()).subject);
+      expect(subject).toBe(
+        adminUpdatedEmail(['firstName'], new Date()).subject,
+      );
       expect(text.toLowerCase()).toContain('administrator');
       expect(text.toLowerCase()).toContain('first name');
       expect(text.toLowerCase()).toContain('last name');
@@ -157,7 +165,10 @@ describe('Admin edits send an email to the user (e2e)', () => {
 
     it('un changement de rôle est nommé, sans le rôle en clair', async () => {
       const target = await register();
-      await admin.patch(`${BASE}/${target.id}`).send({ role: 'ADMIN' }).expect(200);
+      await admin
+        .patch(`${BASE}/${target.id}`)
+        .send({ role: 'ADMIN' })
+        .expect(200);
       await waitForSends(1);
 
       const [, , text] = send.mock.calls[0];
@@ -192,7 +203,10 @@ describe('Admin edits send an email to the user (e2e)', () => {
       });
 
       it('400 : id mal formé', async () => {
-        await admin.patch(`${BASE}/not-a-uuid`).send({ firstName: 'Bea' }).expect(400);
+        await admin
+          .patch(`${BASE}/not-a-uuid`)
+          .send({ firstName: 'Bea' })
+          .expect(400);
         await settle();
         expect(send).not.toHaveBeenCalled();
       });
@@ -207,7 +221,10 @@ describe('Admin edits send an email to the user (e2e)', () => {
       });
 
       it('409 : un admin change son propre rôle', async () => {
-        await admin.patch(`${BASE}/${adminId}`).send({ role: 'USER' }).expect(409);
+        await admin
+          .patch(`${BASE}/${adminId}`)
+          .send({ role: 'USER' })
+          .expect(409);
         await settle();
         expect(send).not.toHaveBeenCalled();
       });
@@ -235,10 +252,82 @@ describe('Admin edits send an email to the user (e2e)', () => {
         const plain = await register();
         const target = await register();
         const agent = await login(plain.email);
-        await agent.patch(`${BASE}/${target.id}`).send({ firstName: 'Bea' }).expect(403);
+        await agent
+          .patch(`${BASE}/${target.id}`)
+          .send({ firstName: 'Bea' })
+          .expect(403);
         await settle();
         expect(send).not.toHaveBeenCalled();
       });
+    });
+  });
+
+  // The admin form always sends the four fields: the email names only those that
+  // really changed in the database, and an unchanged form sends nothing.
+  describe('PATCH /admin/users/:id, body of the admin form (all four fields)', () => {
+    // What register() stores: the form sends this back when nothing is touched.
+    const FORM = {
+      firstName: 'Alice',
+      lastName: 'Martin',
+      phone: '+41791234567',
+      role: 'USER',
+    };
+
+    it('one field changed: the email names that field only', async () => {
+      const target = await register();
+      await admin
+        .patch(`${BASE}/${target.id}`)
+        .send({ ...FORM, firstName: 'Bea' })
+        .expect(200);
+      await waitForSends(1);
+      await settle();
+
+      expect(send).toHaveBeenCalledTimes(1);
+      const text = send.mock.calls[0][2].toLowerCase();
+      expect(text).toContain('first name');
+      expect(text).not.toContain('last name');
+      expect(text).not.toContain('phone');
+      expect(text).not.toContain('role');
+    });
+
+    it('name and role changed: both named, nothing else', async () => {
+      const target = await register();
+      await admin
+        .patch(`${BASE}/${target.id}`)
+        .send({ ...FORM, firstName: 'Bea', role: 'ADMIN' })
+        .expect(200);
+      await waitForSends(1);
+
+      const text = send.mock.calls[0][2].toLowerCase();
+      expect(text).toContain('first name');
+      expect(text).toContain('role');
+      expect(text).not.toContain('last name');
+      expect(text).not.toContain('phone');
+    });
+
+    it('nothing changed: 200, the same user, and no email', async () => {
+      const target = await register();
+      const res = await admin
+        .patch(`${BASE}/${target.id}`)
+        .send(FORM)
+        .expect(200);
+      await settle();
+
+      expect(res.body).toMatchObject({ id: target.id, ...FORM });
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it('the change is really saved, the untouched fields stay as they were', async () => {
+      const target = await register();
+      await admin
+        .patch(`${BASE}/${target.id}`)
+        .send({ ...FORM, lastName: 'Keller' })
+        .expect(200);
+
+      const saved = await prisma.user.findUniqueOrThrow({
+        where: { id: target.id },
+      });
+      expect(saved).toMatchObject({ ...FORM, lastName: 'Keller' });
     });
   });
 
@@ -254,7 +343,9 @@ describe('Admin edits send an email to the user (e2e)', () => {
 
       expect(send).toHaveBeenCalledTimes(1);
       expect(send.mock.calls[0][0]).toBe(target.email);
-      expect(send.mock.calls[0][1]).toBe(deletedEmail(new Date(), 'en').subject);
+      expect(send.mock.calls[0][1]).toBe(
+        deletedEmail(new Date(), 'en').subject,
+      );
     });
   });
 });
