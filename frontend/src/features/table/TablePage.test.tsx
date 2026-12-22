@@ -57,9 +57,13 @@ const CHEMIN_TABLE = `/casinos/${casino.id}/tables/${table.id}`;
 const CHEMIN_CASINO = `/casinos/${casino.id}`;
 
 // Le faux back : la session est valide, la table et le casino répondent ce que le test choisit
-function back(reponses: { table?: unknown; casino?: unknown }, user: MyProfileWithMemberships = joueur) {
+function back(
+  reponses: { table?: unknown; casino?: unknown; reservations?: unknown },
+  user: MyProfileWithMemberships = joueur,
+) {
   vi.mocked(request).mockImplementation(async (_methode: string, chemin: string) => {
     if (chemin === '/auth/session') return { user };
+    if (chemin === '/reservations' && reponses.reservations !== undefined) return reponses.reservations;
     const reponse = chemin === CHEMIN_TABLE ? reponses.table : chemin === CHEMIN_CASINO ? reponses.casino : undefined;
     if (reponse instanceof Error) throw reponse;
     if (reponse !== undefined) return reponse;
@@ -183,5 +187,49 @@ describe('TablePage, réservation selon le rôle', () => {
 
     expect(bouton).toBeEnabled();
     expect(screen.queryByText(MESSAGE)).toBeNull();
+  });
+});
+
+describe('TablePage, réservation en attente de paiement', () => {
+  // la place 5 est gardée pour MOI (paiement pas encore fait) : le back la marque réservée
+  const tableAvecMaPlace = {
+    ...table,
+    seats: table.seats.map((s) => (s.id === 'seat-1-5' ? { ...s, reserved: true } : s)),
+  };
+  const maResa = {
+    id: 'resa-1',
+    userId: joueur.id,
+    seatId: 'seat-1-5',
+    createdAt: new Date().toISOString(),
+    arrivalAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+    updatedAt: new Date().toISOString(),
+    seatedAt: null,
+    leftAt: null,
+    cancelledAt: null,
+    status: 'PENDING_PAYMENT',
+  };
+
+  it('en revenant sur la table, ma place en attente est déjà choisie', async () => {
+    back({ table: tableAvecMaPlace, casino, reservations: [maResa] });
+    renderTable();
+
+    expect(await screen.findByRole('button', { name: 'Confirmer la place 5' })).toBeInTheDocument();
+    expect(screen.queryByText(/vient d'être prise/)).toBeNull();
+  });
+
+  it('une réservation en attente sur une AUTRE table ne choisit aucune place', async () => {
+    back({ table, casino, reservations: [{ ...maResa, seatId: 'seat-autre-table' }] });
+    renderTable();
+
+    await screen.findByText(/Choisis ta place/);
+    expect(screen.queryByRole('button', { name: /Confirmer la place/ })).toBeNull();
+  });
+
+  it('sans réservation en attente, aucune place n’est choisie', async () => {
+    back({ table, casino, reservations: [] });
+    renderTable();
+
+    await screen.findByText(/Choisis ta place/);
+    expect(screen.queryByRole('button', { name: /Confirmer la place/ })).toBeNull();
   });
 });

@@ -1,7 +1,8 @@
-import { IsEnum, IsInt, IsNotEmpty, IsString, Max, Min } from 'class-validator';
+import { IsEnum, IsInt, IsNotEmpty, IsString, Max, MaxLength, Min } from 'class-validator';
 import { PokerVariant } from '../../generated/prisma/enums';
 
 export class CreateTableDto {
+  @MaxLength(50)
   @IsNotEmpty()
   @IsString()
   name: string;

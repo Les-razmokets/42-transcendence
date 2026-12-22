@@ -9,6 +9,7 @@ import { updateMe, type ModifProfil } from "./api";
 import styles from './InformationsPage.module.css';
 import { getLocale } from "@/lib/format";
 import { NOM_MAX_LEN } from "../auth/validation";
+import { telephoneValide } from "@/lib/telephone";
 
 type Champs = { prenom: string; nom: string; pseudo: string; tel: string };
 type Erreurs = Partial<Record<keyof Champs, string>>;
@@ -68,6 +69,9 @@ export function InformationsPage() {
 				e.pseudo = t('inscription.erreurPseudo');
 			else if (modif.pseudo.startsWith(OAUTH_PSEUDO_PREFIX))
 				e.pseudo = t('inscription.erreurPseudo42');
+		}
+		if (modif.phone && !telephoneValide(modif.phone)) {
+			e.tel = t('compte.informations.erreurTelephone');
 		}
 		return e;
 	}

@@ -71,6 +71,48 @@ describe('validerTable', () => {
     expect(validerTable({ ...valide, nom: '   ' }).nom).toBe('admin.ecranTables.erreurNom');
   });
 
+  // Fiche d'évaluation : validation front ET back. Un nom de table fait au plus
+  // 50 caractères (même règle que le nom du casino), espaces autour non comptés.
+  describe('longueur du nom : 50 caractères au plus', () => {
+    it('50 caractères : accepté', () => {
+      expect(validerTable({ ...valide, nom: 'x'.repeat(50) }).nom).toBeUndefined();
+    });
+
+    it('51 caractères : refusé, avec le message « trop long »', () => {
+      expect(validerTable({ ...valide, nom: 'x'.repeat(51) }).nom).toBe(
+        'admin.ecranTables.erreurNomTropLong',
+      );
+    });
+
+    it('les espaces autour ne comptent pas : 50 caractères entourés d’espaces passent', () => {
+      expect(validerTable({ ...valide, nom: `  ${'x'.repeat(50)}  ` }).nom).toBeUndefined();
+    });
+
+    it('les espaces au milieu comptent', () => {
+      expect(validerTable({ ...valide, nom: `${'x'.repeat(25)} ${'x'.repeat(25)}` }).nom).toBe(
+        'admin.ecranTables.erreurNomTropLong',
+      );
+    });
+
+    it('les caractères accentués comptent pour un', () => {
+      expect(validerTable({ ...valide, nom: 'é'.repeat(50) }).nom).toBeUndefined();
+      expect(validerTable({ ...valide, nom: 'é'.repeat(51) }).nom).toBe(
+        'admin.ecranTables.erreurNomTropLong',
+      );
+    });
+
+    it('un nom trop long ne cache pas les autres erreurs', () => {
+      const e = validerTable({ ...valide, nom: 'x'.repeat(51), petiteBlinde: '' });
+      expect(e.nom).toBe('admin.ecranTables.erreurNomTropLong');
+      expect(e.petiteBlinde).toBe('admin.ecranTables.erreurBlinde');
+    });
+
+    it('le nom envoyé au backend est celui sans les espaces autour (donc ≤ 50)', () => {
+      const config = versConfigTable({ ...valide, nom: `  ${'x'.repeat(50)}  ` });
+      expect(config.name).toBe('x'.repeat(50));
+    });
+  });
+
   it('refuse des blinds vides ou nulles', () => {
     const e = validerTable({ ...valide, petiteBlinde: '', grosseBlinde: '0' });
     expect(e.petiteBlinde).toBe('admin.ecranTables.erreurBlinde');
