@@ -83,7 +83,7 @@ The accounts created by the seed are listed at the top of `backend/prisma/seed/s
 | --- | --- |
 | Application | https://localhost:8443 |
 | Service status | https://localhost:8443/status |
-| Grafana | http://localhost:3001 |
+| Grafana | https://localhost:8443/grafana/ |
 | Mailpit (local emails) | http://localhost:8025 |
 
 The HTTPS certificate is self-signed, so the browser shows a warning the first time.
