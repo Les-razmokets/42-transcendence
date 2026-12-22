@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { request, ApiError } from '@/lib/api';
-import { getStats, lienExport, FILTRES_VIDES } from './api';
+import { getStats, lienExport, type FiltresStats } from './api';
 import { cleErreurStats } from './errors';
 
 vi.mock('@/lib/api', async (importOriginal) => ({
@@ -10,7 +10,10 @@ vi.mock('@/lib/api', async (importOriginal) => ({
 
 beforeEach(() => vi.mocked(request).mockReset());
 
-const tousLesFiltres = { du: '2026-12-01', au: '2026-12-19', table: 'table-1' };
+// aucun filtre : le backend prend alors ses valeurs par defaut (30 derniers jours, toutes les tables)
+const FILTRES_VIDES: FiltresStats = { du: '', au: '', table: '' };
+
+const tousLesFiltres: FiltresStats = { du: '2026-12-01', au: '2026-12-19', table: 'table-1' };
 
 describe('getStats', () => {
 	it("sans filtre, n'envoie aucun parametre (30 derniers jours cote backend)", () => {

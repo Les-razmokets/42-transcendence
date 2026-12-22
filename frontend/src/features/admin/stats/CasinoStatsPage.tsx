@@ -13,8 +13,7 @@ import { cleErreurStats } from './errors';
 import { formaterJour, formaterPourcentage, periodeParDefaut, periodeValide } from './calculs';
 import styles from './Stats.module.css';
 
-// delai pour regrouper une rafale de « stats:changed » en un seul rechargement,
-// et pour ignorer « rejointe » juste apres un chargement (pas de double requete a l'ouverture)
+// delai pour regrouper une rafale de « stats:changed » en un seul rechargement
 const REGROUPEMENT_MS = 2000;
 
 function filtresParDefaut(): FiltresStats {
@@ -78,10 +77,11 @@ export function CasinoStatsPage() {
 			return;
 		let annule = false;
 		const demande = cleDe(casinoId, filtres);
-		let derniereDemande = 0;
+		// leve a chaque coupure : « rejointe » ne recharge que s'il y a quelque chose a rattraper.
+		// Socket deja coupee a l'ouverture : on rattrapera a la premiere connexion
+		let aRattraper = !socket.connected;
 
 		function charger() {
-			derniereDemande = Date.now();
 			getStats(casinoId, filtres)
 				.then((s) => {
 					if (annule)
@@ -106,22 +106,29 @@ export function CasinoStatsPage() {
 			}, REGROUPEMENT_MS);
 		}
 
-		// salle staff (re)jointe : on rattrape ce qui a change pendant une coupure.
-		// Juste apres un chargement (ouverture de la page), il n'y a rien a rattraper
+		// salle staff (re)jointe : on recharge seulement apres une coupure
+		// (a l'ouverture, on vient de charger : rien a rattraper)
 		function salleRejointe() {
-			if (Date.now() - derniereDemande < REGROUPEMENT_MS)
+			if (!aRattraper)
 				return;
+			aRattraper = false;
 			charger();
+		}
+
+		function coupure() {
+			aRattraper = true;
 		}
 
 		charger();
 		socket.on(WS_EVENTS.STATS_CHANGED, statsChangees);
+		socket.on('disconnect', coupure);
 		roomStaff.addEventListener('rejointe', salleRejointe);
 
 		return () => {
 			annule = true;
 			clearTimeout(regroup);
 			socket.off(WS_EVENTS.STATS_CHANGED, statsChangees);
+			socket.off('disconnect', coupure);
 			roomStaff.removeEventListener('rejointe', salleRejointe);
 		};
 	}, [casinoId, filtres, valide]);

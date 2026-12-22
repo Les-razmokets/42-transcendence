@@ -215,7 +215,7 @@ describe('CasinoStatsPage', () => {
 			expect(getStats).toHaveBeenCalledTimes(1);
 		});
 
-		it("a l'ouverture, « rejointe » juste apres le chargement ne refait pas de requete", async () => {
+		it("a l'ouverture, « rejointe » ne refait pas de requete", async () => {
 			renderPage();
 			await screen.findByText('42');
 
@@ -224,13 +224,24 @@ describe('CasinoStatsPage', () => {
 			expect(getStats).toHaveBeenCalledTimes(1);
 		});
 
-		it('apres une coupure, « rejointe » recharge pour rattraper', async () => {
+		it('ignore « rejointe » sans coupure, meme si la salle est rejointe longtemps apres', async () => {
 			vi.useFakeTimers({ shouldAdvanceTime: true });
 			renderPage();
 			await screen.findByText('42');
 
-			await act(async () => { vi.advanceTimersByTime(2000); });   // la page est ouverte depuis un moment
+			await act(async () => { vi.advanceTimersByTime(10_000); });   // reseau lent : salle rejointe 10 s apres
 			await rejoindreSalle();
+
+			expect(getStats).toHaveBeenCalledTimes(1);
+		});
+
+		it('apres une coupure, « rejointe » recharge pour rattraper, une seule fois', async () => {
+			renderPage();
+			await screen.findByText('42');
+
+			await emettre('disconnect');   // la socket se coupe…
+			await rejoindreSalle();        // … puis revient et rejoint la salle
+			await rejoindreSalle();        // un 2e « rejointe » sans nouvelle coupure : rien
 
 			expect(getStats).toHaveBeenCalledTimes(2);
 		});
