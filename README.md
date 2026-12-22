@@ -210,7 +210,7 @@ The full schema is in [docs/db-schema.md](docs/db-schema.md).
 | Status page | Shows if the services are working | Lucas |
 | Backups | Automatic backup every 24 hours and restore command | Lucas |
 | Monitoring | Metrics, dashboards and alerts | Lucas |
-| Legal pages | Privacy Policy and Terms of Service (TODO, mandatory) | TODO |
+| Legal pages | Privacy Policy and Terms of Service | Léo |
 
 ## Modules
 
@@ -311,8 +311,9 @@ Challenge: two players could book the same seat at the same time. We solved it w
 - Request rate limiting
 - GDPR routes and confirmation emails
 - Translations
+- Privacy Policy and Terms of Service pages
 
-Challenge: TODO
+Challenge: Translating the emails. We made one set of email texts per language, and the backend picks the set that matches the language chosen in the frontend.
 
 ### Dusan Fama
 
@@ -388,7 +389,7 @@ Our own documentation is in the [docs](docs) folder.
 TODO: each member checks and completes this part.
 
 - **Frédéric**: used Claude to plan tasks, explain concepts, review code, and help write tests and documentation. Such as the fix for demoted admins on the WebSocket.
-- **Léo**: TODO
+- **Léo**: used Claude to determine clear "done when" and steps in issues, write integration and end to end tests, debugging after hitting a wall.
 - **Dusan**: TODO
 - **Lylah**: TODO
 - **Lucas**: used Claude to help write documentation, explain specific cases, write the comments of the ModSecurity exceptions, and as an assistant to review pull requests.
