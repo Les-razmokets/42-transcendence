@@ -438,6 +438,9 @@
       "place": "{{table}} · Seat {{place}}",
       "paye": "Buy-in paid: {{montant}}",
       "rembourse": "Refunded: {{montant}}",
+      "enAttente": "Payment pending: {{montant}} · seat held until {{heure}}",
+      "reprendre": "Resume payment",
+      "remboursementEnCours": "Refund in progress: {{montant}}",
       "qr": "Booking QR code",
       "afficherQr": "Show QR code",
       "annuler": "Cancel"

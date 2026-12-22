@@ -348,7 +348,7 @@
       "blinds": "Blinds",
       "buyIn": "Buy-in",
       "annulation": "Annulation gratuite jusqu'à 2 h avant la partie. Tes jetons t'attendent à l'accueil poker.",
-      "retour": "retour",
+      "retour": "Retour",
       "gardee": "Ta place est gardée jusqu'à {{heure}}. Passé ce délai, la réservation expire sans frais.",
       "payer": "Payer {{montant}}",
       "erreur": "Le paiement n'a pas abouti, réessaie.",
@@ -438,6 +438,9 @@
         "place": "{{table}} · Place {{place}}",
         "paye": "Buy-in payé : {{montant}}",
         "rembourse": "Remboursé : {{montant}}",
+        "enAttente": "Paiement en attente : {{montant}} · place gardée jusqu'à {{heure}}",
+        "reprendre": "Reprendre le paiement",
+        "remboursementEnCours": "Remboursement en cours : {{montant}}",
         "qr": "QR code de la réservation",
         "afficherQr": "Afficher le QR",
         "annuler": "Annuler"

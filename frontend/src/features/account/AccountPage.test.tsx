@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import type { MyPayment } from '@transcendence/shared';
 import i18n from '@/lib/i18n';
 import { ApiError } from '@/lib/api';
@@ -39,6 +40,7 @@ type Options = {
   montant?: number;
   paiement?: MyPayment['status'];
   reservation?: MyPayment['reservation']['status'];
+  cree?: Date;
 };
 
 // Un paiement réussi pour une réservation confirmée, à venir par défaut
@@ -49,7 +51,7 @@ function paiement(o: Options = {}): MyPayment {
     reservationId: id,
     amount: o.montant ?? 20000,
     status: o.paiement ?? 'SUCCEEDED',
-    createdAt: MAINTENANT.toISOString(),
+    createdAt: (o.cree ?? MAINTENANT).toISOString(),
     paidAt: MAINTENANT.toISOString(),
     refundedAt: null,
     reservation: {
@@ -62,6 +64,18 @@ function paiement(o: Options = {}): MyPayment {
       },
     },
   };
+}
+
+// la page a besoin d'un routeur (bouton « Reprendre le paiement » -> page de la table)
+function afficher() {
+  return render(
+    <MemoryRouter initialEntries={['/account']}>
+      <Routes>
+        <Route path="/account" element={<AccountPage />} />
+        <Route path="/casinos/:casinoId/tables/:tableId" element={<p>Page de la table</p>} />
+      </Routes>
+    </MemoryRouter>,
+  );
 }
 
 function cartes() {
@@ -87,7 +101,7 @@ describe('AccountPage : chargement', () => {
   it('affiche le titre et un message de chargement tant que le back n’a pas répondu', () => {
     vi.mocked(getMyPayment).mockReturnValue(new Promise(() => {}));
 
-    render(<AccountPage />);
+    afficher();
 
     expect(screen.getByRole('heading', { level: 1, name: 'Mes réservations' })).toBeInTheDocument();
     expect(screen.getByText('Chargement de tes réservations…')).toBeInTheDocument();
@@ -96,7 +110,7 @@ describe('AccountPage : chargement', () => {
   it('affiche une erreur si le chargement échoue, sans message « vide » trompeur', async () => {
     vi.mocked(getMyPayment).mockRejectedValue(new Error('réseau'));
 
-    render(<AccountPage />);
+    afficher();
 
     expect(await screen.findByText('Impossible de charger tes réservations, réessaie plus tard.')).toBeInTheDocument();
     expect(screen.queryByText('Chargement de tes réservations…')).not.toBeInTheDocument();
@@ -108,7 +122,7 @@ describe('AccountPage : onglets', () => {
   it('ouvre l’onglet « À venir » par défaut', async () => {
     vi.mocked(getMyPayment).mockResolvedValue([]);
 
-    render(<AccountPage />);
+    afficher();
 
     await screen.findByText('Aucune réservation à venir.');
     expect(onglet('À venir')).toHaveAttribute('aria-selected', 'true');
@@ -118,7 +132,7 @@ describe('AccountPage : onglets', () => {
   it('affiche un message propre à chaque onglet quand il est vide', async () => {
     vi.mocked(getMyPayment).mockResolvedValue([]);
 
-    render(<AccountPage />);
+    afficher();
 
     expect(await screen.findByText('Aucune réservation à venir.')).toBeInTheDocument();
     await userEvent.click(onglet('Passées'));
@@ -131,7 +145,7 @@ describe('AccountPage : réservations à venir', () => {
   it('affiche le casino, la date et l’heure, la table et la place, et le buy-in payé', async () => {
     vi.mocked(getMyPayment).mockResolvedValue([paiement()]);
 
-    render(<AccountPage />);
+    afficher();
 
     await screen.findByText('Casino du lac');
     const carte = within(cartes()[0]);
@@ -146,7 +160,7 @@ describe('AccountPage : réservations à venir', () => {
       paiement({ id: 'proche', arrivee: SAMEDI_16_JANV_20H, casino: 'Casino proche' }),
     ]);
 
-    render(<AccountPage />);
+    afficher();
 
     await screen.findByText('Casino proche');
     const [premiere, seconde] = cartes();
@@ -162,7 +176,7 @@ describe('AccountPage : réservations à venir', () => {
       paiement({ id: 'echec', paiement: 'FAILED', casino: 'Casino échoué' }),
     ]);
 
-    render(<AccountPage />);
+    afficher();
 
     await screen.findByText('Casino payé');
     expect(cartes()).toHaveLength(1);
@@ -174,7 +188,7 @@ describe('AccountPage : réservations à venir', () => {
   it('propose d’afficher le QR code et d’annuler', async () => {
     vi.mocked(getMyPayment).mockResolvedValue([paiement()]);
 
-    render(<AccountPage />);
+    afficher();
 
     await screen.findByText('Casino du lac');
     const carte = within(cartes()[0]);
@@ -188,13 +202,70 @@ describe('AccountPage : réservations à venir', () => {
       paiement({ reservation: 'SEATED', arrivee: new Date(2027, 0, 10, 11, 0) }),
     ]);
 
-    render(<AccountPage />);
+    afficher();
 
     await screen.findByText('Casino du lac');
     expect(onglet('À venir')).toHaveAttribute('aria-selected', 'true');
     const carte = within(cartes()[0]);
     expect(carte.getByRole('button', { name: 'Afficher le QR' })).toBeInTheDocument();
     expect(carte.queryByRole('button', { name: 'Annuler' })).not.toBeInTheDocument();
+  });
+});
+
+describe('AccountPage : paiement en attente', () => {
+  const IL_Y_A_5_MIN = new Date(2027, 0, 10, 11, 55);
+  const IL_Y_A_16_MIN = new Date(2027, 0, 10, 11, 44);
+
+  it('affiche dans « À venir » une place gardée en attente de paiement, avec la fin du délai', async () => {
+    vi.mocked(getMyPayment).mockResolvedValue([
+      paiement({ id: 'attente', reservation: 'PENDING_PAYMENT', paiement: 'FAILED', cree: IL_Y_A_5_MIN, casino: 'Casino en attente' }),
+    ]);
+
+    afficher();
+
+    const carte = within(await screen.findByRole('article'));
+    expect(carte.getByText('Casino en attente')).toBeInTheDocument();
+    expect(carte.getByText("Paiement en attente : 200 CHF · place gardée jusqu'à 12:10")).toBeInTheDocument();
+  });
+
+  it('ne propose ni QR code ni annulation, seulement de reprendre le paiement', async () => {
+    vi.mocked(getMyPayment).mockResolvedValue([
+      paiement({ id: 'attente', reservation: 'PENDING_PAYMENT', paiement: 'PENDING', cree: IL_Y_A_5_MIN }),
+    ]);
+
+    afficher();
+
+    const carte = within(await screen.findByRole('article'));
+    expect(carte.getByRole('button', { name: 'Reprendre le paiement' })).toBeInTheDocument();
+    expect(carte.queryByRole('button', { name: 'Afficher le QR' })).not.toBeInTheDocument();
+    expect(carte.queryByRole('button', { name: 'Annuler' })).not.toBeInTheDocument();
+    expect(carte.queryByRole('img', { name: 'QR code de la réservation' })).not.toBeInTheDocument();
+  });
+
+  it('« Reprendre le paiement » ouvre la page de la table', async () => {
+    vi.useRealTimers();
+    const user = userEvent.setup();
+    vi.mocked(getMyPayment).mockResolvedValue([
+      paiement({ id: 'attente', reservation: 'PENDING_PAYMENT', paiement: 'FAILED', cree: new Date(Date.now() - 60_000) }),
+    ]);
+
+    afficher();
+
+    await user.click(await screen.findByRole('button', { name: 'Reprendre le paiement' }));
+    expect(await screen.findByText('Page de la table')).toBeInTheDocument();
+  });
+
+  it('ne montre plus la place une fois les 15 minutes passées', async () => {
+    vi.mocked(getMyPayment).mockResolvedValue([
+      paiement({ id: 'expiree', reservation: 'PENDING_PAYMENT', paiement: 'FAILED', cree: IL_Y_A_16_MIN, casino: 'Casino expiré' }),
+    ]);
+
+    afficher();
+
+    expect(await screen.findByText('Aucune réservation à venir.')).toBeInTheDocument();
+    expect(screen.queryByText('Casino expiré')).not.toBeInTheDocument();
+    await userEvent.click(onglet('Passées'));
+    expect(screen.queryByText('Casino expiré')).not.toBeInTheDocument();
   });
 });
 
@@ -207,7 +278,7 @@ describe('AccountPage : réservations passées', () => {
       paiement({ id: 'avenir', casino: 'Casino à venir' }),
     ]);
 
-    render(<AccountPage />);
+    afficher();
     await screen.findByText('Casino à venir');
     await userEvent.click(onglet('Passées'));
 
@@ -225,7 +296,7 @@ describe('AccountPage : réservations passées', () => {
       paiement({ paiement: 'REFUNDED', reservation: 'CANCELLED' }),
     ]);
 
-    render(<AccountPage />);
+    afficher();
     await userEvent.click(onglet('Passées'));
 
     expect(await screen.findByText('Remboursé : 200 CHF')).toBeInTheDocument();
@@ -234,7 +305,7 @@ describe('AccountPage : réservations passées', () => {
   it('ne propose ni QR code ni annulation pour une réservation passée', async () => {
     vi.mocked(getMyPayment).mockResolvedValue([paiement({ arrivee: SAMEDI_2_JANV_21H })]);
 
-    render(<AccountPage />);
+    afficher();
     await screen.findByText('Aucune réservation à venir.');
     await userEvent.click(onglet('Passées'));
 
@@ -248,7 +319,7 @@ describe('AccountPage : QR code', () => {
   it('ouvre une fenêtre avec le QR code et la référence de la réservation', async () => {
     vi.mocked(getMyPayment).mockResolvedValue([paiement()]);
 
-    render(<AccountPage />);
+    afficher();
     await userEvent.click(await screen.findByRole('button', { name: 'Afficher le QR' }));
 
     const fenetre = within(screen.getByRole('dialog'));
@@ -260,7 +331,7 @@ describe('AccountPage : QR code', () => {
   it('se ferme avec « Fermer »', async () => {
     vi.mocked(getMyPayment).mockResolvedValue([paiement()]);
 
-    render(<AccountPage />);
+    afficher();
     await userEvent.click(await screen.findByRole('button', { name: 'Afficher le QR' }));
     await userEvent.click(screen.getByRole('button', { name: 'Fermer' }));
 
@@ -270,7 +341,7 @@ describe('AccountPage : QR code', () => {
 
 describe('AccountPage : annulation', () => {
   async function ouvrirAnnulation() {
-    render(<AccountPage />);
+    afficher();
     await userEvent.click(await screen.findByRole('button', { name: 'Annuler' }));
     return within(screen.getByRole('dialog'));
   }
@@ -344,7 +415,7 @@ describe('AccountPage : langue des dates et des montants', () => {
     await i18n.changeLanguage(langue);
     vi.mocked(getMyPayment).mockResolvedValue([paiement()]);
 
-    render(<AccountPage />);
+    afficher();
 
     await screen.findByText('Casino du lac');
     const carte = within(cartes()[0]);
@@ -356,7 +427,7 @@ describe('AccountPage : langue des dates et des montants', () => {
   it('met à jour la date et le montant quand on change de langue sur la page ouverte', async () => {
     vi.mocked(getMyPayment).mockResolvedValue([paiement()]);
 
-    render(<AccountPage />);
+    afficher();
     expect(await screen.findByText('Sam. 16 janv. · 20:00')).toBeInTheDocument();
 
     await act(() => i18n.changeLanguage('en'));
