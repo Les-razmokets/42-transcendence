@@ -634,6 +634,8 @@ Fonctionnement complet, configuration et tests : [`docs/payments.md`](payments.m
 | GET | `/api/payments/me` | `USER` | – | `MyPayment[]` du joueur connecté |
 | GET | `/api/casinos/:casinoId/payments?status=&from=&to=` | `FLOOR` | – | `{ items: CasinoPayment[], totals: { collected, refunded } }` |
 
+**Rôle** : `POST /api/reservations/:id/payment` et `GET /api/payments/me` sont limitées au rôle `USER` (`@Roles(Role.USER)`). Un compte `ADMIN` ne joue pas et reçoit 403.
+
 Règles de `POST /api/reservations/:id/payment` :
 - **Montant** : entier de 50 à 150 big blinds de la table, par pas de 5 big blinds, en centimes (`buyInLimits(bigBlind)`, `shared/src/payments.ts`). Sinon 400.
 - **Réservation** : elle doit appartenir au joueur (sinon 404) et être `PENDING_PAYMENT` dans son délai de 15 minutes (sinon 409).

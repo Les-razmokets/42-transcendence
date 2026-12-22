@@ -20,6 +20,7 @@ import {
   PaymentStatus,
   PokerVariant,
   ReservationStatus,
+  Role,
 } from '../src/generated/prisma/enums';
 
 // Stripe webhook + payment history through HTTP.
@@ -459,6 +460,17 @@ describe('Stripe webhook and payment history (e2e)', () => {
 
     it('GET /payments/me: 401 without a session', async () => {
       await request(server()).get('/api/payments/me').expect(401);
+    });
+
+    it('GET /payments/me: 403 for an admin account (@Roles(Role.USER))', async () => {
+      const adminId = await register('admin');
+      await prisma.user.update({
+        where: { id: adminId },
+        data: { role: Role.ADMIN },
+      });
+      const admin = await loggedInAgent('admin');
+
+      await admin.get('/api/payments/me').expect(403);
     });
 
     it('GET /casinos/:id/payments: staff sees all payments with consistent totals', async () => {
