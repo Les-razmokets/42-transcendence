@@ -520,6 +520,7 @@
       "conditions": "Terms of service"
     },
     "acceptation": "By creating an account, you accept the <conditions>terms of service</conditions> and the <confidentialite>privacy policy</confidentialite>.",
+    "conditionsEtPolitique" : "The <conditions>terms of service</conditions> and the <confidentialite>privacy policy</confidentialite>.",
     "miseAJour": "Last updated: 20 December 2026",
     "retour": "Back",
     "confidentialite": {

@@ -17,6 +17,7 @@ import type { loadTable } from './loader';
 import styles from './TablePage.module.css';
 import { ApiError } from '@/lib/api';
 import { NotFoundPage } from '../erreur/NotFoundPage';
+import { LiensLegaux } from '../legal/LiensLegaux';
 
 type Etape = 'choix' | 'descente' | 'assis';
 
@@ -316,6 +317,7 @@ export function TablePage() {
                     />
                 )}
             </main>
+            <LiensLegaux />
         </div>
     );
 }

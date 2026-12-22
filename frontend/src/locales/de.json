@@ -520,6 +520,7 @@
       "conditions": "Nutzungsbedingungen"
     },
     "acceptation": "Mit der Kontoerstellung akzeptierst du die <conditions>Nutzungsbedingungen</conditions> und die <confidentialite>Datenschutzerklärung</confidentialite>.",
+    "conditionsEtPolitique": "Die <conditions>Nutzungsbedingungen</conditions> und die <confidentialite>Datenschutzerklärung</confidentialite>.",
     "miseAJour": "Zuletzt aktualisiert: 20. Dezember 2026",
     "retour": "Zurück",
     "confidentialite": {

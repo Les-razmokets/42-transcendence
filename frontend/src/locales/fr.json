@@ -520,6 +520,7 @@
       "conditions": "Conditions d'utilisation"
     },
     "acceptation": "En créant un compte, tu acceptes les <conditions>conditions d'utilisation</conditions> et la <confidentialite>politique de confidentialité</confidentialite>.",
+    "conditionsEtPolitique" : "Les <conditions>conditions d'utilisation</conditions> et la <confidentialite>politique de confidentialité</confidentialite>.",
     "miseAJour": "Dernière mise à jour : 20 décembre 2026",
     "retour": "Retour",
     "confidentialite": {
