@@ -8,8 +8,6 @@ BACKDIR = backend
 COMPOSE = docker compose
 DB_URL = postgresql://$$(grep '^POSTGRES_USER=' .env | cut -d'=' -f2-):$$($(COMPOSE) exec -T vault-agent-db cat /tmpfs/db_password)@127.0.0.1:5432/$$(grep '^POSTGRES_DB=' .env | cut -d'=' -f2-)
 PRISMA = export DATABASE_URL="$(DB_URL)" && cd $(BACKDIR) && npx prisma
-TESTBACK = docker compose run --build --rm backend npm test && docker compose run --rm backend npm run test:e2e
-TESTFRONT = docker compose run --build --rm frontend npm test -- --run
 SEED = $(COMPOSE) exec -T db sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -v ON_ERROR_STOP=1' < backend/prisma/seed/seed_dev.sql
 BACKUP = tmp=$$(mktemp backups/en_cours.XXXXXX) && $(COMPOSE) exec -T db sh -c 'pg_dump -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' > "$$tmp" && mv "$$tmp" ./backups/mydatabase_$$(date -u +%Y%m%d_%H%M%S).bak
 ROOTLESS := $(findstring rootless,$(shell docker info -f '{{.SecurityOptions}}' 2>/dev/null))
@@ -95,14 +93,6 @@ vault-secrets:
 	 && $(COMPOSE) up -d --wait )
 	@$(CHECK_SECRETS)
 
-testback:
-	@$(TESTBACK)
-
-testfront:
-	@$(TESTFRONT)
-
-test: testback testfront
-
 backup:
 	@mkdir -p backups && chmod 700 backups
 	@$(BACKUP) || { echo "$(RED)✗ Backup failed (see error above)$(RESET)"; exit 1; }
@@ -145,13 +135,10 @@ help:
 	@echo "  $(YELLOW)migrate$(RESET)         - Create a migration (name=<migration_name>)"
 	@echo "  $(YELLOW)studio$(RESET)          - Open Prisma Studio"
 	@echo "  $(YELLOW)vault-secrets$(RESET)   - create secrets for vault"
-	@echo "  $(YELLOW)testback$(RESET)        - Run test backend"
-	@echo "  $(YELLOW)testfront$(RESET)       - Run test frontend"
-	@echo "  $(YELLOW)test$(RESET)            - Run test front & back"
 	@echo "  $(YELLOW)clean$(RESET)           - Same as down"
 	@echo "  $(YELLOW)fclean$(RESET)          - Stop containers and DELETE database volume"
 	@echo "  $(YELLOW)re$(RESET)              - fclean + all"
 	@echo "  $(YELLOW)help$(RESET)            - Show this help message"
 	@echo "$(CYAN)═══════════════════════════════════════════════════════$(RESET)"
 
-.PHONY: all up down ps logs deploy migrate studio clean fclean re help testback testfront test seed backup restore vault-secrets
+.PHONY: all up down ps logs deploy migrate studio clean fclean re help seed backup restore vault-secrets

@@ -35,6 +35,8 @@ Grafana passe par nginx : HTTPS, certificat auto-signé et WAF (exceptions 1009 
 docker compose exec vault-agent-grafana cat /tmpfs/admin_password
 ```
 
+Grafana a aussi une page `/metrics` avec ses propres statistiques internes, et elle est publique par défaut, sans mot de passe. Elle est désactivée avec `GF_METRICS_ENABLED=false` dans le compose. Cela ne casse rien, car Prometheus ne lit pas Grafana (voir `infra/prometheus/prometheus.yml`). Depuis, `https://localhost:8443/grafana/metrics` renvoie vers la page de connexion et n'affiche plus aucune statistique.
+
 ## Les fichiers
 
 | Fichier | Rôle |
