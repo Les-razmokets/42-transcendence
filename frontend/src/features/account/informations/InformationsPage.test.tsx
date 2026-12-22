@@ -6,9 +6,9 @@ import '@/lib/i18n';
 import { ApiError } from '@/lib/api';
 import { currentUserMock } from '@/lib/mocks/session';
 import { InformationsPage } from './InformationsPage';
-import { updateMe } from './api';
+import { updateMe } from '../api';
 
-vi.mock('./api', () => ({ updateMe: vi.fn() }));
+vi.mock('../api', () => ({ updateMe: vi.fn() }));
 
 // faux utilisateur connecté ; connect est partagé pour vérifier que la session est rechargée
 let utilisateur: MyProfileWithMemberships = currentUserMock;

@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Bouton, ChampSaisie, Notification } from "@/design-system";
 import { Modale } from "@/design-system/composites/Modale";
 import { ApiError } from "@/lib/api";
-import { deleteMe } from "./api";
+import { deleteMe } from "../api";
 import styles from './Fenetres.module.css';
 
 type FenetreSuppressionProps = {

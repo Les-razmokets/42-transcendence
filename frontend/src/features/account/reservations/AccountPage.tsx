@@ -4,11 +4,11 @@ import type { MyPayment } from "@transcendence/shared";
 import { Notification, Onglet } from "@/design-system";
 import { CarteReservation } from "@/design-system/composites/CarteReservation";
 import { formaterHeure, formaterJour, formaterPrix } from "@/lib/format";
-import { getMyPayment } from "./api";
+import { getMyPayment } from "../api";
 import { useNavigate } from "react-router";
-import { referenceReservation, trierReservations, type ResumeReservation, annulable, finAttente, infoTexte } from "./format";
-import { FenetreQr } from "./FenetreQr";
-import { FenetreAnnulation } from "./FenetreAnnulation";
+import { referenceReservation, trierReservations, type ResumeReservation, annulable, finAttente, infoTexte } from "../format";
+import { FenetreQr } from "../fenetres/FenetreQr";
+import { FenetreAnnulation } from "../fenetres/FenetreAnnulation";
 import styles from './AccountPage.module.css';
 
 type OngletCompte = 'aVenir' | 'passees';

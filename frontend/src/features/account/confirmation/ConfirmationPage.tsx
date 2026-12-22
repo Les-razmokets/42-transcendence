@@ -5,8 +5,8 @@ import type { MyPayment } from "@transcendence/shared";
 import { Bouton, QrCode } from "@/design-system";
 import { LigneInfo } from "@/design-system/composites/LigneInfo";
 import { formaterHeure, formaterJour, formaterPrix } from "@/lib/format";
-import { getMyPayment } from "./api";
-import { etatConfirmation, referenceReservation, type EtatConfirmation } from "./format";
+import { getMyPayment } from "../api";
+import { etatConfirmation, referenceReservation, type EtatConfirmation } from "../format";
 import styles from './ConfirmationPage.module.css';
 
 const DELAI_MS = 2000;

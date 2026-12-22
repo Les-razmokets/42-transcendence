@@ -4,10 +4,10 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import type { MyPayment } from '@transcendence/shared';
 import '@/lib/i18n';
 import { ConfirmationPage } from './ConfirmationPage';
-import { getMyPayment } from './api';
+import { getMyPayment } from '../api';
 
 // On remplace l'appel réseau : chaque test choisit ce que « renvoie le back »
-vi.mock('./api', () => ({ getMyPayment: vi.fn() }));
+vi.mock('../api', () => ({ getMyPayment: vi.fn() }));
 
 const ID = 'abcdef12-3456-7890-abcd-ef1234567890';
 

@@ -6,10 +6,10 @@ import type { MyPayment } from '@transcendence/shared';
 import i18n from '@/lib/i18n';
 import { ApiError } from '@/lib/api';
 import { AccountPage } from './AccountPage';
-import { cancelReservation, getMyPayment } from './api';
+import { cancelReservation, getMyPayment } from '../api';
 
 // On remplace le back : chaque test choisit ce que renvoient « mes paiements » et l'annulation
-vi.mock('./api', () => ({ getMyPayment: vi.fn(), cancelReservation: vi.fn() }));
+vi.mock('../api', () => ({ getMyPayment: vi.fn(), cancelReservation: vi.fn() }));
 
 // jsdom ne connait pas showModal() / close() de <dialog> : on les imite, comme dans Modale.test.tsx
 HTMLDialogElement.prototype.showModal = function () {

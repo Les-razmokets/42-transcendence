@@ -1,11 +1,11 @@
 import { useEffect, useState, type SubmitEvent } from "react";
 import { Link, useNavigate, useLocation, Navigate, useSearchParams } from "react-router";
 import { Trans, useTranslation } from "react-i18next";
-import { Bandes, Bouton, ChampSaisie, Logo, Notification } from "../../design-system";
-import { ApiError } from "../../lib/api";
+import { Bandes, Bouton, ChampSaisie, Logo, Notification } from "../../../design-system";
+import { ApiError } from "../../../lib/api";
 import { SelecteurLangue } from "@/lib/SelecteurLangue";
-import { login } from "./api";
-import styles from "./LoginPage.module.css";
+import { login } from "../api";
+import styles from "../Auth.module.css";
 import { useSession } from "@/lib/session/contexte";
 import type { MyProfileWithMemberships } from "@transcendence/shared";
 import { hasAdminAccess } from "@/features/admin/access";

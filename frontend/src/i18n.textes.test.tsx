@@ -7,7 +7,7 @@ import { MemoryRouter, Routes, Route, RouterProvider, createMemoryRouter } from 
 import type { MyProfileWithMemberships } from '@transcendence/shared';
 import i18n from '@/lib/i18n';
 import { ApiError } from '@/lib/api';
-import { RegisterPage } from '@/features/auth/RegisterPage';
+import { RegisterPage } from '@/features/auth/register/RegisterPage';
 import { AdminHomePage } from '@/features/admin/AdminPages';
 import { ErreurPage } from './features/erreur/ErreurPage';
 import { inscription } from '@/features/auth/api';
