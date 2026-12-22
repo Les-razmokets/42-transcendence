@@ -18,6 +18,17 @@ vi.mock('./api', async (importOriginal) => ({
 }));
 vi.mock('../tables/api', () => ({ getTables: vi.fn() }));
 
+// jsdom ne connait pas showModal() / close() de <dialog> : on les imite
+HTMLDialogElement.prototype.showModal = function () {
+	this.setAttribute('open', '');
+};
+HTMLDialogElement.prototype.close = function () {
+	if (!this.hasAttribute('open'))
+		return;
+	this.removeAttribute('open');
+	this.dispatchEvent(new Event('close'));
+};
+
 // fausse socket : on garde les ecouteurs pour declencher les evenements a la main
 const ecouteurs = vi.hoisted(() => new Map<string, (...args: unknown[]) => void>());
 vi.mock('@/lib/socket', () => ({
@@ -30,6 +41,12 @@ vi.mock('@/lib/socket', () => ({
 
 async function emettre(nom: string, ...args: unknown[]) {
 	await act(async () => { ecouteurs.get(nom)?.(...args); });
+}
+
+// getByText remplace les espaces speciales de la page (insecables, fines) par des espaces normales,
+// mais pas celles du texte cherche : on fait pareil, pour comparer la meme chose
+function texte(s: string): string {
+	return s.replace(/\s+/g, ' ');
 }
 
 async function rejoindreSalle() {
@@ -74,10 +91,10 @@ describe('CasinoStatsPage', () => {
 
 		expect(await screen.findByText('42')).toBeInTheDocument();
 		// formaterPrix / formaterPourcentage dans l'attendu : le resultat depend de la version de Node
-		expect(screen.getByText(formaterPrix(840000))).toBeInTheDocument();
-		expect(screen.getByText(formaterPrix(30000))).toBeInTheDocument();
-		expect(screen.getByText(formaterPrix(810000))).toBeInTheDocument();
-		expect(screen.getByText(formaterPourcentage(0.07))).toBeInTheDocument();
+		expect(screen.getByText(texte(formaterPrix(840000)))).toBeInTheDocument();
+		expect(screen.getByText(texte(formaterPrix(30000)))).toBeInTheDocument();
+		expect(screen.getByText(texte(formaterPrix(810000)))).toBeInTheDocument();
+		expect(screen.getByText(texte(formaterPourcentage(0.07)))).toBeInTheDocument();
 		expect(getStats).toHaveBeenCalledWith('casino-1', { ...periodeParDefaut(new Date()), table: '' });
 	});
 
