@@ -245,5 +245,24 @@ describe('CasinoStatsPage', () => {
 
 			expect(getStats).toHaveBeenCalledTimes(2);
 		});
+
+		it("une reponse en retard n'ecrase pas une reponse plus recente", async () => {
+			// deux requetes qu'on fait repondre a la main, dans l'ordre qu'on veut
+			let repondreAncienne!: (s: CasinoStats) => void;
+			let repondreRecente!: (s: CasinoStats) => void;
+			vi.mocked(getStats)
+				.mockReturnValueOnce(new Promise((ok) => { repondreAncienne = ok; }))
+				.mockReturnValueOnce(new Promise((ok) => { repondreRecente = ok; }));
+			renderPage();                  // requete 1 (ouverture), encore en route
+
+			await emettre('disconnect');
+			await rejoindreSalle();        // requete 2, pendant que la 1 n'a pas repondu
+
+			await act(async () => { repondreRecente({ ...stats, totals: { ...stats.totals, reservations: 43 } }); });
+			await act(async () => { repondreAncienne(stats); });   // la 1 arrive en dernier
+
+			expect(screen.getByText('43')).toBeInTheDocument();
+			expect(screen.queryByText('42')).not.toBeInTheDocument();
+		});
 	});
 });

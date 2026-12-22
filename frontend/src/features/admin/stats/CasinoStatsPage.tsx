@@ -80,18 +80,21 @@ export function CasinoStatsPage() {
 		// leve a chaque coupure : « rejointe » ne recharge que s'il y a quelque chose a rattraper.
 		// Socket deja coupee a l'ouverture : on rattrapera a la premiere connexion
 		let aRattraper = !socket.connected;
+		let numero = 0;
 
 		function charger() {
+			const mien = ++numero;
 			getStats(casinoId, filtres)
 				.then((s) => {
-					if (annule)
+					if (annule || mien !== numero)
 						return;
 					setResultat({ cle: demande, stats: s });
 					setErreur(null);
 				})
 				.catch((err) => {
-					if (!annule)
-						setErreur({ cle: demande, message: cleErreurStats(err) });
+					if (annule || mien !== numero)
+						return;
+					setErreur({ cle: demande, message: cleErreurStats(err) });
 				});
 		}
 
