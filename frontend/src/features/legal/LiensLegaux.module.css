@@ -1,0 +1,21 @@
+/* pied de page discret : sous le contenu, centré, en texte secondaire */
+.pied {
+    padding: var(--espace-12) var(--espace-16);
+    text-align: center;
+}
+
+.texte {
+    margin: 0;
+    color: var(--texte-secondaire);
+}
+
+/* même soulignement que les liens de la connexion et de l'inscription */
+.lien {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.lien:hover {
+    color: var(--texte-principal);
+}

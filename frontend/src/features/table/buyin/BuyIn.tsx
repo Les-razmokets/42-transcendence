@@ -4,7 +4,7 @@ import { Bouton, Slider } from "@/design-system";
 import { formaterFrancs, formaterHeure, formaterPrix } from "@/lib/format";
 import styles from "./BuyIn.module.css";
 import { MenuDeroulant } from "@/design-system/composites/MenuDeroulant";
-import { creneauxArrivee } from "./format";
+import { creneauxArrivee } from "../format";
 
 
 type BuyInProps = {

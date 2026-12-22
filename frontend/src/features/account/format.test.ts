@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { MyPayment } from '@transcendence/shared';
-import { annulable, etatConfirmation, referenceReservation, trierReservations } from './format';
+import { annulable, etatConfirmation, finAttente, infoTexte, referenceReservation, trierReservations } from './format';
 
 // Paiement réussi et réservation confirmée ; chaque test ne change que ce qui l'intéresse
 function paiement(
-  modifs: Partial<Pick<MyPayment, 'id' | 'status' | 'amount'>> = {},
+  modifs: Partial<Pick<MyPayment, 'id' | 'status' | 'amount' | 'createdAt'>> = {},
   reservation: Partial<Pick<MyPayment['reservation'], 'id' | 'status' | 'arrivalAt'>> = {},
 ): MyPayment {
   return {
@@ -153,3 +153,59 @@ describe('etatConfirmation', () => {
     expect(etatConfirmation(paiement({}, { status: 'CANCELLED' }))).toBe('annulee');
   });
 });
+
+// paiement créé à 17:00 (UTC) : la place est gardée jusqu'à 17:15
+describe('finAttente', () => {
+  it('15 minutes après la création du paiement', () => {
+    expect(finAttente(paiement()).toISOString()).toBe('2026-12-12T17:15:00.000Z');
+  });
+});
+
+describe('trierReservations : paiement en attente', () => {
+  const attente = (id: string) => paiement({ id, status: 'FAILED' }, { status: 'PENDING_PAYMENT' });
+
+  it('dans « À venir » tant que la place est gardée', () => {
+    const { aVenir, passees } = trierReservations([attente('a')], new Date('2026-12-12T17:10:00.000Z'));
+    expect(aVenir.map((p) => p.id)).toEqual(['a']);
+    expect(passees).toEqual([]);
+  });
+
+  it('nulle part une fois les 15 minutes passées', () => {
+    const { aVenir, passees } = trierReservations([attente('a')], new Date('2026-12-12T17:15:00.000Z'));
+    expect(aVenir).toEqual([]);
+    expect(passees).toEqual([]);
+  });
+});
+
+describe('infoTexte', () => {
+  // arrivée prévue à 20:00 (UTC)
+  const avant = new Date('2026-12-12T18:00:00.000Z');
+  const retard29 = new Date('2026-12-12T20:29:00.000Z');
+  const retard30 = new Date('2026-12-12T20:30:00.000Z');
+
+  it('réservation en attente de paiement -> enAttente', () => {
+    expect(infoTexte(paiement({ status: 'PENDING' }, { status: 'PENDING_PAYMENT' }), avant)).toBe('enAttente');
+    expect(infoTexte(paiement({ status: 'FAILED' }, { status: 'PENDING_PAYMENT' }), avant)).toBe('enAttente');
+  });
+
+  it('Stripe a confirmé le remboursement -> rembourse', () => {
+    expect(infoTexte(paiement({ status: 'REFUNDED' }, { status: 'CANCELLED' }), avant)).toBe('rembourse');
+  });
+
+  it.each(['CANCELLED', 'NO_SHOW', 'EXPIRED'] as const)(
+    'réservation %s encore payée (remboursement pas arrivé) -> remboursementEnCours',
+    (status) => {
+      expect(infoTexte(paiement({}, { status }), avant)).toBe('remboursementEnCours');
+    },
+  );
+
+  it.each(['CONFIRMED', 'SEATED', 'COMPLETED'] as const)('réservation %s payée -> paye', (status) => {
+    expect(infoTexte(paiement({}, { status }), avant)).toBe('paye');
+  });
+
+  it('confirmée avec 30 min de retard : déjà absent, donc remboursement en cours', () => {
+    expect(infoTexte(paiement(), retard29)).toBe('paye');
+    expect(infoTexte(paiement(), retard30)).toBe('remboursementEnCours');
+  });
+});
+

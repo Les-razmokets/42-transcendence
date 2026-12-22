@@ -6,9 +6,9 @@ import type { ExportMyProfileComplete, MyProfileWithMemberships } from '@transce
 import '@/lib/i18n';
 import { currentUserMock } from '@/lib/mocks/session';
 import { ParametresPage } from './ParametresPage';
-import { deleteMe, exportMe } from './api';
+import { deleteMe, exportMe } from '../api';
 
-vi.mock('./api', () => ({ exportMe: vi.fn(), deleteMe: vi.fn() }));
+vi.mock('../api', () => ({ exportMe: vi.fn(), deleteMe: vi.fn() }));
 
 let utilisateur: MyProfileWithMemberships = currentUserMock;
 const disconnect = vi.fn();

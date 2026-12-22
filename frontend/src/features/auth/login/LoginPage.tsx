@@ -1,11 +1,11 @@
 import { useEffect, useState, type SubmitEvent } from "react";
 import { Link, useNavigate, useLocation, Navigate, useSearchParams } from "react-router";
-import { useTranslation } from "react-i18next";
-import { Bandes, Bouton, ChampSaisie, Logo, Notification } from "../../design-system";
-import { ApiError } from "../../lib/api";
+import { Trans, useTranslation } from "react-i18next";
+import { Bandes, Bouton, ChampSaisie, Logo, Notification } from "../../../design-system";
+import { ApiError } from "../../../lib/api";
 import { SelecteurLangue } from "@/lib/SelecteurLangue";
-import { login } from "./api";
-import styles from "./LoginPage.module.css";
+import { login } from "../api";
+import styles from "../Auth.module.css";
 import { useSession } from "@/lib/session/contexte";
 import type { MyProfileWithMemberships } from "@transcendence/shared";
 import { hasAdminAccess } from "@/features/admin/access";
@@ -121,6 +121,16 @@ export function LoginPage() {
 				<p className={`${styles.secondaire} typo-texte-petit`}>
 					{t('connexion.pasDeCompte')}{' '}
 					<Link to='/register' className={styles.lien}>{t('connexion.creerCompte')}</Link>
+				</p>
+
+				<p className={`${styles.secondaire} typo-legende`}>
+					<Trans
+						i18nKey="legal.conditionsEtPolitique"
+						components={{
+							conditions: <Link to="/terms" target="_blank" className={styles.lien} />,
+							confidentialite: <Link to="/privacy" target="_blank" className={styles.lien} />,
+						}}
+					/>
 				</p>
 			</form>
 		</div>

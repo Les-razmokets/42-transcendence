@@ -115,6 +115,7 @@ services:
       - BLOCKING_PARANOIA=2
       - ANOMALY_INBOUND=5
       - MODSEC_AUDIT_LOG_PARTS=AJDEHZ
+      - HTTPS_PORT=${HTTPS_PORT:-8443}
     healthcheck:
       test: [ "CMD-SHELL", "wget --no-check-certificate --spider -q --header 'Host: localhost' https://127.0.0.1:443/ && wget --no-check-certificate --spider -q --header 'Host: localhost' https://127.0.0.1:443/api/health" ]
       interval: 5s
@@ -136,8 +137,6 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
-    ports:
-      - 127.0.0.1:9090:9090
     restart: unless-stopped
     volumes:
       - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
@@ -151,11 +150,11 @@ services:
         condition: service_healthy
       vault-agent-grafana:
         condition: service_healthy
-    ports:
-      - 127.0.0.1:3001:3000
     environment:
       - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:? GRAFANA_ADMIN_USER is missing in .env}
+      - GF_SERVER_ROOT_URL=https://localhost:${HTTPS_PORT:-8443}/grafana/
       - GF_SECURITY_ADMIN_PASSWORD=$$__file{/run/secrets/admin_password}
+      - GF_SERVER_SERVE_FROM_SUB_PATH=true
     restart: unless-stopped
     volumes:
       - grafana-data:/var/lib/grafana

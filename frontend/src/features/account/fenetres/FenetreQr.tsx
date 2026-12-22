@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Bouton, QrCode } from "@/design-system";
 import { Modale } from "@/design-system/composites/Modale";
-import type { ResumeReservation } from "./format";
+import type { ResumeReservation } from "../format";
 import styles from './Fenetres.module.css';
 
 type FenetreQrProps = {

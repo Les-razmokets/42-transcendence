@@ -11,13 +11,15 @@ const classesTypo = {
 } as const;
 
 function initialeNom(nom: string) : string {
-    return nom
+    const initiales = nom
         .trim()
         .split(/\s+/)
-        .slice(0,2)
-        .map((m) => m[0])
+        .map((m) => m.match(/[\p{L}\p{N}]/u)?.[0])
+        .filter((c) => c !== undefined)
+        .slice(0, 2)
         .join('')
-        .toUpperCase()
+        .toUpperCase();
+    return initiales || '?';
 }
 
 export function Avatar(props: AvatarProps) {

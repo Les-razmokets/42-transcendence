@@ -49,7 +49,7 @@ cp .env.example .env
 | `POSTGRES_USER`, `POSTGRES_DB` | Database user and name, the default values work |
 | `FORTY_TWO_UID` | Public ID of the 42 API application |
 | `VITE_STRIPE_PUBLISHABLE_KEY` | Stripe publishable key (`pk_test_…`), see [docs/payments.md](docs/payments.md) |
-| `COMPOSE_PROFILES` | Uncomment it to receive the Stripe webhooks locally |
+| `COMPOSE_PROFILES` | Leave it commented for now: you enable it at step 6, once the real keys are in Vault |
 | `GRAFANA_ADMIN_USER` | Grafana login |
 | `SMTP_*`, `MAIL_FROM` | Emails, the default values work locally |
 
@@ -69,7 +69,17 @@ make vault-secrets
 
 It asks for `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `FORTY_TWO_SECRET`. See [docs/vault.md](docs/vault.md).
 
-6. Optional, add test data:
+6. Receive the Stripe webhooks locally. Do this only after step 5: `stripe-cli` crashes in a loop on the placeholder keys.
+
+Uncomment `COMPOSE_PROFILES=stripe` in `.env`, then start the project again:
+
+```bash
+make
+```
+
+Then follow [the webhook step of docs/vault.md](docs/vault.md#obtenir-le-stripe_webhook_secret) to get the `STRIPE_WEBHOOK_SECRET`, unless your team already has it and you entered it at step 5.
+
+7. Optional, add test data:
 
 ```bash
 make seed
@@ -83,7 +93,7 @@ The accounts created by the seed are listed at the top of `backend/prisma/seed/s
 | --- | --- |
 | Application | https://localhost:8443 |
 | Service status | https://localhost:8443/status |
-| Grafana | http://localhost:3001 |
+| Grafana | https://localhost:8443/grafana/ |
 | Mailpit (local emails) | http://localhost:8025 |
 
 The HTTPS certificate is self-signed, so the browser shows a warning the first time.
