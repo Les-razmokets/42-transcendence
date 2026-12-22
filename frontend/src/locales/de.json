@@ -74,6 +74,7 @@
     "accesRefuse": "Du hast keinen Zugriff auf diese Seite.",
     "tempsReel": "Live-Aktualisierungen nicht verfügbar.",
     "aucunCasino": "Du verwaltest kein Casino.",
+    "chargement": "Statistiken werden geladen…",
     "ecranStats": {
       "titre": "Statistiken",
       "sousTitre": "Aktivität des Casinos, pro Casinotag (5 bis 5 Uhr).",
@@ -92,7 +93,7 @@
         "encaisse": "Eingenommen",
         "rembourse": "Erstattet",
         "net": "Netto",
-        "absences": "Nichterscheinen"
+        "absences": "No-Show-Quote"
       },
       "erreurPeriode": "Ungültiger Zeitraum: Der Beginn muss vor dem Ende liegen, und der Zeitraum darf höchstens 92 Tage betragen.",
       "erreurIntrouvable": "Dieses Casino oder dieser Tisch existiert nicht.",

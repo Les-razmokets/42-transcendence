@@ -87,6 +87,7 @@
       "exporterMessage": "Download the statistics from {{du}} to {{au}} ({{table}})?",
       "exporterConfirmer": "Download",
       "annuler": "Cancel",
+      "chargement": "Loading statistics…",
       "chiffres": {
         "reservations": "Bookings",
         "encaisse": "Collected",

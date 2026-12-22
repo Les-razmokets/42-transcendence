@@ -87,6 +87,7 @@
       "exporterMessage": "Télécharger les statistiques du {{du}} au {{au}} ({{table}}) ?",
       "exporterConfirmer": "Télécharger",
       "annuler": "Annuler",
+      "chargement": "Chargement des statistiques…",
       "chiffres": {
         "reservations": "Réservations",
         "encaisse": "Encaissé",

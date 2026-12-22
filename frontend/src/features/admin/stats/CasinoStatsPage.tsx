@@ -13,11 +13,17 @@ import { cleErreurStats } from './errors';
 import { formaterJour, formaterPourcentage, periodeParDefaut, periodeValide } from './calculs';
 import styles from './Stats.module.css';
 
-// delai pour regrouper une rafale de « stats:changed » en un seul rechargement
+// delai pour regrouper une rafale de « stats:changed » en un seul rechargement,
+// et pour ignorer « rejointe » juste apres un chargement (pas de double requete a l'ouverture)
 const REGROUPEMENT_MS = 2000;
 
 function filtresParDefaut(): FiltresStats {
 	return { ...periodeParDefaut(new Date()), table: '' };
+}
+
+// identifie une demande : les chiffres affiches doivent correspondre a ces filtres-la
+function cleDe(casinoId: string, filtres: FiltresStats): string {
+	return `${casinoId}|${filtres.du}|${filtres.au}|${filtres.table}`;
 }
 
 // telecharge le CSV avec un lien <a download> : la page reste ouverte
@@ -37,12 +43,15 @@ export function CasinoStatsPage() {
 
 	const [filtres, setFiltres] = useState<FiltresStats>(filtresParDefaut);
 	const [tables, setTables] = useState<Table[]>([]);
-	const [stats, setStats] = useState<CasinoStats | null>(null);
-	const [erreur, setErreur] = useState<string | null>(null);
+	// les chiffres ET les filtres qui les ont produits : sans ca, on afficherait
+	// les chiffres de l'ancienne periode pendant le chargement de la nouvelle
+	const [resultat, setResultat] = useState<{ cle: string; stats: CasinoStats } | null>(null);
+	const [erreur, setErreur] = useState<{ cle: string; message: string } | null>(null);
 	const [erreurTables, setErreurTables] = useState(false);
 	const [confirmerExport, setConfirmerExport] = useState(false);
 
 	const valide = periodeValide(filtres.du, filtres.au);
+	const cle = cleDe(casinoId, filtres);
 
 	// tables du filtre : une seule fois par casino
 	useEffect(() => {
@@ -68,20 +77,21 @@ export function CasinoStatsPage() {
 		if (!valide)
 			return;
 		let annule = false;
+		const demande = cleDe(casinoId, filtres);
+		let derniereDemande = 0;
 
 		function charger() {
+			derniereDemande = Date.now();
 			getStats(casinoId, filtres)
 				.then((s) => {
 					if (annule)
 						return;
-					setStats(s);
+					setResultat({ cle: demande, stats: s });
 					setErreur(null);
 				})
 				.catch((err) => {
-					if (annule)
-						return;
-					setStats(null);
-					setErreur(cleErreurStats(err));
+					if (!annule)
+						setErreur({ cle: demande, message: cleErreurStats(err) });
 				});
 		}
 
@@ -96,21 +106,33 @@ export function CasinoStatsPage() {
 			}, REGROUPEMENT_MS);
 		}
 
+		// salle staff (re)jointe : on rattrape ce qui a change pendant une coupure.
+		// Juste apres un chargement (ouverture de la page), il n'y a rien a rattraper
+		function salleRejointe() {
+			if (Date.now() - derniereDemande < REGROUPEMENT_MS)
+				return;
+			charger();
+		}
+
 		charger();
 		socket.on(WS_EVENTS.STATS_CHANGED, statsChangees);
-		// la salle staff vient d'etre (re)jointe : on rattrape ce qui a change pendant la coupure
-		roomStaff.addEventListener('rejointe', charger);
+		roomStaff.addEventListener('rejointe', salleRejointe);
 
 		return () => {
 			annule = true;
 			clearTimeout(regroup);
 			socket.off(WS_EVENTS.STATS_CHANGED, statsChangees);
-			roomStaff.removeEventListener('rejointe', charger);
+			roomStaff.removeEventListener('rejointe', salleRejointe);
 		};
 	}, [casinoId, filtres, valide]);
 
+	// on n'affiche que ce qui correspond aux filtres actuels
+	const stats = resultat?.cle === cle ? resultat.stats : null;
+	const erreurActuelle = erreur?.cle === cle ? erreur.message : null;
+	const chargement = valide && stats === null && erreurActuelle === null;
+
 	// periode invalide : message local, sans requete
-	const message = valide ? erreur : 'admin.ecranStats.erreurPeriode';
+	const message = valide ? erreurActuelle : 'admin.ecranStats.erreurPeriode';
 	const nomTable = tables.find((tb) => tb.id === filtres.table)?.name ?? t('admin.ecranStats.toutesLesTables');
 
 	const chiffres = stats && [
@@ -179,6 +201,12 @@ export function CasinoStatsPage() {
 			{message && <Notification variante="erreur">{t(message)}</Notification>}
 			{erreurTables && (
 				<Notification variante="erreur">{t('admin.ecranStats.erreurTables')}</Notification>
+			)}
+
+			{chargement && (
+				<p role="status" className={`${styles.chargement} ${styles.secondaire} typo-texte-petit`}>
+					{t('admin.ecranStats.chargement')}
+				</p>
 			)}
 
 			{valide && chiffres && (

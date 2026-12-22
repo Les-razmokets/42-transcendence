@@ -1,3 +1,6 @@
+@import '@/design-system/tokens/ecrans.css';
+
+/* tableau de bord : la largeur « mise en page complete » du design system */
 .page {
 	display: flex;
 	flex-direction: column;
@@ -20,6 +23,7 @@
 	color: var(--texte-secondaire);
 }
 
+/* les filtres passent a la ligne tout seuls quand la place manque */
 .filtres {
 	display: flex;
 	flex-wrap: wrap;
@@ -27,6 +31,7 @@
 	gap: var(--espace-12);
 }
 
+/* filtre de table : memes regles que ChampSaisie (libelle au-dessus, meme hauteur, meme bordure) */
 .champ {
 	display: flex;
 	flex-direction: column;
@@ -34,6 +39,7 @@
 	color: var(--texte-principal);
 }
 
+/* conteneur de la liste : sert de repere pour placer la fleche par-dessus */
 .zoneSelection {
 	position: relative;
 	display: flex;
@@ -41,10 +47,11 @@
 }
 
 .selection {
+	/* retire l'apparence du navigateur (Safari, Chrome…) pour appliquer celle du site */
 	appearance: none;
 	-webkit-appearance: none;
 	box-sizing: border-box;
-	min-width: 200px;
+	min-width: var(--largeur-menu);   /* meme largeur que MenuDeroulant, qu'il remplace */
 	height: var(--hauteur-champ);
 	padding: 0 var(--espace-40) 0 var(--espace-16);   /* place a droite pour la fleche */
 	border: 1.5px solid var(--bordure-defaut);
@@ -61,6 +68,7 @@
 	box-shadow: var(--anneau-focus);
 }
 
+/* la fleche : posee par-dessus la liste, a droite ; les clics la traversent jusqu'a la liste */
 .fleche {
 	position: absolute;
 	right: var(--espace-16);
@@ -69,17 +77,39 @@
 	color: var(--texte-secondaire);
 }
 
+/* les 5 chiffres : 5 colonnes, 3 sur tablette, 2 sur telephone (tailles d'ecran du design system) */
 .chiffres {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+	grid-template-columns: repeat(5, minmax(0, 1fr));
 	gap: var(--espace-16);
 	margin: 0;
 }
 
+@media (--m) {
+	.chiffres {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}
+
+@media (--xs) {
+	.chiffres {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	/* sur telephone, la liste des tables prend toute la largeur au lieu de deborder */
+	.champ,
+	.selection {
+		width: 100%;
+		min-width: 0;
+	}
+}
+
+/* une carte par chiffre: meme fond et meme bordure que les lignes de reservations */
 .carte {
 	display: flex;
 	flex-direction: column;
 	gap: var(--espace-4);
+	min-width: 0;
 	padding: var(--espace-16) var(--espace-20);
 	background: var(--fond-surface);
 	border: 1px solid var(--bordure-subtile);
@@ -89,4 +119,9 @@
 .valeur {
 	margin: 0;
 	font-variant-numeric: tabular-nums;
+	overflow-wrap: anywhere;
+}
+
+.chargement {
+	margin: 0;
 }
