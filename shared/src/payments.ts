@@ -8,6 +8,7 @@ export const PAYMENT_CURRENCY = "chf" as const;
 export const BUY_IN_MIN_BB = 50;
 export const BUY_IN_MAX_BB = 150;
 export const BUY_IN_STEP_BB = 5;
+export const MAX_BLIND = 6000;
 
 export function buyInLimits(bigBlind: number) {
   return {
