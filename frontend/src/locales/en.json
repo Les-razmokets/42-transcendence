@@ -111,7 +111,8 @@
       "confirmerSupprimer": "Delete",
       "erreurPropreRole": "You can't change your own role.",
       "erreurSuppression": "This account can't be deleted: it's yours, it's the only owner of a casino (appoint another owner first), or the player is seated at a table.",
-      "erreurInvalide": "Invalid information: check the phone number (Swiss number).",
+      "erreurInvalide": "Invalid information.",
+      "erreurTelephone": "Invalid Swiss phone number.",
       "erreurInterdit": "You're not allowed to do this.",
       "erreurIntrouvable": "This account no longer exists. The list has been updated.",
       "erreurTropDeTentatives": "Too many attempts, try again in a few minutes.",
@@ -521,7 +522,7 @@
       "conditions": "Terms of service"
     },
     "acceptation": "By creating an account, you accept the <conditions>terms of service</conditions> and the <confidentialite>privacy policy</confidentialite>.",
-    "conditionsEtPolitique" : "The <conditions>terms of service</conditions> and the <confidentialite>privacy policy</confidentialite>.",
+    "conditionsEtPolitique": "The <conditions>terms of service</conditions> and the <confidentialite>privacy policy</confidentialite>.",
     "miseAJour": "Last updated: 20 December 2026",
     "retour": "Back",
     "confidentialite": {

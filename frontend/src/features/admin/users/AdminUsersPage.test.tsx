@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import '@/lib/i18n';
+import i18n from '@/lib/i18n';
 import type { AdminUser, AdminUsersPage as PageUtilisateurs, MyProfileWithMemberships } from '@transcendence/shared';
 import { ApiError } from '@/lib/api';
 import { currentUserMock } from '@/lib/mocks/session';
@@ -210,8 +210,8 @@ describe('AdminUsersPage', () => {
       expect(updateUser).not.toHaveBeenCalled();
     });
 
-    it('garde la modale ouverte et explique un refus du serveur (400)', async () => {
-      vi.mocked(updateUser).mockRejectedValue(new ApiError(400, 'Bad Request'));
+    it('garde la modale ouverte et dit que le téléphone est refusé par le serveur (400 sur phone)', async () => {
+      vi.mocked(updateUser).mockRejectedValue(new ApiError(400, 'phone must be a valid phone number'));
       renderPage();
       await screen.findByText('lea');
       const user = userEvent.setup();
@@ -222,8 +222,47 @@ describe('AdminUsersPage', () => {
       await user.type(within(modale).getByLabelText('Téléphone'), '123 456 789');
       await user.click(within(modale).getByRole('button', { name: 'Enregistrer' }));
 
-      expect(await within(modale).findByText(/vérifie le téléphone/)).toBeInTheDocument();
+      expect(await within(modale).findByText('Numéro de téléphone suisse invalide.')).toBeInTheDocument();
+      expect(within(modale).queryByText('Informations invalides.')).not.toBeInTheDocument();
+      expect(updateUser).toHaveBeenCalled();   // le message vient bien du serveur, pas du front
       expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    it('garde le message générique pour un 400 qui ne concerne pas le téléphone', async () => {
+      vi.mocked(updateUser).mockRejectedValue(new ApiError(400, 'firstName must be shorter than or equal to 50 characters'));
+      renderPage();
+      await screen.findByText('lea');
+      const user = userEvent.setup();
+
+      await user.click(screen.getByRole('button', { name: 'Modifier lea' }));
+      const modale = screen.getByRole('dialog');
+      await user.click(within(modale).getByRole('button', { name: 'Enregistrer' }));
+
+      expect(await within(modale).findByText('Informations invalides.')).toBeInTheDocument();
+      expect(within(modale).queryByText('Numéro de téléphone suisse invalide.')).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ['fr', 'Numéro de téléphone suisse invalide.'],
+      ['en', 'Invalid Swiss phone number.'],
+      ['de', 'Ungültige Schweizer Telefonnummer.'],
+    ])('traduit l erreur téléphone (%s)', async (langue, texte) => {
+      await i18n.changeLanguage(langue);
+      try {
+        renderPage();
+        await screen.findByText('lea');
+        const user = userEvent.setup();
+        // libelles pris dans la langue active : seul le message d'erreur est verifie en dur
+        const k = (cle: string, options?: Record<string, string>) => i18n.t(`admin.ecranUtilisateurs.${cle}`, options);
+        await user.click(screen.getByRole('button', { name: k('modifierQui', { pseudo: 'lea' }) }));
+        const modale = screen.getByRole('dialog');
+        await user.type(within(modale).getByLabelText(k('telephone')), 'abc');
+        await user.click(within(modale).getByRole('button', { name: k('enregistrer') }));
+
+        expect(await within(modale).findByText(texte)).toBeInTheDocument();
+      } finally {
+        await i18n.changeLanguage('fr');
+      }
     });
 
     describe('téléphone vérifié avant envoi', () => {

@@ -125,12 +125,12 @@ export function LoginPage() {
 
 				<p className={`${styles.secondaire} typo-legende`}>
 					<Trans
-							i18nKey="legal.conditionsEtPolitique"
-							components={{
-								conditions: <Link to="/terms" target="_blank" className={styles.lien} />,
-								confidentialite: <Link to="/privacy" target="_blank" className={styles.lien} />,
-							}}
-						/>
+						i18nKey="legal.conditionsEtPolitique"
+						components={{
+							conditions: <Link to="/terms" target="_blank" className={styles.lien} />,
+							confidentialite: <Link to="/privacy" target="_blank" className={styles.lien} />,
+						}}
+					/>
 				</p>
 			</form>
 		</div>

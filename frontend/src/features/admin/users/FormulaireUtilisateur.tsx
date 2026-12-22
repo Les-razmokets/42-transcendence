@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { AdminUser, AdminUserUpdate, Role } from '@transcendence/shared';
 import { Bouton, BoutonRadio, ChampSaisie, Notification } from '@/design-system';
 import { Modale } from '@/design-system/composites/Modale';
+import { ApiError } from '@/lib/api';
 import { telephoneValide } from '@/lib/telephone';
 import { cleErreurUtilisateur } from './errors';
 import styles from './Users.module.css';
@@ -38,7 +39,7 @@ export function FormulaireUtilisateur(props: FormulaireUtilisateurProps) {
 		}
 		const tel = telephone.trim();
 		if (tel && !telephoneValide(tel)) {
-			setErreur(t('compte.informations.erreurTelephone'));
+			setErreur(t('admin.ecranUtilisateurs.erreurTelephone'));
 			return;
 		}
 
@@ -57,7 +58,11 @@ export function FormulaireUtilisateur(props: FormulaireUtilisateurProps) {
 			onClose();
 		}
 		catch (err) {
-			setErreur(t(cleErreurUtilisateur(err, 'modification')));
+			// numero bien forme mais refuse par le back (pas suisse) : erreur precise plutot que generique
+			if (err instanceof ApiError && err.status === 400 && err.message.includes('phone'))
+				setErreur(t('admin.ecranUtilisateurs.erreurTelephone'));
+			else
+				setErreur(t(cleErreurUtilisateur(err, 'modification')));
 		}
 		finally {
 			setEnvoi(false);
