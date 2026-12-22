@@ -82,7 +82,7 @@ export const router = createBrowserRouter([
               { path: 'reservations/:reservationId', element: <ConfirmationPage />},
             ],
           },
-            { path: 'casinos/:casinoId/tables/:tableId', element: <TablePage />, loader: loadTable },
+            { path: 'casinos/:casinoId/tables/:tableId', element: <TablePage />, loader: loadTable, HydrateFallback: () => null},
         ],
       },
 
