@@ -25,8 +25,8 @@ flowchart TB
         end
 
         subgraph Monitoring["Monitoring"]
-            Prometheus["prometheus · :9090<br/>métriques + alertes"]
-            Grafana["grafana · :3001<br/>dashboards"]
+            Prometheus["prometheus<br/>métriques + alertes"]
+            Grafana["grafana<br/>dashboards"]
             Exporter["postgres-exporter · :9187"]
             Role["create-monitoring-role<br/>(une fois au démarrage)"]
         end
@@ -49,6 +49,7 @@ flowchart TB
         Nginx -- "/" --> Frontend
         Nginx -- "/api" --> Backend
         Nginx -- "/socket.io/ (Upgrade)" --> Backend
+        Nginx -- "/grafana/" --> Grafana
         Backend -- "Prisma" --> DB
         Backup -- "pg_dump → ./backups" --> DB
         Prometheus -. "scrape /api/metrics" .-> Backend
@@ -65,7 +66,7 @@ flowchart TB
 ```
 
 **Notes qui ne tiennent pas dans le dessin :**
-- Ports publiés sur la machine, tous sur `127.0.0.1` uniquement : nginx (`8443` en HTTPS, `8080` en HTTP, modifiables avec `HTTPS_PORT` / `HTTP_PORT` dans le `.env`), `db` (`5432`), `prometheus` (`9090`), `grafana` (`3001`). Le backend et le frontend ne sont **pas** publiés : on passe forcément par nginx.
+- Ports publiés sur la machine, tous sur `127.0.0.1` uniquement : nginx (`8443` en HTTPS, `8080` en HTTP, modifiables avec `HTTPS_PORT` / `HTTP_PORT` dans le `.env`), `db` (`5432`). Prometheus, Grafana, le backend et le frontend ne sont **pas** publiés : on passe forcément par nginx (Grafana sur `/grafana/`).
 - nginx résout les noms `frontend` et `backend` à chaque requête (`resolver 127.0.0.11`). Sans ça, il garderait l'ancienne adresse IP d'un conteneur recréé et renverrait des erreurs.
 - Toute requête qui entre par nginx passe d'abord par le WAF : une attaque reçoit un 403. Voir [`waf.md`](waf.md).
 - nginx renvoie 403 sur `/api/metrics` : seules les métriques lues depuis le réseau Docker (par Prometheus) passent. Voir [`monitoring.md`](monitoring.md).
