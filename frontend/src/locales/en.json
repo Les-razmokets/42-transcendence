@@ -338,6 +338,7 @@
       "mid": "Half · {{montant}}",
       "max": "Max · {{montant}}",
       "continuer": "Continue to payment",
+      "reserveJoueurs": "Administrator accounts can't book a seat.",
       "arrivee": "Arrival time"
     },
     "paiement": {

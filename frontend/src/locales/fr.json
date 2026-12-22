@@ -338,6 +338,7 @@
       "mid": "Moitié · {{montant}}",
       "max": "Max · {{montant}}",
       "continuer": "Continuer vers le paiement",
+      "reserveJoueurs": "Les comptes administrateur ne peuvent pas réserver de place.",
       "arrivee": "Heure d'arrivée"
     },
     "paiement": {
