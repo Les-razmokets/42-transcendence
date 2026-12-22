@@ -110,7 +110,7 @@ docker compose exec vault-agent-grafana cat /tmpfs/admin_password
 | --- | --- |
 | `make down` | Stop the containers |
 | `make logs` | Show the logs |
-| `make test` | Run the backend and frontend tests |
+| `make testback && make testfront` | Run the backend and frontend tests |
 | `make vault-secrets` | Store the external secrets (Stripe and 42) in Vault |
 | `make backup` | Save the database |
 | `make restore` | Restore the latest backup, or another one with `file=backups/<name>.bak` |
@@ -211,7 +211,7 @@ The full schema is in [docs/db-schema.md](docs/db-schema.md).
 | Status page | Shows if the services are working | Lucas |
 | Backups | Automatic backup every 24 hours and restore command | Lucas |
 | Monitoring | Metrics, dashboards and alerts | Lucas |
-| Legal pages | Privacy Policy and Terms of Service (TODO, mandatory) | TODO |
+| Legal pages | Privacy Policy and Terms of Service | Léo |
 
 ## Modules
 
@@ -313,7 +313,7 @@ Challenge: two players could book the same seat at the same time. We solved it w
 - GDPR routes and confirmation emails
 - Translations
 
-Challenge: TODO
+Challenge: Emails translation. We had to create a "pack" for each language which was chosen based on what language was selected from the frontend.
 
 ### Dusan Fama
 
@@ -379,7 +379,7 @@ Our own documentation is in the [docs](docs) folder.
 TODO: each member checks and completes this part.
 
 - **Frédéric**: used Claude to plan tasks, explain concepts, review code, and help write tests and documentation. Such as the fix for demoted admins on the WebSocket.
-- **Léo**: TODO
+- **Léo**: used Claude to determine clear "done when" and steps in issues, write integration and end to end tests, debugging after hitting a wall.
 - **Dusan**: TODO
 - **Lylah**: TODO
 - **Lucas**: TODO
