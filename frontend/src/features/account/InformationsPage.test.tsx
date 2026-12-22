@@ -129,10 +129,87 @@ describe('InformationsPage', () => {
     vi.mocked(updateMe).mockRejectedValue(new ApiError(400, 'phone must be a valid phone number'));
     render(<InformationsPage />);
 
-    await user.type(screen.getByLabelText('Téléphone (facultatif)'), '123');
+    // bien formé pour le front, mais refusé par le back (pas un numéro suisse)
+    await user.type(screen.getByLabelText('Téléphone (facultatif)'), '123 456 789');
     await enregistrer();
 
     expect(await screen.findByText('Numéro de téléphone suisse invalide.')).toBeInTheDocument();
+    // le message vient bien de la réponse du back, pas de la vérification du front
+    expect(updateMe).toHaveBeenCalledWith({ phone: '123 456 789' });
+    expect(connect).not.toHaveBeenCalled();
+  });
+
+  describe('téléphone vérifié avant envoi', () => {
+    it.each([
+      ['des lettres', 'abc'],
+      ['un tiret', '079-123-45-67'],
+      ['trop peu de chiffres', '079 123'],
+      ['trop de chiffres', '079 123 45 67 89 01 23'],
+    ])('refuse %s sans appeler le back, avec l’erreur sous le champ', async (_, valeur) => {
+      const user = userEvent.setup();
+      render(<InformationsPage />);
+
+      await user.type(screen.getByLabelText('Téléphone (facultatif)'), valeur);
+      await enregistrer();
+
+      const champ = screen.getByLabelText('Téléphone (facultatif)');
+      expect(champ).toHaveAccessibleDescription(expect.stringContaining('Numéro de téléphone suisse invalide.'));
+      expect(updateMe).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['format local', '079 123 45 67'],
+      ['format international', '+41 79 123 45 67'],
+    ])('envoie un numéro valide (%s)', async (_, valeur) => {
+      const user = userEvent.setup();
+      render(<InformationsPage />);
+
+      await user.type(screen.getByLabelText('Téléphone (facultatif)'), valeur);
+      await enregistrer();
+
+      expect(updateMe).toHaveBeenCalledWith({ phone: valeur });
+      expect(screen.queryByText('Numéro de téléphone suisse invalide.')).not.toBeInTheDocument();
+    });
+
+    it('envoie le numéro sans les espaces autour', async () => {
+      const user = userEvent.setup();
+      render(<InformationsPage />);
+
+      await user.type(screen.getByLabelText('Téléphone (facultatif)'), '  079 123 45 67  ');
+      await enregistrer();
+
+      expect(updateMe).toHaveBeenCalledWith({ phone: '079 123 45 67' });
+    });
+
+    it('efface l’erreur dès qu’on retouche le champ', async () => {
+      const user = userEvent.setup();
+      render(<InformationsPage />);
+
+      await user.type(screen.getByLabelText('Téléphone (facultatif)'), 'abc');
+      await enregistrer();
+      expect(screen.getByText('Numéro de téléphone suisse invalide.')).toBeInTheDocument();
+
+      await user.clear(screen.getByLabelText('Téléphone (facultatif)'));
+
+      expect(screen.queryByText('Numéro de téléphone suisse invalide.')).not.toBeInTheDocument();
+    });
+
+    it('envoie le numéro corrigé après une erreur', async () => {
+      const user = userEvent.setup();
+      render(<InformationsPage />);
+      const champ = screen.getByLabelText('Téléphone (facultatif)');
+
+      await user.type(champ, 'abc');
+      await enregistrer();
+      expect(updateMe).not.toHaveBeenCalled();
+
+      await user.clear(champ);
+      await user.type(champ, '079 123 45 67');
+      await enregistrer();
+
+      expect(updateMe).toHaveBeenCalledTimes(1);
+      expect(updateMe).toHaveBeenCalledWith({ phone: '079 123 45 67' });
+    });
   });
 
   it('affiche une erreur générique si le back échoue', async () => {

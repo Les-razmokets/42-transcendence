@@ -1,8 +1,9 @@
-import { Outlet, useMatches, useNavigate } from "react-router";
+import { Outlet, useLocation, useMatches, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { EnTeteLobby, EnTeteTable } from "./design-system/composites/EnTete";
 import { useSession } from "./lib/session/contexte";
 import styles from "./Layout.module.css";
+import { LiensLegaux } from "./features/legal/LiensLegaux";
 
 // une route peut se déclarer « écran de navigation » sur téléphone (handle dans Routes.tsx) :
 // l'en-tête montre alors son titre et une flèche retour, au lieu du logo
@@ -20,6 +21,8 @@ export function Layout() {
     const { user } = useSession();
     const { t } = useTranslation();
     const navigate = useNavigate();
+    // Mon compte a déjà ses liens légaux dans son menu : pas de pied de page en double
+    const surCompte = useLocation().pathname.startsWith('/account');
     // la route la plus profonde qui se déclare écran mobile, s'il y en a une
     const ecran = useMatches().map((m) => m.handle).filter(estEcranMobile).at(-1);
 
@@ -50,6 +53,7 @@ export function Layout() {
             <main>
                 <Outlet />
             </main>
+            {!surCompte && <LiensLegaux />}
         </>
     );
 }

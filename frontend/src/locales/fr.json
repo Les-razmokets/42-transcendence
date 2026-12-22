@@ -111,7 +111,8 @@
       "confirmerSupprimer": "Supprimer",
       "erreurPropreRole": "Tu ne peux pas changer ton propre rôle.",
       "erreurSuppression": "Impossible de supprimer ce compte : c'est le tien, il est le seul propriétaire d'un casino (nomme d'abord un autre propriétaire), ou il est assis à une table.",
-      "erreurInvalide": "Informations invalides : vérifie le téléphone (numéro suisse).",
+      "erreurInvalide": "Informations invalides.",
+      "erreurTelephone": "Numéro de téléphone suisse invalide.",
       "erreurInterdit": "Tu n'as pas le droit de faire ça.",
       "erreurIntrouvable": "Ce compte n'existe plus. La liste a été mise à jour.",
       "erreurTropDeTentatives": "Trop de tentatives, réessaie dans quelques minutes.",
@@ -205,6 +206,7 @@
 		"creation": "Création…",
 		"annuler": "Annuler",
 		"erreurNom": "Indique un nom.",
+		"erreurNomTropLong": "Trop long : {{maxNom}} caractères maximum.",
 		"erreurBlinde": "Montant invalide (un nombre entier de francs, au moins 1).",
 		"erreurBlindeTropGrande": "Trop élevé : {{maxBlinde}} francs au maximum.",
 		"erreurGrosseBlinde": "La grosse blinde doit être au moins égale à la petite.",
@@ -523,6 +525,7 @@
       "conditions": "Conditions d'utilisation"
     },
     "acceptation": "En créant un compte, tu acceptes les <conditions>conditions d'utilisation</conditions> et la <confidentialite>politique de confidentialité</confidentialite>.",
+    "conditionsEtPolitique": "Les <conditions>conditions d'utilisation</conditions> et la <confidentialite>politique de confidentialité</confidentialite>.",
     "miseAJour": "Dernière mise à jour : 20 décembre 2026",
     "retour": "Retour",
     "confidentialite": {

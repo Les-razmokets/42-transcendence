@@ -111,7 +111,8 @@
       "confirmerSupprimer": "Löschen",
       "erreurPropreRole": "Du kannst deine eigene Rolle nicht ändern.",
       "erreurSuppression": "Dieses Konto kann nicht gelöscht werden: Es ist dein eigenes, es ist der einzige Owner eines Casinos (ernenne zuerst einen anderen Owner) oder der Spieler sitzt an einem Tisch.",
-      "erreurInvalide": "Ungültige Angaben: Prüfe die Telefonnummer (Schweizer Nummer).",
+      "erreurInvalide": "Ungültige Angaben.",
+      "erreurTelephone": "Ungültige Schweizer Telefonnummer.",
       "erreurInterdit": "Dazu bist du nicht berechtigt.",
       "erreurIntrouvable": "Dieses Konto existiert nicht mehr. Die Liste wurde aktualisiert.",
       "erreurTropDeTentatives": "Zu viele Versuche, versuche es in ein paar Minuten erneut.",
@@ -205,6 +206,7 @@
       "creation": "Wird erstellt…",
       "annuler": "Abbrechen",
       "erreurNom": "Gib einen Namen ein.",
+      "erreurNomTropLong": "Zu lang: max. {{maxNom}} Zeichen.",
       "erreurBlinde": "Ungültiger Betrag (mind. 0.01 CHF, höchstens zwei Dezimalstellen).",
       "erreurBlindeTropGrande": "Zu hoch: höchstens {{maxBlinde}} Franken.",
       "erreurGrosseBlinde": "Der Big Blind muss mindestens so hoch sein wie der Small Blind.",
@@ -523,6 +525,7 @@
       "conditions": "Nutzungsbedingungen"
     },
     "acceptation": "Mit der Kontoerstellung akzeptierst du die <conditions>Nutzungsbedingungen</conditions> und die <confidentialite>Datenschutzerklärung</confidentialite>.",
+    "conditionsEtPolitique": "Die <conditions>Nutzungsbedingungen</conditions> und die <confidentialite>Datenschutzerklärung</confidentialite>.",
     "miseAJour": "Zuletzt aktualisiert: 20. Dezember 2026",
     "retour": "Zurück",
     "confidentialite": {
