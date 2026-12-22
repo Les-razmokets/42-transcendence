@@ -73,6 +73,26 @@ export class CasinosService {
     return casino;
   }
 
+  private casinoConflict(error: unknown) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2002'
+    ) {
+      const info = error.meta as
+        | {
+            driverAdapterError?: {
+              cause?: { constraint?: { index?: string } };
+            };
+          }
+        | undefined;
+      const target = info?.driverAdapterError?.cause?.constraint?.index;
+      let field = 'Name or address';
+      if (target?.includes('name')) field = 'name';
+      else if (target?.includes('address')) field = 'address';
+      throw new ConflictException(`${field} already in use.`);
+    }
+  }
+
   async updateCasino(
     casinoId: string,
     dto: CasinosUpdateDto,
@@ -96,6 +116,7 @@ export class CasinosService {
       ) {
         throw new NotFoundException();
       }
+      this.casinoConflict(error);
       throw error;
     }
   }
@@ -106,23 +127,7 @@ export class CasinosService {
         data: { name: dto.name, city: dto.city, address: dto.address },
       });
     } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
-        const info = error.meta as
-          | {
-              driverAdapterError?: {
-                cause?: { constraint?: { index?: string } };
-              };
-            }
-          | undefined;
-        const target = info?.driverAdapterError?.cause?.constraint?.index;
-        let field = 'Name or address';
-        if (target?.includes('name')) field = 'name';
-        else if (target?.includes('address')) field = 'address';
-        throw new ConflictException(`${field} already in use.`);
-      }
+      this.casinoConflict(error);
       throw error;
     }
   }

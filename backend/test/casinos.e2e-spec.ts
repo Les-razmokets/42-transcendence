@@ -614,6 +614,91 @@ describe('Casino routes (e2e)', () => {
         expect(await row(casinoIds.A)).toEqual(before);
       },
     );
+
+    // name and address are unique: taking those of another casino is a 409, never a 500
+    describe('name or address already in use -> 409', () => {
+      const conflicts: [string, Actor, Record<string, string>, string][] = [
+        ['name of another casino', 'ownerA', { name: 'Casino B' }, 'name'],
+        [
+          'address of another casino',
+          'ownerA',
+          { address: 'aldjrfhaucb' },
+          'address',
+        ],
+        [
+          'name of a deleted casino (it stays taken)',
+          'ownerA',
+          { name: 'Casino Deleted' },
+          'name',
+        ],
+        [
+          'address of a deleted casino',
+          'ownerA',
+          { address: 'alidufhalfb' },
+          'address',
+        ],
+        ['same, sent by an admin', 'admin', { name: 'Casino B' }, 'name'],
+        [
+          'taken name, once trimmed',
+          'ownerA',
+          { name: '  Casino B  ' },
+          'name',
+        ],
+      ];
+
+      it.each(conflicts)(
+        '%s -> 409 naming the field, and the row is unchanged',
+        async (_label, actor, body, field) => {
+          const before = await row(casinoIds.A);
+
+          const res = await send(actor, 'patch', pathFor('A'), body).expect(
+            409,
+          );
+
+          expect(res.body.message).toBe(`${field} already in use.`);
+          expect(await row(casinoIds.A)).toEqual(before);
+        },
+      );
+
+      it('a taken name next to a valid field: nothing is saved, not even the valid one', async () => {
+        const before = await row(casinoIds.A);
+
+        await send('ownerA', 'patch', pathFor('A'), {
+          city: 'Geneva',
+          name: 'Casino B',
+        }).expect(409);
+
+        expect(await row(casinoIds.A)).toEqual(before);
+      });
+
+      it('the other casino is not touched either', async () => {
+        const otherBefore = await row(casinoIds.B);
+
+        await send('ownerA', 'patch', pathFor('A'), {
+          name: 'Casino B',
+        }).expect(409);
+
+        expect(await row(casinoIds.B)).toEqual(otherBefore);
+      });
+
+      it('sending back its OWN name and address is not a conflict', async () => {
+        await send('ownerA', 'patch', pathFor('A'), {
+          name: 'Casino A',
+          address: 'adgadgad',
+        }).expect(200);
+      });
+
+      it('once the other casino is renamed, its old name is free again', async () => {
+        await send('admin', 'patch', pathFor('B'), {
+          name: 'Casino B2',
+        }).expect(200);
+
+        await send('ownerA', 'patch', pathFor('A'), {
+          name: 'Casino B',
+        }).expect(200);
+        expect((await row(casinoIds.A)).name).toBe('Casino B');
+      });
+    });
   });
 
   // ------------------------------------------------------ nothing is revealed
