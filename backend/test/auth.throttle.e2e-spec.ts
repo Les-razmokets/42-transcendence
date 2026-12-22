@@ -38,6 +38,7 @@ describe('Rate limiting (e2e)', () => {
 
   const server = () => app.getHttpServer();
 
+  // Tente une connexion, avec de mauvais identifiants par défaut.
   const login = (
     email = 'nobody@example.com',
     password = 'Wrong-Password-1!',

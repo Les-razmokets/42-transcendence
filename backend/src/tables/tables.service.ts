@@ -41,6 +41,8 @@ export class TablesService {
     private readonly prismaService: PrismaService,
     private readonly events: EventEmitter2,
   ) {}
+  // Crée une table avec ses places numérotées à partir de 1, après avoir validé
+  // les blinds et le nombre de places.
   async create(casinoId: string, dto: CreateTableDto) {
     this.assertValidBlinds(dto.smallBlind, dto.bigBlind);
     this.assertValidSeats(dto.variant, dto.maxSeats);
@@ -77,12 +79,14 @@ export class TablesService {
     return withReserved;
   }
 
+  // Renvoie une table avec ses places et leur état réservé ou non.
   async findById(casinoId: string, id: string) {
     const table = await this.findTable(casinoId, id);
     const [withReserved] = await withReservedSeats(this.prismaService, [table]);
     return withReserved;
   }
 
+  // Cherche une table non supprimée dans ce casino, sinon 404.
   private async findTable(casinoId: string, id: string) {
     const table = await this.prismaService.pokerTable.findUnique({
       where: { id, deletedAt: null, casinoId, casino: { deletedAt: null } },
@@ -94,6 +98,8 @@ export class TablesService {
     return table;
   }
 
+  // Liste les tables non supprimées du casino par ordre alphabétique, avec
+  // l'état réservé des places.
   async findAll(casinoId: string) {
     const tables = await this.prismaService.pokerTable.findMany({
       where: { deletedAt: null, casinoId, casino: { deletedAt: null } },
@@ -103,6 +109,8 @@ export class TablesService {
     return withReservedSeats(this.prismaService, tables);
   }
 
+  // Met à jour la table et ajoute ou retire des places si maxSeats change.
+  // Refuse (409) de retirer une place occupée ou réservée.
   async updateTable(casinoId: string, id: string, dto: PutTableDto) {
     const table = await this.findTable(casinoId, id);
     this.assertValidBlinds(dto.smallBlind, dto.bigBlind);
@@ -172,6 +180,8 @@ export class TablesService {
     return withReserved;
   }
 
+  // Suppression logique de la table, refusée (409) si une place est occupée ou
+  // réservée.
   async deleteTable(casinoId: string, id: string) {
     await this.findTable(casinoId, id);
     await this.prismaService.$transaction(async (tx) => {
@@ -198,6 +208,8 @@ export class TablesService {
     this.emitTableChanged(casinoId, id);
   }
 
+  // Met à jour l'état en direct de la table, et date le montant sur la table
+  // s'il est fourni.
   async updateState(casinoId: string, id: string, dto: TableStateDto) {
     await this.findTable(casinoId, id);
     const now = new Date();
@@ -214,6 +226,9 @@ export class TablesService {
     return withReserved;
   }
 
+  // Occupe ou libère une place pour un joueur sans réservation. Refuse (409) si
+  // une réservation proche bloque la place ou si un joueur avec réservation y
+  // est assis.
   async updateSeat(
     casinoId: string,
     tableId: string,
@@ -291,6 +306,7 @@ export class TablesService {
     await tx.$queryRaw`SELECT id FROM "Seat" WHERE "tableId" = ${tableId} AND "seatNumber" > ${afterSeatNumber} FOR UPDATE`;
   }
 
+  // Signale que la table a changé, pour rafraîchir les clients WebSocket.
   private emitTableChanged(casinoId: string, tableId: string) {
     this.events.emit(DOMAIN_EVENTS.TABLE_CHANGED, {
       casinoId,
@@ -318,6 +334,7 @@ export class TablesService {
     }
   }
 
+  // Refuse (400) une big blind plus petite que la small blind.
   private assertValidBlinds(smallBlind: number, bigBlind: number) {
     if (bigBlind < smallBlind) {
       throw new BadRequestException(
@@ -326,6 +343,7 @@ export class TablesService {
     }
   }
 
+  // Refuse (400) plus de 8 places sur une table d'Omaha.
   private assertValidSeats(variant: PokerVariant, maxSeats: number) {
     if (variant === PokerVariant.OMAHA && maxSeats > 8) {
       throw new BadRequestException(

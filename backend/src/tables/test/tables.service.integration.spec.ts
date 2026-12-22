@@ -29,6 +29,7 @@ describe('TablesService (intégration)', () => {
   // Préfixe unique par exécution, pour ne nettoyer que nos propres données
   const prefix = `t-${Date.now().toString(36)}`;
 
+  // Fabrique un DTO de table valide, modifiable via overrides.
   const makeDto = (
     name: string,
     overrides: Partial<CreateTableDto> = {},
@@ -82,9 +83,12 @@ describe('TablesService (intégration)', () => {
   // « une réservation active par place / par joueur et par journée » ne
   // peut pas faire échouer un test à cause d'un autre.
   let dayOffset = 2;
+  // Renvoie un jour futur différent à chaque appel.
   const nextFutureDay = () => new Date(Date.now() + dayOffset++ * DAY_MS);
+  // Renvoie un jour passé différent à chaque appel.
   const pastDay = () => new Date(Date.now() - dayOffset++ * DAY_MS);
 
+  // Insère une réservation sur une place, directement en base.
   async function reserve(
     tableId: string,
     seatNumber: number,
@@ -486,6 +490,7 @@ describe('TablesService (intégration)', () => {
 
   describe('updateSeat : walk-in', () => {
     const HOUR_MS = 60 * 60 * 1000;
+    // Date située dans `ms` millisecondes.
     const inMs = (ms: number) => new Date(Date.now() + ms);
 
     // Ces réservations tombent aujourd'hui ou demain (journée casino) : on
@@ -498,17 +503,20 @@ describe('TablesService (intégration)', () => {
       });
     });
 
+    // Crée une table et la note dans walkInTableIds.
     const newWalkInTable = async (name: string) => {
       const created = await service.create(casinoId, makeDto(`walkin-${name}`));
       walkInTableIds.push(created.id);
       return created;
     };
 
+    // Relit une place en base.
     const seatRow = (tableId: string, seatNumber: number) =>
       prisma.seat.findUniqueOrThrow({
         where: { tableId_seatNumber: { tableId, seatNumber } },
       });
 
+    // Force le statut d'une place, directement en base.
     const setSeat = (tableId: string, seatNumber: number, status: SeatStatus) =>
       prisma.seat.update({
         where: { tableId_seatNumber: { tableId, seatNumber } },
@@ -517,6 +525,7 @@ describe('TablesService (intégration)', () => {
 
     describe('événement TABLE_CHANGED (après le commit)', () => {
       afterEach(() => jest.restoreAllMocks());
+      // Espionne les événements émis par le service.
       const spyEmit = () =>
         jest.spyOn(moduleRef.get(EventEmitter2, { strict: false }), 'emit');
 
@@ -659,6 +668,7 @@ describe('TablesService (intégration)', () => {
     });
 
     describe('table en PAUSED', () => {
+      // Met une table en pause, directement en base.
       const pause = (tableId: string) =>
         prisma.pokerTable.update({
           where: { id: tableId },

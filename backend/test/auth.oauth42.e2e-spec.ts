@@ -203,6 +203,8 @@ describe('42 OAuth (e2e)', () => {
     });
 
     it('the state is 32 random bytes in hex, new on every call', async () => {
+      // Lance une connexion 42 et récupère le `state` dans l'URL de
+      // redirection.
       const stateOf = async () =>
         new URL(
           (await http().get('/api/auth/42').expect(302)).headers.location,

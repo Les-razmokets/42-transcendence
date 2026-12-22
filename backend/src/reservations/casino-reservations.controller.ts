@@ -23,6 +23,8 @@ import {
 export class CasinoReservationsController {
   constructor(private readonly reservationsService: ReservationsService) {}
 
+  // Liste les réservations actives d'une journée casino, pour le staff (FLOOR
+  // minimum).
   @RequireCasinoRole('FLOOR')
   @Get()
   findForFloor(
@@ -32,6 +34,7 @@ export class CasinoReservationsController {
     return this.reservationsService.findForFloor(casinoId, query.day);
   }
 
+  // Check-in : le joueur est arrivé et s'installe à sa place.
   @SerializeOptions({ schema: reservationSchema })
   @RequireCasinoRole('FLOOR')
   @Post(':id/seat')
@@ -43,6 +46,7 @@ export class CasinoReservationsController {
     return this.reservationsService.updateSeatedForFloor(casinoId, id);
   }
 
+  // Check-out : le joueur quitte la table et libère sa place.
   @SerializeOptions({ schema: reservationSchema })
   @RequireCasinoRole('FLOOR')
   @Post(':id/leave')
@@ -54,6 +58,7 @@ export class CasinoReservationsController {
     return this.reservationsService.updateLeavedForFloor(casinoId, id);
   }
 
+  // Marque la réservation en no-show : le joueur ne s'est pas présenté.
   @SerializeOptions({ schema: reservationSchema })
   @RequireCasinoRole('FLOOR')
   @Post(':id/no-show')

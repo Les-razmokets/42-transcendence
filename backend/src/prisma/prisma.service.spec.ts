@@ -4,6 +4,7 @@ import { PrismaService } from './prisma.service';
 
 // Test unitaire : aucune connexion à Postgres, le pool pg ne se connecte qu'à la première requête.
 describe('PrismaService', () => {
+  // Compile un module de test contenant PrismaService et la config donnée.
   const compileWith = (config: ConfigService) =>
     Test.createTestingModule({
       providers: [PrismaService, { provide: ConfigService, useValue: config }],

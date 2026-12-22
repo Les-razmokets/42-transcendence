@@ -11,6 +11,8 @@ const parisFormatter = new Intl.DateTimeFormat('en-CA', {
   hourCycle: 'h23',
 });
 
+// Renvoie la journée casino (YYYY-MM-DD) d'une date, à l'heure de Paris. Avant
+// 5h du matin, on compte encore dans la journée de la veille.
 export function casinoDay(date: Date): string {
   const { year, month, day, hour } = parisParts(date);
   const casinoDate = hour < CASINO_CLOSING_HOUR ? day - 1 : day;
@@ -28,13 +30,17 @@ export function casinoDayStart(day: string, offsetDays = 0): Date {
   return new Date(utc - parisOffsetHours * 60 * 60 * 1000);
 }
 
+// Indique si la date tombe pendant la fermeture des casinos (5h-8h, heure de
+// Paris).
 export function isCasinoClosed(date: Date): boolean {
   const { hour } = parisParts(date);
   return CASINO_CLOSING_HOUR <= hour && hour < CASINO_OPENING_HOUR;
 }
 
+// Découpe une date en année, mois, jour et heure de Paris.
 function parisParts(date: Date) {
   const parts = parisFormatter.formatToParts(date);
+  // Extrait une des parties de la date sous forme de nombre.
   const get = (type: Intl.DateTimeFormatPartTypes) =>
     Number(parts.find((part) => part.type === type)?.value);
   return {

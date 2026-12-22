@@ -279,6 +279,7 @@ describe('WebsocketsListener, issue 7 (behaviour)', () => {
 
   const membershipChanged = (userId: string, casinoId = CASINO_A) =>
     emitter.emitAsync(DOMAIN_EVENTS.MEMBERSHIP_CHANGED, { casinoId, userId });
+  // Émet un changement de rôle et attend la fin des listeners.
   const roleChanged = (userId: string) =>
     emitter.emitAsync(DOMAIN_EVENTS.USER_ROLE_CHANGED, { userId });
   const sessionEnded = (userId: string, sessionId: string) =>
@@ -475,6 +476,7 @@ describe('WebsocketsListener, issue 7 (behaviour)', () => {
 
   // ====================================================== user.role-changed
   describe('user.role-changed', () => {
+    // Rétrograde l'admin en simple USER dans la fausse base.
     const demote = () =>
       db.users.set(ADMIN_ID, { id: ADMIN_ID, role: 'USER', deletedAt: null });
 

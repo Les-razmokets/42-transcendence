@@ -25,6 +25,7 @@ import { RequireCasinoRole } from '../casinos/utils/casinos-role.decorator';
 export class TablesController {
   constructor(private readonly tablesService: TablesService) {}
 
+  // Crée une table dans le casino (OWNER uniquement).
   @RequireCasinoRole('OWNER')
   @Post()
   createTable(
@@ -34,6 +35,7 @@ export class TablesController {
     return this.tablesService.create(casinoId, dto);
   }
 
+  // Renvoie une table du casino avec ses places.
   @Get(':id')
   async findOne(
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -42,6 +44,7 @@ export class TablesController {
     return await this.tablesService.findById(casinoId, id);
   }
 
+  // Liste les tables du casino.
   @Get()
   async findAll(
     @Param('casinoId', new ParseUUIDPipe()) casinoId: string,
@@ -49,6 +52,7 @@ export class TablesController {
     return await this.tablesService.findAll(casinoId);
   }
 
+  // Supprime une table du casino (OWNER uniquement).
   @RequireCasinoRole('OWNER')
   @Delete(':id')
   @HttpCode(204)
@@ -59,6 +63,7 @@ export class TablesController {
     await this.tablesService.deleteTable(casinoId, id);
   }
 
+  // Remplace la configuration d'une table (OWNER uniquement).
   @RequireCasinoRole('OWNER')
   @Put(':id')
   async updateTable(
@@ -69,6 +74,7 @@ export class TablesController {
     return await this.tablesService.updateTable(casinoId, id, dto);
   }
 
+  // Met à jour l'état en direct d'une table, pour le staff (FLOOR minimum).
   @RequireCasinoRole('FLOOR')
   @Patch(':id/state')
   async updateState(
@@ -79,6 +85,7 @@ export class TablesController {
     return await this.tablesService.updateState(casinoId, id, dto);
   }
 
+  // Change le statut d'une place, pour le staff (FLOOR minimum).
   @RequireCasinoRole('FLOOR')
   @Patch(':id/seats/:seatNumber')
   async updateSeat(

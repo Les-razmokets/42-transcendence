@@ -33,6 +33,7 @@ describe('ReservationsService (intégration)', () => {
   // addHours(arrivalAt, 24 * k) tombe donc sur J+(k+1).
   const arrivalAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
   arrivalAt.setUTCHours(18, 0, 0, 0);
+  // Ajoute un nombre d'heures à une date.
   const addHours = (date: Date, hours: number) =>
     new Date(date.getTime() + hours * 60 * 60 * 1000);
 
@@ -416,6 +417,7 @@ describe('ReservationsService (intégration)', () => {
   });
 
   describe('expirePendingPayments', () => {
+    // Date située il y a `minutes` minutes.
     const minutesAgo = (minutes: number) =>
       new Date(Date.now() - minutes * 60 * 1000);
 
@@ -436,6 +438,7 @@ describe('ReservationsService (intégration)', () => {
         },
       });
 
+    // Relit le statut d'une réservation en base.
     const statusOf = async (id: string) =>
       (await prisma.reservation.findUniqueOrThrow({ where: { id } })).status;
 
@@ -521,6 +524,7 @@ describe('ReservationsService (intégration)', () => {
     // Journée casino fixe et lointaine, en heure d'hiver (Paris = UTC+1) :
     // elle va du 12/03/2030 5 h au 13/03/2030 5 h, heure de Paris.
     const DAY = '2030-03-12';
+    // Convertit une heure de Paris (heure d'hiver, UTC+1) en Date.
     const paris = (iso: string) => new Date(`${iso}+01:00`);
 
     let floorTableId: string;
@@ -529,6 +533,7 @@ describe('ReservationsService (intégration)', () => {
     let otherCasinoId: string;
     let otherCasinoSeatId: string;
 
+    // Crée un nouveau joueur et sa réservation, directement en base.
     const book = async (
       name: string,
       seatId: string,
@@ -706,6 +711,7 @@ describe('ReservationsService (intégration)', () => {
     let otherCasinoSeatId: string;
     const UNKNOWN_ID = '00000000-0000-4000-8000-000000000000';
 
+    // Crée un nouveau joueur et sa réservation, directement en base.
     const book = async (
       name: string,
       seatId: string,
@@ -717,8 +723,10 @@ describe('ReservationsService (intégration)', () => {
         data: { userId: user.id, seatId, status, arrivalAt: arrival },
       });
     };
+    // Relit le statut d'une place en base.
     const seatStatus = async (seatId: string) =>
       (await prisma.seat.findUniqueOrThrow({ where: { id: seatId } })).status;
+    // Relit une réservation en base.
     const reservationOf = (id: string) =>
       prisma.reservation.findUniqueOrThrow({ where: { id } });
 
@@ -797,6 +805,7 @@ describe('ReservationsService (intégration)', () => {
 
     describe('événements de domaine (après le commit)', () => {
       afterEach(() => jest.restoreAllMocks());
+      // Espionne les événements émis par le service.
       const spyEmit = () =>
         jest.spyOn(moduleRef.get(EventEmitter2, { strict: false }), 'emit');
 
@@ -1211,6 +1220,7 @@ describe('ReservationsService (intégration)', () => {
     // Elles sont globales (tous les casinos) : on ne vérifie que nos propres
     // lignes, et les compteurs renvoyés avec « au moins ».
     describe('expireNoShows (cron)', () => {
+      // Date située il y a `minutes` minutes.
       const minutesAgo = (minutes: number) =>
         new Date(Date.now() - minutes * 60 * 1000);
 

@@ -715,6 +715,8 @@ describe('WebSocket business events (e2e)', () => {
 
   // ============================================================ stats:changed
   describe('stats:changed', () => {
+    // Crée une réservation dans le casino A, avec un joueur qui regarde la
+    // table et le staff des deux casinos à l'écoute.
     const setup = async (status: ReservationStatus) => {
       const t = await createTable(casinoA);
       const resa = await createReservation(t.seats[0].id, status);
@@ -723,6 +725,7 @@ describe('WebSocket business events (e2e)', () => {
       const staffB = await watchStaff('floorB', casinoB);
       return { resa, watcher, staffA, staffB };
     };
+    // Signal de statistiques attendu pour le casino A.
     const signal = () => ({
       event: 'stats:changed',
       args: [{ casinoId: casinoA }],
@@ -765,11 +768,13 @@ describe('WebSocket business events (e2e)', () => {
       });
       const watched = record(watcher, 1500);
       const otherStaff = record(staffB, 1500);
+      // Simule la réception d'un événement Stripe, sans passer par HTTP.
       const webhook = (type: string, object: Record<string, unknown>) =>
         payments.handleWebhookEvent({
           type,
           data: { object },
         } as unknown as Stripe.Event);
+      // Simule un paiement réussi pour l'intent du test.
       const succeeded = () =>
         webhook('payment_intent.succeeded', {
           id: intentId,
@@ -808,8 +813,10 @@ describe('WebSocket business events (e2e)', () => {
 
   // ============================================== reserved seat (TSK-99)
   describe('reserved seat (TSK-99)', () => {
+    // Retrouve une place par son numéro dans l'état d'une table.
     const seatOf = (state: TableMsg, seatNumber: number) =>
       state.seats.find((s) => s.seatNumber === seatNumber)!;
+    // Lit une table du casino A par l'API, en tant que `who`.
     const getTable = async (who: UserKey, tableId: string) =>
       (await http(who).get(`/casinos/${casinoA}/tables/${tableId}`).expect(200))
         .body as TableMsg;

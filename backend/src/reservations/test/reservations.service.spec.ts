@@ -47,6 +47,7 @@ describe('ReservationsService', () => {
 
   const USER_ID = 'b0000000-0000-4000-8000-000000000001';
 
+  // Fabrique un DTO de réservation valide, modifiable via overrides.
   const makeDto = (
     overrides: Partial<CreateReservationDto> = {},
   ): CreateReservationDto => ({
@@ -388,6 +389,7 @@ describe('ReservationsService', () => {
   describe('cancel', () => {
     const RESERVATION_ID = 'c0000000-0000-4000-8000-000000000001';
 
+    // Fabrique une réservation confirmée, modifiable via overrides.
     const makeReservation = (
       overrides: Partial<{
         status: ReservationStatus;

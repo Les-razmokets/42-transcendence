@@ -5,6 +5,8 @@ import { HealthDto } from './dto/health.dto';
 @Injectable()
 export class HealthService {
   constructor(private readonly prismaService: PrismaService) {}
+  // Vérifie que la base répond avec une requête minimale, sinon renvoie une
+  // 503.
   async getStatus(): Promise<{ status: string }> {
     try {
       await this.prismaService.$queryRaw`SELECT 1`;

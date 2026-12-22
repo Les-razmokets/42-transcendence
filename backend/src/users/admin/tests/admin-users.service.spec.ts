@@ -20,9 +20,11 @@ import { AdminUsersService } from '../admin-users.service';
  */
 
 type Stub = jest.Mock<(...args: unknown[]) => Promise<unknown>>;
+// Crée un mock asynchrone qui renvoie toujours `value`.
 const stub = (value: unknown): Stub =>
   jest.fn<(...args: unknown[]) => Promise<unknown>>().mockResolvedValue(value);
 
+// Fabrique une erreur Prisma avec le code donné.
 const prismaError = (code: string) =>
   new Prisma.PrismaClientKnownRequestError('stubbed prisma error', {
     code,
@@ -78,6 +80,7 @@ describe('AdminUsersService', () => {
     service = moduleRef.get(AdminUsersService);
   });
 
+  // Fabrique un DTO de modification avec les champs donnés.
   const dto = (fields: Record<string, unknown>) =>
     Object.assign(new AdminUserUpdateDto(), fields);
 

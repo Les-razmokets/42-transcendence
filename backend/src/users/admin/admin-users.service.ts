@@ -34,6 +34,8 @@ export class AdminUsersService {
     private readonly events: EventEmitter2,
   ) {}
 
+  // Liste paginée des comptes actifs, du plus récent au plus ancien. La
+  // recherche porte sur le pseudo et l'email, sans tenir compte de la casse.
   async list(
     page = 1,
     limit = 20,
@@ -72,6 +74,7 @@ export class AdminUsersService {
     };
   }
 
+  // Renvoie un compte actif sans son mot de passe haché, sinon 404.
   async findOne(id: string): Promise<AdminUserRow> {
     const user = await this.prisma.user.findFirst({
       where: { id, deletedAt: null },
@@ -85,6 +88,9 @@ export class AdminUsersService {
     return user;
   }
 
+  // Modifie un utilisateur, sauf son propre rôle, et n'écrit que si un champ
+  // change vraiment. Émet ensuite les événements de changement de rôle et de
+  // profil.
   async update(
     adminId: string,
     id: string,
@@ -169,6 +175,8 @@ export class AdminUsersService {
     return user;
   }
 
+  // Supprime le compte d'un autre utilisateur ; un admin ne peut pas supprimer
+  // le sien ici.
   async remove(adminId: string, id: string): Promise<void> {
     if (id === adminId) {
       throw new ConflictException('You cannot delete your own account here.');

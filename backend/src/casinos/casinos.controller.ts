@@ -31,6 +31,8 @@ export class CasinosController {
     return await this.casinos.createCasino(dto);
   }
 
+  // Supprime un casino et ses tables (ADMIN uniquement), sans corps de réponse
+  // (204).
   @Roles(Role.ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)
   @Delete(':casinoId')

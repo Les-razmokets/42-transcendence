@@ -355,6 +355,8 @@ export class UsersService {
   }
 }
 
+// Reconnaît un conflit d'écriture entre transactions, qu'il vienne de Prisma
+// (P2034) ou du driver Postgres.
 function isWriteConflict(error: unknown): boolean {
   if (error instanceof Prisma.PrismaClientKnownRequestError)
     return error.code === 'P2034';

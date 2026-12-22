@@ -186,6 +186,7 @@ describe('WebsocketsListener (behaviour)', () => {
 
   // ===================================================== reservations.changed
   describe('reservations.changed', () => {
+    // Signale au listener que deux réservations ont changé.
     const signal = () =>
       listener.onReservationsChanged({ reservationIds: ['r1', 'r2'] });
 
@@ -221,8 +222,10 @@ describe('WebsocketsListener (behaviour)', () => {
   // TSK-99: a reservation change can flip a seat's `reserved`, so the tables of
   // those reservations get a fresh table:state (same path as table.changed).
   describe('reservations.changed, table refresh', () => {
+    // Signale au listener que des réservations ont changé, r1 et r2 par défaut.
     const signal = (reservationIds = ['r1', 'r2']) =>
       listener.onReservationsChanged({ reservationIds });
+    // Récupère les états de table reçus par un client.
     const tableStates = (c: FakeClient) =>
       c.got('table:state').map(([t]) => t as { id: string });
 
@@ -324,6 +327,8 @@ describe('WebsocketsListener (behaviour)', () => {
   });
 
   describe('user.deleted, table refresh', () => {
+    // Signale au listener la suppression d'un compte, avec ses réservations
+    // annulées et expirées.
     const deleted = (cancelledIds: string[], expiredIds: string[]) =>
       listener.onUserDeleted({
         userId: 'gone-user',

@@ -17,6 +17,8 @@ import { statsCsv } from './utils/stats-csv';
 export class StatsController {
   constructor(private readonly statsService: StatsService) {}
 
+  // Renvoie les statistiques d'un casino sur une période, pour le staff (FLOOR
+  // minimum).
   @RequireCasinoRole('FLOOR')
   @Get()
   @SerializeOptions({ schema: casinoStatsSchema })
@@ -27,6 +29,8 @@ export class StatsController {
     return this.statsService.forCasino(casinoId, query);
   }
 
+  // Télécharge les statistiques par jour en CSV, avec la période dans le nom du
+  // fichier.
   @RequireCasinoRole('FLOOR')
   @Get('export')
   async exportCsv(

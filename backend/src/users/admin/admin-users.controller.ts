@@ -26,18 +26,21 @@ import type { AuthenticatedUser } from '../../auth/utils/auth-request';
 export class AdminUsersController {
   constructor(private readonly adminUsersService: AdminUsersService) {}
 
+  // Liste paginée des utilisateurs, avec recherche optionnelle.
   @Get()
   @SerializeOptions({ schema: adminUsersPageSchema })
   list(@Query() query: AdminUsersQueryDto) {
     return this.adminUsersService.list(query.page, query.limit, query.search);
   }
 
+  // Renvoie un utilisateur par son id.
   @Get(':id')
   @SerializeOptions({ schema: adminUserSchema })
   findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.adminUsersService.findOne(id);
   }
 
+  // Modifie le profil ou le rôle d'un utilisateur.
   @Patch(':id')
   @SerializeOptions({ schema: adminUserSchema })
   update(
@@ -48,6 +51,7 @@ export class AdminUsersController {
     return this.adminUsersService.update(currentUser.id, id, dto);
   }
 
+  // Supprime le compte d'un utilisateur, sans corps de réponse (204).
   @Delete(':id')
   @HttpCode(204)
   remove(

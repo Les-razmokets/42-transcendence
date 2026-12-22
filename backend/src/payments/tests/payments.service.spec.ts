@@ -32,6 +32,7 @@ describe('PaymentsService.createOrUpdate', () => {
 
   let service: PaymentsService;
 
+  // Fabrique une réservation en attente de paiement, modifiable via overrides.
   const reservation = (overrides: Record<string, unknown> = {}) => ({
     id: RES_ID,
     userId: USER_ID,
@@ -42,6 +43,7 @@ describe('PaymentsService.createOrUpdate', () => {
     ...overrides,
   });
 
+  // Fabrique un PaymentIntent Stripe minimal du montant donné.
   const intent = (amount: number) => ({
     id: 'pi_test',
     client_secret: 'pi_test_secret_abc',
@@ -62,6 +64,7 @@ describe('PaymentsService.createOrUpdate', () => {
     service = moduleRef.get(PaymentsService);
   });
 
+  // Vérifie que ni Stripe ni la base n'ont été appelés pour écrire un paiement.
   const expectNoSideEffects = () => {
     expect(paymentIntents.create).not.toHaveBeenCalled();
     expect(paymentIntents.update).not.toHaveBeenCalled();
@@ -243,6 +246,7 @@ describe('PaymentsService.createOrUpdate', () => {
       },
     );
 
+    // Simule une réservation qui a déjà un paiement PENDING.
     const existing = () =>
       prisma.reservation.findFirst.mockResolvedValue(
         reservation({
@@ -347,8 +351,10 @@ describe('PaymentsService.handleWebhookEvent', () => {
   let logSpy: jest.SpyInstance;
   let warnSpy: jest.SpyInstance;
 
+  // Fabrique un événement Stripe du type donné.
   const event = (type: string, object: Record<string, unknown>) =>
     ({ type, data: { object } }) as unknown as Stripe.Event;
+  // Événement Stripe d'un paiement réussi de 500 CHF.
   const succeeded = () =>
     event('payment_intent.succeeded', { id: PI_ID, amount_received: 50000 });
 
@@ -366,6 +372,8 @@ describe('PaymentsService.handleWebhookEvent', () => {
       { count: reservation },
     ]);
 
+  // Vérifie que le signal reservations changed a été émis exactement `times`
+  // fois.
   const expectSignals = (times: number) =>
     expect(events.emit.mock.calls).toEqual(
       Array.from({ length: times }, () => [
@@ -645,6 +653,7 @@ describe('PaymentsService.handleWebhookEvent', () => {
   });
 
   describe('payment_intent.payment_failed', () => {
+    // Événement Stripe d'un paiement refusé.
     const failed = () => event('payment_intent.payment_failed', { id: PI_ID });
 
     it('marks a PENDING payment FAILED, reservation untouched, no refund', async () => {
@@ -807,6 +816,7 @@ describe('PaymentsService.handleWebhookEvent', () => {
   });
 
   describe('charge.refunded', () => {
+    // Événement Stripe d'un remboursement total, modifiable via overrides.
     const refunded = (overrides: Record<string, unknown> = {}) =>
       event('charge.refunded', {
         id: 'ch_1',
@@ -1003,6 +1013,7 @@ describe('PaymentsService history', () => {
   });
 
   describe('findForCasino', () => {
+    // Fabrique une ligne de paiement réduite aux champs utiles pour les totaux.
     const payment = (
       status: PaymentStatus,
       amount: number,
@@ -1013,6 +1024,7 @@ describe('PaymentsService history', () => {
       prisma.payment.findMany.mockResolvedValue([]);
     });
 
+    // Récupère le filtre `where` passé à Prisma au premier appel.
     const whereOf = () => prisma.payment.findMany.mock.calls[0][0].where;
 
     it('scopes to the casino; no filter -> no status / date constraint', async () => {

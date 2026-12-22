@@ -8,6 +8,8 @@ export class PaymentsScheduler {
   private readonly logger = new Logger(PaymentsScheduler.name);
   constructor(private readonly paymentsService: PaymentsService) {}
 
+  // Toutes les 5 minutes : rembourse les paiements dont la réservation n'est
+  // plus valable.
   @Cron(CronExpression.EVERY_5_MINUTES)
   async handleOrphanRefunds() {
     try {
@@ -18,6 +20,8 @@ export class PaymentsScheduler {
     }
   }
 
+  // Toutes les 5 minutes : annule chez Stripe les intents restés ouverts sur
+  // des réservations expirées.
   @Cron(CronExpression.EVERY_5_MINUTES)
   async handleExpiredIntents() {
     try {

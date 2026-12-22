@@ -2,6 +2,8 @@ import { Prisma } from '../../generated/prisma/client';
 import { ReservationStatus } from '../../generated/prisma/enums';
 import { casinoDay, casinoDayStart } from '../casino-day';
 
+// Ajoute à chaque place un booléen `reserved` : vrai si elle a une réservation
+// en attente de paiement ou confirmée pour la journée casino en cours.
 export async function withReservedSeats<T extends { seats: { id: string }[] }>(
   db: Prisma.TransactionClient,
   tables: T[],
