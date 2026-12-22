@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { MyPayment } from '@transcendence/shared';
+import type { MyPayment, MyProfileWithMemberships } from '@transcendence/shared';
+import { currentUserMock } from '@/lib/mocks/session';
 import i18n from '@/lib/i18n';
 import { ApiError } from '@/lib/api';
 import { AccountPage } from './AccountPage';
@@ -9,6 +10,12 @@ import { cancelReservation, getMyPayment } from './api';
 
 // On remplace le back : chaque test choisit ce que renvoient « mes paiements » et l'annulation
 vi.mock('./api', () => ({ getMyPayment: vi.fn(), cancelReservation: vi.fn() }));
+
+// session : USER par defaut, un test peut passer en ADMIN
+let utilisateur: MyProfileWithMemberships = currentUserMock;
+vi.mock('@/lib/session/contexte', () => ({
+  useSession: () => ({ user: utilisateur, load: false, connect: vi.fn(), disconnect: vi.fn() }),
+}));
 
 // jsdom ne connait pas showModal() / close() de <dialog> : on les imite, comme dans Modale.test.tsx
 HTMLDialogElement.prototype.showModal = function () {
@@ -77,6 +84,7 @@ beforeEach(() => {
   vi.setSystemTime(MAINTENANT);
   vi.mocked(getMyPayment).mockReset();
   vi.mocked(cancelReservation).mockReset();
+  utilisateur = currentUserMock;
 });
 
 afterEach(() => {
@@ -101,6 +109,16 @@ describe('AccountPage : chargement', () => {
     expect(await screen.findByText('Impossible de charger tes réservations, réessaie plus tard.')).toBeInTheDocument();
     expect(screen.queryByText('Chargement de tes réservations…')).not.toBeInTheDocument();
     expect(screen.queryByText('Aucune réservation à venir.')).not.toBeInTheDocument();
+  });
+
+  it('ADMIN : n’appelle pas le back (403) et affiche la liste vide, pas un chargement sans fin', () => {
+    utilisateur = { ...currentUserMock, role: 'ADMIN' };
+
+    render(<AccountPage />);
+
+    expect(getMyPayment).not.toHaveBeenCalled();
+    expect(screen.getByText('Aucune réservation à venir.')).toBeInTheDocument();
+    expect(screen.queryByText('Chargement de tes réservations…')).not.toBeInTheDocument();
   });
 });
 
