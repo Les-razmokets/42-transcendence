@@ -200,6 +200,7 @@
     --taille-curseur: var(--puce-l);             /* Rond du Slider */
     --taille-radio: var(--puce-m);
     --taille-point-radio: var(--puce-xs);        /* Point du bouton radio coché */
+    --taille-texte-raccourci: 0.8125rem;         /* 13px, comme typo-libelle : raccourcis du buy-in sur téléphone */
 
     --avatar-m: var(--controle-m);
     --avatar-l: 64px;
