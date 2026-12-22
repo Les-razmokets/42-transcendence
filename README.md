@@ -312,8 +312,9 @@ Challenge: two players could book the same seat at the same time. We solved it w
 - Request rate limiting
 - GDPR routes and confirmation emails
 - Translations
+- Privacy Policy and Terms of Service pages
 
-Challenge: Emails translation. We had to create a "pack" for each language which was chosen based on what language was selected from the frontend.
+Challenge: Translating the emails. We made one set of email texts per language, and the backend picks the set that matches the language chosen in the frontend.
 
 ### Dusan Fama
 
