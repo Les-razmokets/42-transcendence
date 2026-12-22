@@ -8,8 +8,8 @@ import { socket } from '@/lib/socket';
 import { getTables } from '../tables/api';
 import { ModaleConfirmation } from '../ModaleConfirmation';
 import { roomStaff } from '../useStaffRoom';
-import { getStats, lienExport, type FiltresStats } from './api';
-import { cleErreurStats } from './errors';
+import { getStats, telechargerExport, type FiltresStats } from './api';
+import { cleErreurExport, cleErreurStats } from './errors';
 import { formaterJour, formaterPourcentage, periodeParDefaut, periodeValide } from './calculs';
 import styles from './Stats.module.css';
 
@@ -25,13 +25,16 @@ function cleDe(casinoId: string, filtres: FiltresStats): string {
 	return `${casinoId}|${filtres.du}|${filtres.au}|${filtres.table}`;
 }
 
-// telecharge le CSV avec un lien <a download> : la page reste ouverte
+// donne le fichier au navigateur avec un lien <a download> : la page reste ouverte
 // (window.location.assign declencherait « beforeunload » et fermerait la socket)
-function telecharger(url: string) {
+function enregistrer(contenu: Blob, nom: string) {
+	const url = URL.createObjectURL(contenu);
 	const lien = document.createElement('a');
 	lien.href = url;
-	lien.download = '';
+	lien.download = nom;
 	lien.click();
+	// l'adresse « blob: » garde le fichier en memoire : on la libere une fois le telechargement lance
+	setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 // /admin/casinos/:casinoId/stats : tableau de bord du casino
@@ -48,6 +51,8 @@ export function CasinoStatsPage() {
 	const [erreur, setErreur] = useState<{ cle: string; message: string } | null>(null);
 	const [erreurTables, setErreurTables] = useState(false);
 	const [confirmerExport, setConfirmerExport] = useState(false);
+	const [exportEnCours, setExportEnCours] = useState(false);
+	const [erreurExport, setErreurExport] = useState<string | null>(null);
 
 	const valide = periodeValide(filtres.du, filtres.au);
 	const cle = cleDe(casinoId, filtres);
@@ -77,9 +82,7 @@ export function CasinoStatsPage() {
 			return;
 		let annule = false;
 		const demande = cleDe(casinoId, filtres);
-		// leve a chaque coupure : « rejointe » ne recharge que s'il y a quelque chose a rattraper.
-		// Socket deja coupee a l'ouverture : on rattrapera a la premiere connexion
-		let aRattraper = !socket.connected;
+		// numero de la derniere requete : une reponse plus ancienne, arrivee en retard, est ignoree
 		let numero = 0;
 
 		function charger() {
@@ -109,30 +112,17 @@ export function CasinoStatsPage() {
 			}, REGROUPEMENT_MS);
 		}
 
-		// salle staff (re)jointe : on recharge seulement apres une coupure
-		// (a l'ouverture, on vient de charger : rien a rattraper)
-		function salleRejointe() {
-			if (!aRattraper)
-				return;
-			aRattraper = false;
-			charger();
-		}
-
-		function coupure() {
-			aRattraper = true;
-		}
-
 		charger();
 		socket.on(WS_EVENTS.STATS_CHANGED, statsChangees);
-		socket.on('disconnect', coupure);
-		roomStaff.addEventListener('rejointe', salleRejointe);
+		// salle staff (re)jointe : on recharge a chaque fois. A l'ouverture, ca fait une requete de plus,
+		// mais un changement arrive entre le premier chargement et l'entree dans la salle n'est jamais perdu
+		roomStaff.addEventListener('rejointe', charger);
 
 		return () => {
 			annule = true;
 			clearTimeout(regroup);
 			socket.off(WS_EVENTS.STATS_CHANGED, statsChangees);
-			socket.off('disconnect', coupure);
-			roomStaff.removeEventListener('rejointe', salleRejointe);
+			roomStaff.removeEventListener('rejointe', charger);
 		};
 	}, [casinoId, filtres, valide]);
 
@@ -153,9 +143,20 @@ export function CasinoStatsPage() {
 		{ cle: 'absences', valeur: formaterPourcentage(stats.totals.noShowRate) },
 	];
 
-	function exporter() {
+	async function exporter() {
 		setConfirmerExport(false);
-		telecharger(lienExport(casinoId, filtres));
+		setErreurExport(null);
+		setExportEnCours(true);
+		try {
+			const { contenu, nom } = await telechargerExport(casinoId, filtres);
+			enregistrer(contenu, nom);
+		}
+		catch (err) {
+			setErreurExport(cleErreurExport(err));
+		}
+		finally {
+			setExportEnCours(false);
+		}
 	}
 
 	return (
@@ -203,12 +204,17 @@ export function CasinoStatsPage() {
 				<Bouton variante="secondaire" onClick={() => setFiltres(filtresParDefaut())}>
 					{t('admin.ecranStats.reinitialiser')}
 				</Bouton>
-				<Bouton variante="secondaire" disabled={!valide} onClick={() => setConfirmerExport(true)}>
+				<Bouton
+					variante="secondaire"
+					disabled={!valide || exportEnCours}
+					onClick={() => setConfirmerExport(true)}
+				>
 					{t('admin.ecranStats.exporter')}
 				</Bouton>
 			</div>
 
 			{message && <Notification variante="erreur">{t(message)}</Notification>}
+			{erreurExport && <Notification variante="erreur">{t(erreurExport)}</Notification>}
 			{erreurTables && (
 				<Notification variante="erreur">{t('admin.ecranStats.erreurTables')}</Notification>
 			)}

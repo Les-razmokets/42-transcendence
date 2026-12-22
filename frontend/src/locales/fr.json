@@ -99,7 +99,9 @@
       "erreurIntrouvable": "Ce casino ou cette table n'existe pas.",
       "erreurTropDeTentatives": "Trop de requêtes, réessaie dans quelques minutes.",
       "erreurServeur": "Impossible de charger les statistiques, réessaie plus tard.",
-      "erreurTables": "Liste des tables indisponible : les chiffres portent sur toutes les tables."
+      "erreurTables": "Liste des tables indisponible : les chiffres portent sur toutes les tables.",
+      "erreurSession": "Ta session a expiré, reconnecte-toi.",
+      "erreurExport": "L'export a échoué, réessaie plus tard."
     },
     "ecranUtilisateurs": {
       "recherche": "Rechercher (pseudo ou email)",

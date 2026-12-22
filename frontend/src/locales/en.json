@@ -99,7 +99,9 @@
       "erreurIntrouvable": "This casino or table doesn't exist.",
       "erreurTropDeTentatives": "Too many requests, try again in a few minutes.",
       "erreurServeur": "Couldn't load the statistics, try again later.",
-      "erreurTables": "Table list unavailable: the figures cover all tables."
+      "erreurTables": "Table list unavailable: the figures cover all tables.",
+      "erreurSession": "Your session has expired, please sign in again.",
+      "erreurExport": "The export failed, try again later."
     },
     "ecranUtilisateurs": {
       "recherche": "Search (username or email)",

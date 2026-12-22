@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, within, act } from '@testing-library/react';
+import { render, screen, fireEvent, within, act, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import '@/lib/i18n';
@@ -7,7 +7,7 @@ import { ApiError } from '@/lib/api';
 import { formaterPrix } from '@/lib/format';
 import { WS_EVENTS, type CasinoStats, type Table } from '@transcendence/shared';
 import { CasinoStatsPage } from './CasinoStatsPage';
-import { getStats } from './api';
+import { getStats, telechargerExport } from './api';
 import { getTables } from '../tables/api';
 import { roomStaff } from '../useStaffRoom';
 import { formaterPourcentage, periodeParDefaut } from './calculs';
@@ -15,6 +15,7 @@ import { formaterPourcentage, periodeParDefaut } from './calculs';
 vi.mock('./api', async (importOriginal) => ({
 	...(await importOriginal<typeof import('./api')>()),
 	getStats: vi.fn(),
+	telechargerExport: vi.fn(),
 }));
 vi.mock('../tables/api', () => ({ getTables: vi.fn() }));
 
@@ -28,6 +29,10 @@ HTMLDialogElement.prototype.close = function () {
 	this.removeAttribute('open');
 	this.dispatchEvent(new Event('close'));
 };
+
+// jsdom ne connait pas non plus les adresses « blob: » : on les imite
+URL.createObjectURL = vi.fn(() => 'blob:stats');
+URL.revokeObjectURL = vi.fn();
 
 // fausse socket : on garde les ecouteurs pour declencher les evenements a la main
 const ecouteurs = vi.hoisted(() => new Map<string, (...args: unknown[]) => void>());
@@ -75,10 +80,16 @@ function renderPage() {
 	);
 }
 
+async function confirmerExport() {
+	await userEvent.click(screen.getByRole('button', { name: 'Exporter en CSV' }));
+	await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Télécharger' }));
+}
+
 beforeEach(() => {
 	ecouteurs.clear();
 	vi.mocked(getStats).mockReset().mockResolvedValue(stats);
 	vi.mocked(getTables).mockReset().mockResolvedValue(tables);
+	vi.mocked(telechargerExport).mockReset().mockResolvedValue({ contenu: new Blob(['x']), nom: 'stats.csv' });
 });
 
 afterEach(() => {
@@ -155,32 +166,54 @@ describe('CasinoStatsPage', () => {
 		expect(await screen.findByText('42')).toBeInTheDocument();
 	});
 
-	it("l'export demande confirmation, puis telecharge", async () => {
-		const clic = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-		renderPage();
-		await screen.findByText('42');
+	describe('export', () => {
+		it('demande confirmation, puis telecharge le fichier avec son nom', async () => {
+			const clic = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+			renderPage();
+			await screen.findByText('42');
 
-		await userEvent.click(screen.getByRole('button', { name: 'Exporter en CSV' }));
-		expect(clic).not.toHaveBeenCalled();   // rien tant qu'on n'a pas confirme
+			await userEvent.click(screen.getByRole('button', { name: 'Exporter en CSV' }));
+			expect(telechargerExport).not.toHaveBeenCalled();   // rien tant qu'on n'a pas confirme
 
-		await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Télécharger' }));
+			await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Télécharger' }));
 
-		expect(clic).toHaveBeenCalledTimes(1);
-		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-		clic.mockRestore();
-	});
+			await waitFor(() => expect(clic).toHaveBeenCalledTimes(1));
+			expect(telechargerExport).toHaveBeenCalledWith('casino-1', { ...periodeParDefaut(new Date()), table: '' });
+			expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+			clic.mockRestore();
+		});
 
-	it("annuler l'export ne telecharge rien", async () => {
-		const clic = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-		renderPage();
-		await screen.findByText('42');
+		it('annuler ne telecharge rien', async () => {
+			renderPage();
+			await screen.findByText('42');
 
-		await userEvent.click(screen.getByRole('button', { name: 'Exporter en CSV' }));
-		await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Annuler' }));
+			await userEvent.click(screen.getByRole('button', { name: 'Exporter en CSV' }));
+			await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Annuler' }));
 
-		expect(clic).not.toHaveBeenCalled();
-		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-		clic.mockRestore();
+			expect(telechargerExport).not.toHaveBeenCalled();
+			expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+		});
+
+		it('affiche un message si la session a expire (401)', async () => {
+			vi.mocked(telechargerExport).mockRejectedValue(new ApiError(401, 'Unauthorized'));
+			renderPage();
+			await screen.findByText('42');
+
+			await confirmerExport();
+
+			expect(await screen.findByText('Ta session a expiré, reconnecte-toi.')).toBeInTheDocument();
+		});
+
+		it("affiche un message d'export si le serveur echoue (500)", async () => {
+			vi.mocked(telechargerExport).mockRejectedValue(new ApiError(500, 'Internal Server Error'));
+			renderPage();
+			await screen.findByText('42');
+
+			await confirmerExport();
+
+			expect(await screen.findByText("L'export a échoué, réessaie plus tard.")).toBeInTheDocument();
+			expect(screen.getByText('42')).toBeInTheDocument();   // les chiffres restent affiches
+		});
 	});
 
 	describe('en direct', () => {
@@ -215,35 +248,27 @@ describe('CasinoStatsPage', () => {
 			expect(getStats).toHaveBeenCalledTimes(1);
 		});
 
-		it("a l'ouverture, « rejointe » ne refait pas de requete", async () => {
+		it("a l'ouverture, « rejointe » recharge : un changement arrive entre-temps n'est pas perdu", async () => {
+			vi.mocked(getStats)
+				.mockResolvedValueOnce(stats)
+				.mockResolvedValueOnce({ ...stats, totals: { ...stats.totals, reservations: 43 } });
 			renderPage();
 			await screen.findByText('42');
 
-			await rejoindreSalle();
+			await rejoindreSalle();   // entree dans la salle juste apres le premier chargement
 
-			expect(getStats).toHaveBeenCalledTimes(1);
-		});
-
-		it('ignore « rejointe » sans coupure, meme si la salle est rejointe longtemps apres', async () => {
-			vi.useFakeTimers({ shouldAdvanceTime: true });
-			renderPage();
-			await screen.findByText('42');
-
-			await act(async () => { vi.advanceTimersByTime(10_000); });   // reseau lent : salle rejointe 10 s apres
-			await rejoindreSalle();
-
-			expect(getStats).toHaveBeenCalledTimes(1);
-		});
-
-		it('apres une coupure, « rejointe » recharge pour rattraper, une seule fois', async () => {
-			renderPage();
-			await screen.findByText('42');
-
-			await emettre('disconnect');   // la socket se coupe…
-			await rejoindreSalle();        // … puis revient et rejoint la salle
-			await rejoindreSalle();        // un 2e « rejointe » sans nouvelle coupure : rien
-
+			expect(await screen.findByText('43')).toBeInTheDocument();
 			expect(getStats).toHaveBeenCalledTimes(2);
+		});
+
+		it('recharge a chaque « rejointe » (apres chaque coupure)', async () => {
+			renderPage();
+			await screen.findByText('42');
+
+			await rejoindreSalle();
+			await rejoindreSalle();
+
+			expect(getStats).toHaveBeenCalledTimes(3);   // ouverture + 2 retours dans la salle
 		});
 
 		it("une reponse en retard n'ecrase pas une reponse plus recente", async () => {
@@ -255,7 +280,6 @@ describe('CasinoStatsPage', () => {
 				.mockReturnValueOnce(new Promise((ok) => { repondreRecente = ok; }));
 			renderPage();                  // requete 1 (ouverture), encore en route
 
-			await emettre('disconnect');
 			await rejoindreSalle();        // requete 2, pendant que la 1 n'a pas repondu
 
 			await act(async () => { repondreRecente({ ...stats, totals: { ...stats.totals, reservations: 43 } }); });

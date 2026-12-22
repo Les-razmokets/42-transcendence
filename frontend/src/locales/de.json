@@ -99,7 +99,9 @@
       "erreurIntrouvable": "Dieses Casino oder dieser Tisch existiert nicht.",
       "erreurTropDeTentatives": "Zu viele Anfragen, versuch es in ein paar Minuten erneut.",
       "erreurServeur": "Die Statistiken konnten nicht geladen werden, versuch es später erneut.",
-      "erreurTables": "Tischliste nicht verfügbar: Die Zahlen gelten für alle Tische."
+      "erreurTables": "Tischliste nicht verfügbar: Die Zahlen gelten für alle Tische.",
+      "erreurSession": "Deine Sitzung ist abgelaufen, melde dich erneut an.",
+      "erreurExport": "Der Export ist fehlgeschlagen, versuch es später erneut."
     },
     "ecranUtilisateurs": {
       "recherche": "Suchen (Benutzername oder E-Mail)",
