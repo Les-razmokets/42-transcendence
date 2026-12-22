@@ -8,6 +8,8 @@ export const PAYMENT_CURRENCY = "chf" as const;
 export const BUY_IN_MIN_BB = 50;
 export const BUY_IN_MAX_BB = 150;
 export const BUY_IN_STEP_BB = 5;
+// max blind (CHF): 150 big blinds x 6000 = 900 000, under Stripe's
+// 999 999.99 per-payment limit. Checked by the front form and the back DTO.
 export const MAX_BLIND = 6000;
 
 export function buyInLimits(bigBlind: number) {

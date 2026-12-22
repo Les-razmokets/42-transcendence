@@ -1,4 +1,4 @@
-import { IsEnum, IsInt, Min, ValidateIf } from 'class-validator';
+import { IsEnum, IsInt, Max, Min, ValidateIf } from 'class-validator';
 import { TableStatus } from '../../generated/prisma/enums';
 
 export class TableStateDto {
@@ -9,5 +9,6 @@ export class TableStateDto {
   @ValidateIf((o) => o.status === undefined || o.moneyOnTable !== undefined)
   @IsInt()
   @Min(0)
+  @Max(2_147_483_647)
   moneyOnTable?: number;
 }
