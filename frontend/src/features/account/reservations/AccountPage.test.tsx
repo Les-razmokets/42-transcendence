@@ -7,10 +7,10 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import i18n from '@/lib/i18n';
 import { ApiError } from '@/lib/api';
 import { AccountPage } from './AccountPage';
-import { cancelReservation, getMyPayment } from './api';
+import { cancelReservation, getMyPayment } from '../api';
 
 // On remplace le back : chaque test choisit ce que renvoient « mes paiements » et l'annulation
-vi.mock('./api', () => ({ getMyPayment: vi.fn(), cancelReservation: vi.fn() }));
+vi.mock('../api', () => ({ getMyPayment: vi.fn(), cancelReservation: vi.fn() }));
 
 // session : USER par defaut, un test peut passer en ADMIN
 let utilisateur: MyProfileWithMemberships = currentUserMock;

@@ -6,11 +6,11 @@ import { MemoryRouter, Routes, Route } from 'react-router';
 import type { MyProfileWithMemberships } from '@transcendence/shared';
 import i18n from '@/lib/i18n';
 import { SessionContext, type Session } from '@/lib/session/contexte';
-import { LoginPage } from '@/features/auth/LoginPage';
+import { LoginPage } from '@/features/auth/login/LoginPage';
 import { NotFoundPage } from '@/features/erreur/NotFoundPage';
-import { AccountPage } from '@/features/account/AccountPage';
-import { ParametresPage } from '@/features/account/ParametresPage';
-import { RegisterPage } from '@/features/auth/RegisterPage';
+import { AccountPage } from '@/features/account/reservations/AccountPage';
+import { ParametresPage } from '@/features/account/parametres/ParametresPage';
+import { RegisterPage } from '@/features/auth/register/RegisterPage';
 import {
   LANGUES,
   NOMS_LANGUES,

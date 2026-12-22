@@ -6,9 +6,9 @@ import '@/lib/i18n';
 import { ApiError } from '@/lib/api';
 import type { MyProfileUser, MyProfileWithMemberships } from '@transcendence/shared';
 import { LoginPage } from './LoginPage';
-import { login } from './api';
+import { login } from '../api';
 
-vi.mock('./api', () => ({ login: vi.fn() }));
+vi.mock('../api', () => ({ login: vi.fn() }));
 
 // On remplace la session par un faux : le vrai SessionProvider appellerait
 // /users/me au montage. `session` est modifiable test par test

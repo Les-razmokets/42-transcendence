@@ -5,10 +5,10 @@ import type { MyPayment, MyProfileWithMemberships } from '@transcendence/shared'
 import { currentUserMock } from '@/lib/mocks/session';
 import '@/lib/i18n';
 import { ConfirmationPage } from './ConfirmationPage';
-import { getMyPayment } from './api';
+import { getMyPayment } from '../api';
 
 // On remplace l'appel réseau : chaque test choisit ce que « renvoie le back »
-vi.mock('./api', () => ({ getMyPayment: vi.fn() }));
+vi.mock('../api', () => ({ getMyPayment: vi.fn() }));
 
 // session : USER par defaut, un test peut passer en ADMIN
 let utilisateur: MyProfileWithMemberships = currentUserMock;

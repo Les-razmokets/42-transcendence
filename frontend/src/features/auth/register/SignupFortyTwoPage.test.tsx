@@ -6,9 +6,9 @@ import '@/lib/i18n';
 import { ApiError } from '@/lib/api';
 import type { MyProfileUser, MyProfileWithMemberships } from '@transcendence/shared';
 import { SignupFortyTwoPage } from './SignupFortyTwoPage';
-import { completerInscription42 } from './api';
+import { completerInscription42 } from '../api';
 
-vi.mock('./api', () => ({ completerInscription42: vi.fn() }));
+vi.mock('../api', () => ({ completerInscription42: vi.fn() }));
 
 const connect = vi.fn();
 let session: { user: MyProfileWithMemberships | null; load: boolean } = { user: null, load: false };

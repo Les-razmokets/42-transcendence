@@ -10,9 +10,9 @@ import { buyInLimits, type Reservation, type Table } from '@transcendence/shared
 import { librePourMoi, placesTable } from './format';
 import { createPayment, createReservation, getMyReservations, getMyPayments } from './api';
 import { LegendePlaces } from './LegendePlaces';
-import { BuyIn } from './BuyIn';
-import { PayementModal, type Prep } from './PayementModal';
-import { useTableEnDirect } from './useTableEnDirect';
+import { BuyIn } from './buyin/BuyIn';
+import { PayementModal, type Prep } from './payment/PayementModal';
+import { useTableEnDirect } from './direct/useTableEnDirect';
 import type { loadTable } from './loader';
 import styles from './TablePage.module.css';
 import { ApiError } from '@/lib/api';

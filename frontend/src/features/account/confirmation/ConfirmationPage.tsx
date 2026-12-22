@@ -7,8 +7,8 @@ import { LigneInfo } from "@/design-system/composites/LigneInfo";
 import { formaterHeure, formaterJour, formaterPrix } from "@/lib/format";
 import { useSession } from "@/lib/session/contexte";
 import { peutReserver } from "@/lib/session/droit";
-import { getMyPayment } from "./api";
-import { etatConfirmation, referenceReservation, type EtatConfirmation } from "./format";
+import { getMyPayment } from "../api";
+import { etatConfirmation, referenceReservation, type EtatConfirmation } from "../format";
 import styles from './ConfirmationPage.module.css';
 
 const DELAI_MS = 2000;
