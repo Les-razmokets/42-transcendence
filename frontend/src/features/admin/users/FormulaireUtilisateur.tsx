@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { AdminUser, AdminUserUpdate, Role } from '@transcendence/shared';
 import { Bouton, BoutonRadio, ChampSaisie, Notification } from '@/design-system';
 import { Modale } from '@/design-system/composites/Modale';
+import { telephoneValide } from '@/lib/telephone';
 import { cleErreurUtilisateur } from './errors';
 import styles from './Users.module.css';
 
@@ -35,11 +36,16 @@ export function FormulaireUtilisateur(props: FormulaireUtilisateurProps) {
 			setErreur(t('admin.ecranUtilisateurs.erreurChampsVides'));
 			return;
 		}
+		const tel = telephone.trim();
+		if (tel && !telephoneValide(tel)) {
+			setErreur(t('compte.informations.erreurTelephone'));
+			return;
+		}
 
 		const modifications: AdminUserUpdate = {
 			firstName: prenom.trim(),
 			lastName: nom.trim(),
-			phone: telephone.trim() || null,
+			phone: tel || null,
 		};
 
 		if (!estMoi)

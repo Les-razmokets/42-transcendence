@@ -218,11 +218,90 @@ describe('AdminUsersPage', () => {
 
       await user.click(screen.getByRole('button', { name: 'Modifier lea' }));
       const modale = screen.getByRole('dialog');
-      await user.type(within(modale).getByLabelText('Téléphone'), '123');
+      // bien forme pour le front, mais refuse par le serveur (pas un numero suisse)
+      await user.type(within(modale).getByLabelText('Téléphone'), '123 456 789');
       await user.click(within(modale).getByRole('button', { name: 'Enregistrer' }));
 
       expect(await within(modale).findByText(/vérifie le téléphone/)).toBeInTheDocument();
       expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    describe('téléphone vérifié avant envoi', () => {
+      // ouvre la modale de lea et remplace son telephone
+      async function saisirTelephone(valeur: string) {
+        renderPage();
+        await screen.findByText('lea');
+        const user = userEvent.setup();
+        await user.click(screen.getByRole('button', { name: 'Modifier lea' }));
+        const modale = screen.getByRole('dialog');
+        const champ = within(modale).getByLabelText('Téléphone');
+        await user.clear(champ);
+        if (valeur)
+          await user.type(champ, valeur);
+        await user.click(within(modale).getByRole('button', { name: 'Enregistrer' }));
+        return modale;
+      }
+
+      it.each([
+        ['des lettres', 'abc'],
+        ['un tiret', '079-123-45-67'],
+        ['trop peu de chiffres', '079 123'],
+        ['trop de chiffres', '079 123 45 67 89 01 23'],
+      ])("refuse %s sans appeler le serveur, et garde la modale ouverte", async (_, valeur) => {
+        const modale = await saisirTelephone(valeur);
+
+        expect(await within(modale).findByText('Numéro de téléphone suisse invalide.')).toBeInTheDocument();
+        expect(updateUser).not.toHaveBeenCalled();
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+      });
+
+      it.each([
+        ['format local', '079 123 45 67'],
+        ['format international', '+41 79 123 45 67'],
+      ])('envoie un numéro valide (%s)', async (_, valeur) => {
+        vi.mocked(updateUser).mockResolvedValue({ ...lea, phone: valeur });
+        await saisirTelephone(valeur);
+
+        await waitFor(() => expect(updateUser).toHaveBeenCalledWith('u-lea', expect.objectContaining({ phone: valeur })));
+        expect(screen.queryByText('Numéro de téléphone suisse invalide.')).not.toBeInTheDocument();
+      });
+
+      it("envoie le numéro sans les espaces autour", async () => {
+        vi.mocked(updateUser).mockResolvedValue({ ...lea, phone: '079 123 45 67' });
+        await saisirTelephone('  079 123 45 67  ');
+
+        await waitFor(() => expect(updateUser).toHaveBeenCalledWith('u-lea', expect.objectContaining({ phone: '079 123 45 67' })));
+      });
+
+      it('accepte un champ vide : le numéro est supprimé (null)', async () => {
+        vi.mocked(getUsers).mockResolvedValue(pageDe([moi, { ...lea, phone: '+41791234567' }, tom]));
+        vi.mocked(updateUser).mockResolvedValue(lea);
+        await saisirTelephone('');
+
+        await waitFor(() => expect(updateUser).toHaveBeenCalledWith('u-lea', expect.objectContaining({ phone: null })));
+      });
+
+      it('accepte un champ fait seulement d espaces, comme un champ vide', async () => {
+        vi.mocked(updateUser).mockResolvedValue(lea);
+        await saisirTelephone('   ');
+
+        await waitFor(() => expect(updateUser).toHaveBeenCalledWith('u-lea', expect.objectContaining({ phone: null })));
+      });
+
+      it("efface l'ancienne erreur une fois le numéro corrigé", async () => {
+        vi.mocked(updateUser).mockResolvedValue(lea);
+        const modale = await saisirTelephone('abc');
+        expect(await within(modale).findByText('Numéro de téléphone suisse invalide.')).toBeInTheDocument();
+
+        const user = userEvent.setup();
+        const champ = within(modale).getByLabelText('Téléphone');
+        await user.clear(champ);
+        await user.type(champ, '079 123 45 67');
+        await user.click(within(modale).getByRole('button', { name: 'Enregistrer' }));
+
+        await waitFor(() => expect(updateUser).toHaveBeenCalledTimes(1));
+        expect(screen.queryByText('Numéro de téléphone suisse invalide.')).not.toBeInTheDocument();
+      });
     });
   });
 
