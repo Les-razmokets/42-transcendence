@@ -12,14 +12,22 @@ import { EventEmitter2, EventEmitterModule } from '@nestjs/event-emitter';
 import { MailListener } from '../mail.listener';
 import { MailService } from '../mail.service';
 import { DOMAIN_EVENTS } from '../../common/domain-events';
+import {
+  adminUpdatedEmail,
+  deletedEmail,
+  exportedEmail,
+  updatedEmail,
+} from '../utils/mail.templates';
 
 /*
  * Écrit à partir du ticket, pas du code. Après le commit, chaque opération RGPD
  * émet un événement et l'utilisateur reçoit UN email :
- *  - user.exported { userId, email, at }
- *  - user.updated  { userId, email, fields, at }
- *  - user.deleted  { userId, cancelledIds, expiredIds, email, at }
+ *  - user.exported { userId, email, at, language }
+ *  - user.updated  { userId, email, fields, at, language }
+ *  - user.deleted  { userId, cancelledIds, expiredIds, email, at, language }
  *    (email = l'adresse d'AVANT l'anonymisation)
+ *  - user.updated-by-admin { userId, email, fields, at } : toujours en anglais (#16)
+ * L'email part dans la langue de l'événement (#15).
  * Un échec d'envoi est logué (userId, jamais l'adresse) et jamais relancé.
  * L'événement passe par le VRAI EventEmitter2 : les noms @OnEvent sont testés.
  */
@@ -33,25 +41,36 @@ describe('MailListener', () => {
   const AT = new Date('2026-12-14T09:30:00.000Z');
   const EMAIL = 'alice.martin@gmail.com';
 
-  const exported = () =>
+  type Lang = 'fr' | 'en' | 'de';
+  const exported = (language: Lang = 'en') =>
     emitter.emitAsync(DOMAIN_EVENTS.USER_EXPORTED, {
       userId: 'u-1',
       email: EMAIL,
       at: AT,
+      language,
     });
-  const updated = (fields: string[]) =>
+  const updated = (fields: string[], language: Lang = 'en') =>
     emitter.emitAsync(DOMAIN_EVENTS.USER_UPDATED, {
       userId: 'u-1',
       email: EMAIL,
       fields,
       at: AT,
+      language,
     });
-  const deleted = () =>
+  const deleted = (language: Lang = 'en') =>
     emitter.emitAsync(DOMAIN_EVENTS.USER_DELETED, {
       userId: 'u-1',
       cancelledIds: ['r-1'],
       expiredIds: [],
       email: EMAIL,
+      at: AT,
+      language,
+    });
+  const updatedByAdmin = (fields: string[]) =>
+    emitter.emitAsync(DOMAIN_EVENTS.USER_UPDATED_BY_ADMIN, {
+      userId: 'u-1',
+      email: EMAIL,
+      fields,
       at: AT,
     });
 
@@ -114,11 +133,52 @@ describe('MailListener', () => {
     });
   });
 
+  describe("dans la langue de l'événement (#15)", () => {
+    const LANGS: Lang[] = ['fr', 'en', 'de'];
+
+    it.each(LANGS)('user.exported en %s', async (lang) => {
+      await exported(lang);
+      const [, subject, text] = send.mock.calls[0];
+      expect(subject).toBe(exportedEmail(AT, lang).subject);
+      expect(text).toBe(exportedEmail(AT, lang).text);
+    });
+
+    it.each(LANGS)('user.updated en %s', async (lang) => {
+      await updated(['firstName'], lang);
+      const [, subject, text] = send.mock.calls[0];
+      expect(subject).toBe(updatedEmail(['firstName'], AT, lang).subject);
+      expect(text).toBe(updatedEmail(['firstName'], AT, lang).text);
+    });
+
+    it.each(LANGS)('user.deleted en %s', async (lang) => {
+      await deleted(lang);
+      const [, subject, text] = send.mock.calls[0];
+      expect(subject).toBe(deletedEmail(AT, lang).subject);
+      expect(text).toBe(deletedEmail(AT, lang).text);
+    });
+  });
+
+  describe('modification par un admin (#16)', () => {
+    it("exactement un envoi, à l'adresse de l'événement", async () => {
+      await updatedByAdmin(['firstName']);
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(send.mock.calls[0][0]).toBe(EMAIL);
+    });
+
+    it("l'email admin, en anglais, avec les champs de l'événement", async () => {
+      await updatedByAdmin(['firstName', 'role']);
+      const [, subject, text] = send.mock.calls[0];
+      expect(subject).toBe(adminUpdatedEmail(['firstName', 'role'], AT).subject);
+      expect(text).toBe(adminUpdatedEmail(['firstName', 'role'], AT).text);
+    });
+  });
+
   describe('un échec ne casse rien', () => {
     it.each([
       ['user.exported', () => exported()],
       ['user.updated', () => updated(['pseudo'])],
       ['user.deleted', () => deleted()],
+      ['user.updated-by-admin', () => updatedByAdmin(['role'])],
     ])(
       '%s : SMTP en panne -> pas d’exception, une erreur loguée',
       async (_n, fire) => {
