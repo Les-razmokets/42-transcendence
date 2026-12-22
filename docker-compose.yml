@@ -137,8 +137,6 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
-    ports:
-      - 127.0.0.1:9090:9090
     restart: unless-stopped
     volumes:
       - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
@@ -152,11 +150,11 @@ services:
         condition: service_healthy
       vault-agent-grafana:
         condition: service_healthy
-    ports:
-      - 127.0.0.1:3001:3000
     environment:
       - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:? GRAFANA_ADMIN_USER is missing in .env}
+      - GF_SERVER_ROOT_URL=https://localhost:${HTTPS_PORT:-8443}/grafana/
       - GF_SECURITY_ADMIN_PASSWORD=$$__file{/run/secrets/admin_password}
+      - GF_SERVER_SERVE_FROM_SUB_PATH=true
     restart: unless-stopped
     volumes:
       - grafana-data:/var/lib/grafana
