@@ -4,9 +4,9 @@ import { useTranslation, Trans } from "react-i18next";
 import { Bandes, Bouton, ChampSaisie, Logo, Notification } from "@/design-system";
 import { ApiError } from "@/lib/api";
 import { useSession } from "@/lib/session/contexte";
-import { completerInscription42} from "./api";
-import { estMajeur, isValideDate } from "./validation";
-import styles from "./LoginPage.module.css";
+import { completerInscription42} from "../api";
+import { estMajeur, isValideDate } from "../validation";
+import styles from "../Auth.module.css";
 
 export function SignupFortyTwoPage() {
 	const { t } = useTranslation();

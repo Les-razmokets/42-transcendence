@@ -67,19 +67,34 @@ sequenceDiagram
 > [!NOTE]
 > Limite connue : une réservation abandonnée **après** le clic sur « Payer » (carte refusée, 3DS annulé) bloque encore jusqu'à 15 min, car le back n'accepte `DELETE /reservations/:id` que sur une réservation `CONFIRMED`.
 
-## Organisation interne d'une feature (proposition)
+## Organisation interne d'une feature
 
-Une feature commence petite. On ne crée les sous-dossiers que quand ils deviennent utiles :
+Une feature commence à plat. Quand elle grossit, on range par **écran ou étape** dans des sous-dossiers, comme `admin/` (`users/`, `tables/`…). À la racine de la feature reste ce que plusieurs sous-dossiers partagent : `api.ts`, `format.ts`, un layout, une feuille de style commune.
 
 ```text
-features/table/
-├── pages/            # les écrans reliés à une route : TablePage.tsx…
-├── components/       # composants propres à ce domaine (connaissent le métier)
-├── hooks/            # logique React réutilisée dans le domaine : useBuyIn()…
-├── api.ts            # appels au backend pour ce domaine, via le client de lib/
-├── types.ts          # types du domaine : EtapeTable, BuyIn…
-└── index.ts          # ce que la feature expose à App.tsx (ses routes)
+features/
+├── auth/
+│   ├── api.ts, validation.ts   # partagés par la connexion et l'inscription
+│   ├── Auth.module.css         # style commun aux trois pages
+│   ├── login/                  # LoginPage
+│   └── register/               # RegisterPage, SignupFortyTwoPage (42)
+├── account/
+│   ├── api.ts, format.ts       # appels et formatage communs
+│   ├── CompteLayout.tsx        # menu de Mon compte, autour des sous-pages
+│   ├── reservations/           # AccountPage : mes réservations
+│   ├── informations/           # InformationsPage
+│   ├── parametres/             # ParametresPage
+│   ├── confirmation/           # ConfirmationPage (après le paiement)
+│   └── fenetres/               # FenetreQr, FenetreAnnulation, FenetreSuppression + Fenetres.module.css
+├── lobby/                      # petit : reste à plat
+└── table/
+    ├── TablePage.tsx, LegendePlaces.tsx, loader.ts, api.ts, format.ts
+    ├── buyin/                  # BuyIn : montant et heure d'arrivée
+    ├── payment/                # PayementModal : Stripe
+    └── direct/                 # useTableEnDirect : la table en temps réel (WebSocket)
 ```
+
+Chaque test reste à côté du fichier qu'il teste.
 
 > [!TIP]
 > **Composant de feature ou du design system ?** Si on peut l'utiliser ailleurs en changeant seulement ses props, il va dans le design system. S'il connaît le métier (une `Reservation`, un statut de paiement…), il reste dans la feature.

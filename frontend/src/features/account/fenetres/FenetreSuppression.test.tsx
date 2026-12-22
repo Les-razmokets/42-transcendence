@@ -4,9 +4,9 @@ import userEvent from '@testing-library/user-event';
 import '@/lib/i18n';
 import { ApiError } from '@/lib/api';
 import { FenetreSuppression } from './FenetreSuppression';
-import { deleteMe } from './api';
+import { deleteMe } from '../api';
 
-vi.mock('./api', () => ({ deleteMe: vi.fn() }));
+vi.mock('../api', () => ({ deleteMe: vi.fn() }));
 
 // jsdom ne connait pas showModal() / close() de <dialog> : on les imite, comme dans Modale.test.tsx
 HTMLDialogElement.prototype.showModal = function () {

@@ -4,10 +4,10 @@ import { useTranslation, Trans } from "react-i18next";
 import { Logo, Bandes, ChampSaisie, Bouton, Notification } from "@/design-system";
 import { ApiError } from "@/lib/api";
 import { SelecteurLangue } from "@/lib/SelecteurLangue";
-import { inscription, type DonneeInscription } from "./api";
-import { estMajeur, NOM_MAX_LEN, isEmail, isValideDate } from "./validation";
+import { inscription, type DonneeInscription } from "../api";
+import { estMajeur, NOM_MAX_LEN, isEmail, isValideDate } from "../validation";
 import { OAUTH_PSEUDO_PREFIX, PSEUDO_MAX_LEN, PSEUDO_PATTERN } from "@transcendence/shared";
-import styles from "./LoginPage.module.css";
+import styles from "../Auth.module.css";
 
 type Erreurs = Partial<Record<keyof DonneeInscription | 'confirmation', string>>;
 

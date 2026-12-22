@@ -5,10 +5,10 @@ import { Bouton, ChampSaisie, Notification } from "@/design-system";
 import { LigneInfo } from "@/design-system/composites/LigneInfo";
 import { ApiError } from "@/lib/api";
 import { useSession } from "@/lib/session/contexte";
-import { updateMe, type ModifProfil } from "./api";
+import { updateMe, type ModifProfil } from "../api";
 import styles from './InformationsPage.module.css';
 import { getLocale } from "@/lib/format";
-import { NOM_MAX_LEN } from "../auth/validation";
+import { NOM_MAX_LEN } from "../../auth/validation";
 import { telephoneValide } from "@/lib/telephone";
 
 type Champs = { prenom: string; nom: string; pseudo: string; tel: string };
