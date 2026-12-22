@@ -8,6 +8,7 @@ export class ReservationsScheduler {
   private readonly logger = new Logger(ReservationsScheduler.name);
   constructor(private readonly reservationsService: ReservationsService) {}
 
+  // Chaque minute : expire les réservations non payées à temps.
   @Cron(CronExpression.EVERY_MINUTE)
   async handlePaymentExpiration() {
     try {
@@ -18,6 +19,7 @@ export class ReservationsScheduler {
     }
   }
 
+  // Chaque minute : marque en no-show les joueurs qui ne sont pas venus.
   @Cron(CronExpression.EVERY_MINUTE)
   async handleNoShows() {
     try {
@@ -28,6 +30,7 @@ export class ReservationsScheduler {
     }
   }
 
+  // Chaque jour à 5h (Paris) : clôture la journée casino.
   @Cron(CronExpression.EVERY_DAY_AT_5AM, { timeZone: CASINO_TIME_ZONE })
   async handleCasinoClosing() {
     try {

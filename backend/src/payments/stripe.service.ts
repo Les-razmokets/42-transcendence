@@ -14,6 +14,7 @@ export class StripeService {
     this.client = new Stripe(this.config.secretKey);
   }
 
+  // Secret qui sert à vérifier la signature des webhooks Stripe.
   get webhookSecret(): string {
     return this.config.webhookSecret;
   }

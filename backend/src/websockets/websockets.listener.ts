@@ -169,6 +169,8 @@ export class WebsocketsListener {
     }
   }
 
+  // Des réservations ont changé : prévient le staff des casinos concernés de
+  // recharger ses statistiques, puis rediffuse les tables touchées.
   @OnEvent(DOMAIN_EVENTS.RESERVATIONS_CHANGED)
   async onReservationsChanged(event: ReservationsChangedEvent): Promise<void> {
     try {
@@ -218,6 +220,8 @@ export class WebsocketsListener {
     }
   }
 
+  // Retrouve les tables liées à ces réservations et rediffuse leur état. Les
+  // tables et casinos supprimés sont ignorés.
   private async broadcastTablesByReservationIds(reservationIds: string[]) {
     if (reservationIds.length === 0) return;
     try {

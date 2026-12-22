@@ -14,16 +14,20 @@ import { missingResponseSchema } from '../missing-response.schema';
 
 @Controller()
 class FakeController {
+  // Route sans schéma de réponse : renvoie un champ secret qui ne doit pas
+  // fuiter.
   @Get('no-schema') noSchema() {
     return { secret: 'leak' };
   }
 
+  // Route avec schéma : le champ secret doit être retiré de la réponse.
   @Get('with-schema')
   @SerializeOptions({ schema: z.object({ id: z.number() }) })
   withSchema() {
     return { id: 1, secret: 'leak' };
   }
 
+  // Route qui renvoie du texte brut, sans schéma.
   @Get('string') text() {
     return 'hello';
   }

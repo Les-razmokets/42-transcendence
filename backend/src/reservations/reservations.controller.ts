@@ -25,6 +25,7 @@ import { Role } from '../generated/prisma/client';
 export class ReservationsController {
   constructor(private readonly reservationsService: ReservationsService) {}
 
+  // Crée une réservation pour le joueur connecté.
   @Post()
   createReservation(
     @CurrentUser() user: AuthenticatedUser,
@@ -33,6 +34,7 @@ export class ReservationsController {
     return this.reservationsService.create(user.id, dto);
   }
 
+  // Liste les réservations du joueur connecté.
   @Get()
   getMyReservations(
     @CurrentUser() user: AuthenticatedUser,
@@ -40,6 +42,7 @@ export class ReservationsController {
     return this.reservationsService.findAllForUser(user.id);
   }
 
+  // Annule une réservation du joueur connecté.
   @Delete(':id')
   cancelMyReservation(
     @CurrentUser() user: AuthenticatedUser,

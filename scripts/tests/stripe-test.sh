@@ -32,22 +32,29 @@ set -a
 source <(grep -E '^POSTGRES_(USER|DB)=' .env)
 set +a
 
+# Affiche un message en rouge.
 red() { printf '\033[31m%s\033[0m\n' "$*"; }
+# Affiche un message en vert.
 green() { printf '\033[32m%s\033[0m\n' "$*"; }
+# Affiche une étape du scénario en gris.
 step() { printf '\033[2m  · %s\033[0m\n' "$*"; }
 
+# Exécute une requête SQL dans la base de dev et renvoie le résultat brut.
 q() {
   docker compose exec -T db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "$1"
 }
 
+# Lance une commande Stripe CLI dans le conteneur, avec la clé lue dans les secrets.
 stripe() {
   docker compose exec -T stripe-cli sh -c "STRIPE_API_KEY=\"\$(cat /run/secret/stripe_api_key)\" stripe $*"
 }
 
+# Renvoie « statut réservation|statut paiement » de la réservation en cours.
 state() {
   q "select r.status || '|' || p.status from \"Reservation\" r join \"Payment\" p on p.\"reservationId\" = r.id where r.id = '$RID'"
 }
 
+# Renvoie le statut de l'intent en cours chez Stripe.
 intent_status() {
   stripe payment_intents retrieve "$PI" | grep -oE '^  "status": "[a-z_]+"' | cut -d'"' -f4
 }
@@ -113,24 +120,28 @@ setup() {
   step "réservation $RID, intent $PI"
 }
 
+# Confirme le paiement avec la carte de test donnée (Visa valide par défaut).
 pay() {
   local card=${1:-pm_card_visa}
   stripe payment_intents confirm "$PI" --payment-method "$card" \
     -d return_url=https://localhost:8443 >/dev/null 2>&1 || true
 }
 
+# Paiement réussi : la réservation est confirmée.
 scenario_pay() {
   setup || return 1
   pay
   wait_state 'CONFIRMED|SUCCEEDED'
 }
 
+# Carte refusée : la réservation reste en attente de paiement.
 scenario_fail() {
   setup || return 1
   pay pm_card_chargeDeclined
   wait_state 'PENDING_PAYMENT|FAILED'
 }
 
+# Carte refusée puis nouvel essai réussi sur le même intent.
 scenario_retry() {
   setup || return 1
   pay pm_card_chargeDeclined
@@ -140,6 +151,7 @@ scenario_retry() {
   wait_state 'CONFIRMED|SUCCEEDED'
 }
 
+# Le joueur annule après avoir payé : il est remboursé.
 scenario_cancel() {
   setup || return 1
   pay
@@ -151,6 +163,7 @@ scenario_cancel() {
   wait_state 'CANCELLED|REFUNDED'
 }
 
+# Paiement arrivé après expiration : il est remboursé.
 scenario_late() {
   setup || return 1
   step "réservation forcée en EXPIRED avant le paiement"
@@ -159,6 +172,7 @@ scenario_late() {
   wait_state 'EXPIRED|REFUNDED'
 }
 
+# Aucun paiement : le cron expire la réservation et annule l'intent.
 scenario_expire() {
   setup || return 1
   step "createdAt reculé de 16 min, attente du cron d'expiration (1 min)"
@@ -169,6 +183,7 @@ scenario_expire() {
   [ "$status" = "canceled" ] || { red "    intent $status, attendu canceled"; return 1; }
 }
 
+# Joueur absent après paiement : le cron le rembourse.
 scenario_noshow() {
   setup || return 1
   pay
@@ -178,6 +193,7 @@ scenario_noshow() {
   wait_state 'NO_SHOW|REFUNDED' 330
 }
 
+# Lance un scénario et affiche son résultat.
 run() {
   echo "▶ $1"
   if "scenario_$1"; then green "  ✓ $1"; else red "  ✗ $1"; return 1; fi

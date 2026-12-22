@@ -70,11 +70,15 @@ describe('Admin users routes (e2e)', () => {
   const casinoIds: string[] = [];
   let counter = 0;
 
+  // Serveur HTTP de l'application de test.
   const server = () => app.getHttpServer();
+  // Pseudo unique à ce fichier de test.
   const pseudoOf = (name: string) => `${prefix}-${name}`;
+  // Email unique à ce fichier de test.
   const emailOf = (name: string) => `${prefix}-${name}@example.com`;
 
   // ---------------------------------------------------------------- helpers
+  // Inscrit un utilisateur par la vraie route d'inscription.
   const register = async (name: string) => {
     const res = await request(server())
       .post('/api/auth/register')
@@ -92,6 +96,7 @@ describe('Admin users routes (e2e)', () => {
     return res.body.id as string;
   };
 
+  // Connecte un utilisateur et renvoie un agent qui garde son cookie.
   const login = async (name: string) => {
     const agent = request.agent(server());
     await agent
@@ -118,6 +123,7 @@ describe('Admin users routes (e2e)', () => {
     return user;
   };
 
+  // Crée un casino directement en base et note son id dans casinoIds.
   const createCasino = async () => {
     const name = `${prefix}-casino-${++counter}`;
     const casino = await prisma.casino.create({
@@ -127,15 +133,20 @@ describe('Admin users routes (e2e)', () => {
     return casino;
   };
 
+  // Relit un utilisateur en base.
   const dbUser = (id: string) =>
     prisma.user.findUniqueOrThrow({ where: { id } });
 
+  // Appelle la liste des utilisateurs en tant qu'admin.
   const list = (query: Record<string, string | number>) =>
     agents.admin.get(BASE).query(query);
+  // Modifie un utilisateur en tant qu'admin.
   const patch = (id: string, body: unknown) =>
     agents.admin.patch(`${BASE}/${id}`).send(body as object);
+  // Supprime un utilisateur en tant qu'admin.
   const remove = (id: string) => agents.admin.delete(`${BASE}/${id}`);
 
+  // Extrait les ids de la liste renvoyée.
   const idsOf = (res: request.Response) =>
     (res.body.items as { id: string }[]).map((u) => u.id);
 
@@ -194,6 +205,7 @@ describe('Admin users routes (e2e)', () => {
       ['DELETE /admin/users/:id', 'delete', true, undefined],
     ];
 
+    // Appelle une route admin, avec ou sans id, en tant que `caller`.
     const call = (
       caller: unknown,
       method: Method,
@@ -255,6 +267,8 @@ describe('Admin users routes (e2e)', () => {
         lastName: 'L',
         birthDate: new Date('1990-01-01'),
       };
+      // Crée un utilisateur numéroté, avec une date de création fixe pour
+      // tester le tri.
       const make = async (n: number, deletedAt: Date | null = null) => {
         const user = await prisma.user.create({
           data: {

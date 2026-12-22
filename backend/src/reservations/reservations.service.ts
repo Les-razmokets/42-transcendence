@@ -36,6 +36,9 @@ export class ReservationsService {
     private readonly events: EventEmitter2,
     private readonly paymentsService: PaymentsService,
   ) {}
+  // Crée une réservation en attente de paiement après avoir verrouillé et
+  // vérifié la place. Les conflits d'index unique (place ou joueur déjà pris)
+  // deviennent des 409.
   async create(userId: string, dto: CreateReservationDto) {
     if (isCasinoClosed(dto.arrivalAt)) {
       throw new BadRequestException(
@@ -92,6 +95,8 @@ export class ReservationsService {
     return reservation;
   }
 
+  // Liste les réservations d'un joueur, de l'arrivée la plus tardive à la plus
+  // ancienne.
   findAllForUser(userId: string) {
     return this.prismaService.reservation.findMany({
       where: { userId },
@@ -99,6 +104,9 @@ export class ReservationsService {
     });
   }
 
+  // Annule une réservation confirmée avant l'heure d'arrivée, puis lance le
+  // remboursement. Si Stripe échoue, l'annulation reste valable et le cron
+  // réessaie.
   async cancel(userId: string, reservationId: string) {
     const reservation = await this.prismaService.reservation.findFirst({
       where: { id: reservationId, userId },
@@ -146,6 +154,8 @@ export class ReservationsService {
     return cancelled;
   }
 
+  // Passe en EXPIRED les réservations non payées dans le délai et annule leurs
+  // intents Stripe. Renvoie le nombre de réservations expirées.
   async expirePendingPayments() {
     const expired = await this.prismaService.reservation.updateManyAndReturn({
       where: {
@@ -166,6 +176,8 @@ export class ReservationsService {
     return expired.length;
   }
 
+  // Passe en NO_SHOW les réservations confirmées dont l'heure d'arrivée est
+  // dépassée de plus du délai toléré. Renvoie leur nombre.
   async expireNoShows() {
     const expired = await this.prismaService.reservation.updateManyAndReturn({
       where: {
@@ -179,6 +191,8 @@ export class ReservationsService {
     return expired.length;
   }
 
+  // Clôture la journée : termine les réservations SEATED, libère les places
+  // occupées et prévient les clients.
   async closeCasinoDay(closedAt = new Date()) {
     const [reservationsResult, seatsResult] =
       await this.prismaService.$transaction([
@@ -195,6 +209,9 @@ export class ReservationsService {
     return { completed: reservationsResult.count, freed: seatsResult.count };
   }
 
+  // Liste les réservations actives d'un casino pour une journée casino
+  // (aujourd'hui par défaut). La requête prend une plage large, puis casinoDay
+  // filtre précisément.
   async findForFloor(casinoId: string, day?: string) {
     const target = day ?? casinoDay(new Date());
     const start = new Date(`${target}T00:00:00Z`);
@@ -222,6 +239,8 @@ export class ReservationsService {
     return filtered;
   }
 
+  // Départ du joueur : passe la réservation de SEATED à COMPLETED et libère la
+  // place, dans la même transaction.
   async updateLeavedForFloor(casinoId: string, id: string) {
     const reservation = await this.prismaService.reservation.findFirst({
       where: { seat: { table: { casinoId } }, id },
@@ -250,6 +269,9 @@ export class ReservationsService {
     return updated;
   }
 
+  // Arrivée du joueur : passe la réservation du jour en SEATED et la place en
+  // OCCUPIED. Refuse (409) si la table n'est pas ouverte ou si la place n'est
+  // pas libre.
   async updateSeatedForFloor(casinoId: string, id: string) {
     const reservation = await this.prismaService.reservation.findFirst({
       where: { seat: { table: { casinoId } }, id },
@@ -293,6 +315,8 @@ export class ReservationsService {
     return updated;
   }
 
+  // Passe une réservation confirmée en NO_SHOW, seulement une fois l'heure
+  // d'arrivée passée.
   async updateNotShowedForFloor(casinoId: string, id: string) {
     const reservation = await this.prismaService.reservation.findFirst({
       where: { seat: { table: { casinoId } }, id },
@@ -319,6 +343,8 @@ export class ReservationsService {
     return updated;
   }
 
+  // Vérifie que la place existe encore ; pour une arrivée aujourd'hui, la table
+  // doit aussi être ouverte et la place libre.
   private async assertSeatAvailable(
     client: Prisma.TransactionClient,
     seatId: string,
@@ -343,6 +369,7 @@ export class ReservationsService {
     }
   }
 
+  // Retrouve dans l'erreur Prisma le nom de l'index unique violé.
   private getConstraintIndex(
     error: Prisma.PrismaClientKnownRequestError,
   ): string | undefined {
@@ -359,6 +386,8 @@ export class ReservationsService {
     return meta?.driverAdapterError?.cause?.constraint?.index;
   }
 
+  // Signale que ces réservations ont changé, pour rafraîchir les clients
+  // WebSocket.
   private notifyChanged(reservationIds: string[]) {
     this.events.emit(DOMAIN_EVENTS.RESERVATIONS_CHANGED, {
       reservationIds,

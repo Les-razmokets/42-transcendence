@@ -12,6 +12,8 @@ export const BUY_IN_STEP_BB = 5;
 // 999 999.99 per-payment limit. Checked by the front form and the back DTO.
 export const MAX_BLIND = 6000;
 
+// Calcule le buy-in minimum, maximum et le pas à partir de la big blind, dans
+// la même unité qu'elle.
 export function buyInLimits(bigBlind: number) {
   return {
     min: BUY_IN_MIN_BB * bigBlind,
@@ -20,6 +22,8 @@ export function buyInLimits(bigBlind: number) {
   };
 }
 
+// Vérifie qu'un montant est entier, dans les limites et sur un pas valide. Le
+// montant et la big blind doivent être dans la même unité.
 export function isValidBuyIn(amount: number, bigBlind: number): boolean {
   const { min, max, step } = buyInLimits(bigBlind);
   return Number.isInteger(amount) && amount >= min && amount <= max && amount % step === 0;

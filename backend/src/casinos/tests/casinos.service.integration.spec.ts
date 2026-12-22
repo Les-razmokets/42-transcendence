@@ -85,6 +85,7 @@ describe('CasinosService.deleteCasino (intégration)', () => {
     return casino;
   }
 
+  // Insère une réservation directement en base, par défaut dans deux jours.
   const reserve = (
     seatId: string,
     status: ReservationStatus,
@@ -92,9 +93,11 @@ describe('CasinosService.deleteCasino (intégration)', () => {
   ) =>
     prisma.reservation.create({ data: { userId, seatId, status, arrivalAt } });
 
+  // Espionne les événements émis par le service.
   const spyEmit = () =>
     jest.spyOn(moduleRef.get(EventEmitter2, { strict: false }), 'emit');
 
+  // Relit la date de suppression du casino en base.
   const deletedAt = async (id: string) =>
     (await prisma.casino.findUniqueOrThrow({ where: { id } })).deletedAt;
 

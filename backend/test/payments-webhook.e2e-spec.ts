@@ -76,10 +76,13 @@ describe('Stripe webhook and payment history (e2e)', () => {
     webhookSecret: WEBHOOK_SECRET,
   };
 
+  // Serveur HTTP de l'application de test.
   const server = () => app.getHttpServer();
+  // Email unique à ce fichier de test.
   const email = (name: string) => `${prefix}-${name}@test.local`;
 
   let userCounter = 0;
+  // Inscrit un joueur par l'API et renvoie son id.
   const register = async (name: string) => {
     userCounter += 1;
     const res = await request(server())
@@ -96,6 +99,7 @@ describe('Stripe webhook and payment history (e2e)', () => {
     return res.body.id as string;
   };
 
+  // Connecte un joueur et renvoie un agent qui garde son cookie.
   const loggedInAgent = async (name: string) => {
     const agent = request.agent(server());
     await agent
@@ -133,6 +137,7 @@ describe('Stripe webhook and payment history (e2e)', () => {
   };
 
   let eventCounter = 0;
+  // Fabrique le JSON d'un événement Stripe, avec un id unique.
   const event = (type: string, object: Record<string, unknown>) => {
     eventCounter += 1;
     return JSON.stringify({
@@ -142,17 +147,20 @@ describe('Stripe webhook and payment history (e2e)', () => {
       data: { object },
     });
   };
+  // Événement Stripe d'un paiement réussi.
   const succeeded = (intentId: string) =>
     event('payment_intent.succeeded', {
       id: intentId,
       object: 'payment_intent',
       amount_received: AMOUNT,
     });
+  // Événement Stripe d'un paiement refusé.
   const failed = (intentId: string) =>
     event('payment_intent.payment_failed', {
       id: intentId,
       object: 'payment_intent',
     });
+  // Événement Stripe d'un remboursement total.
   const chargeRefunded = (intentId: string) =>
     event('charge.refunded', {
       id: `ch_${intentId}`,
@@ -161,6 +169,7 @@ describe('Stripe webhook and payment history (e2e)', () => {
       payment_intent: intentId,
     });
 
+  // Signe un événement comme le ferait Stripe.
   const sign = (payload: string, secret = WEBHOOK_SECRET) =>
     stripeLib.webhooks.generateTestHeaderString({ payload, secret });
 
@@ -176,6 +185,7 @@ describe('Stripe webhook and payment history (e2e)', () => {
     return req.send(payload);
   };
 
+  // Relit le statut de la réservation et son paiement en base.
   const stateOf = async (reservationId: string) => {
     const r = await prisma.reservation.findUniqueOrThrow({
       where: { id: reservationId },
@@ -485,6 +495,7 @@ describe('Stripe webhook and payment history (e2e)', () => {
       const rows = await prisma.payment.findMany({
         where: { id: { in: items.map((p) => p.id) } },
       });
+      // Additionne les montants des paiements retenus par le filtre.
       const sum = (keep: (p: (typeof rows)[number]) => boolean) =>
         rows.filter(keep).reduce((total, p) => total + p.amount, 0);
       expect(res.body.totals).toEqual({

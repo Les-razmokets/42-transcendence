@@ -15,12 +15,14 @@ const A = { id: 'table-a', name: 'A' };
 const B = { id: 'table-b', name: 'B' };
 const NOON = '2026-11-02T11:00:00Z';
 
+// Fabrique une réservation de test, par défaut à midi sur la table A.
 const reservation = (
   status: ReservationStatus,
   arrivalAt = NOON,
   table = A,
 ): StatsReservation => ({ status, arrivalAt: new Date(arrivalAt), table });
 
+// Fabrique un paiement de test, par défaut à midi sur la table A.
 const payment = (
   status: PaymentStatus,
   amount: number,
@@ -140,6 +142,7 @@ describe('buildStats', () => {
         payment(PaymentStatus.PENDING, 50000),
       ],
     );
+    // Additionne une liste de nombres.
     const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 
     expect(stats.totals).toMatchObject({

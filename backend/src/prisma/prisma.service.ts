@@ -26,6 +26,7 @@ export class PrismaService
     await this.$queryRaw`SELECT 1`; // attend une reponse de la DB si echoue throw et arret du programme
   }
 
+  // Ferme proprement les connexions à la base à l'arrêt de l'application.
   async onModuleDestroy() {
     await this.$disconnect();
   }

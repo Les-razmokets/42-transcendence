@@ -45,6 +45,7 @@ describe('TablesService', () => {
 
   const casinoId = 'f79900e4-ed42-4236-8e93-3bf2ab820f01';
 
+  // Fabrique un DTO de table valide, modifiable via overrides.
   const makeDto = (
     overrides: Partial<CreateTableDto> = {},
   ): CreateTableDto => ({
@@ -56,6 +57,7 @@ describe('TablesService', () => {
     ...overrides,
   });
 
+  // Fabrique une erreur Prisma avec le code donné.
   const makePrismaError = (code: string) =>
     new Prisma.PrismaClientKnownRequestError('prisma error', {
       code,

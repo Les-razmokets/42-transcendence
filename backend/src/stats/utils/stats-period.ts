@@ -4,9 +4,12 @@ import { casinoDay, casinoDayStart } from '../../reservations/casino-day';
 const DEFAULT_DAYS = 30;
 const MAX_DAYS = 92;
 
+// Décale une journée casino de `offset` jours.
 const shiftDay = (day: string, offset: number) =>
   casinoDay(casinoDayStart(day, offset));
 
+// Calcule les bornes et la liste des jours de la période demandée, 30 jours par
+// défaut. Refuse (400) une période inversée ou de plus de 92 jours.
 export function statsPeriod(
   query: { from?: string; to?: string },
   now = new Date(),

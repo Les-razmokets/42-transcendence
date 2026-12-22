@@ -41,6 +41,9 @@ export class PaymentsService {
     private readonly stripeService: StripeService,
     private readonly events: EventEmitter2,
   ) {}
+  // Crée le PaymentIntent Stripe d'une réservation en attente, ou change le
+  // montant s'il existe déjà. Renvoie le clientSecret dont le front a besoin
+  // pour payer.
   async createOrUpdate(userId: string, id: string, dto: CreatePaymentDto) {
     const reservation = await this.prismaService.reservation.findFirst({
       where: { id: id, userId: userId },
@@ -138,6 +141,8 @@ export class PaymentsService {
     };
   }
 
+  // Aiguille chaque événement Stripe vers son traitement ; les types inconnus
+  // sont juste loggés.
   async handleWebhookEvent(event: Stripe.Event): Promise<void> {
     switch (event.type) {
       case 'payment_intent.succeeded':
@@ -151,6 +156,9 @@ export class PaymentsService {
     }
   }
 
+  // Paiement réussi : passe le paiement en SUCCEEDED et la réservation en
+  // CONFIRMED. Si la réservation n'attendait plus de paiement, tente un
+  // remboursement.
   private async onPaymentSucceeded(intent: Stripe.PaymentIntent) {
     const [payments, reservation] = await this.prismaService.$transaction([
       this.prismaService.payment.updateManyAndReturn({
@@ -181,6 +189,9 @@ export class PaymentsService {
     await this.refundIfOrphan({ stripePaymentIntentId: intent.id });
   }
 
+  // Rembourse un paiement encaissé dont la réservation est expirée, annulée ou
+  // en no-show. Sans effet s'il est déjà remboursé ou si la réservation est
+  // encore valable.
   async refundIfOrphan(where: Prisma.PaymentWhereUniqueInput) {
     const payment = await this.prismaService.payment.findUnique({
       where,
@@ -214,6 +225,8 @@ export class PaymentsService {
     );
   }
 
+  // Remboursement total confirmé par Stripe : passe le paiement en REFUNDED et
+  // annule la réservation si elle était encore CONFIRMED.
   private async onChargeRefunded(charge: Stripe.Charge) {
     if (!charge.refunded) return; // remboursement partiel : on ignore
     const intentId =
@@ -272,6 +285,8 @@ export class PaymentsService {
     return data[0]?.id;
   }
 
+  // Rattrapage du cron : rembourse un par un les paiements orphelins, une
+  // erreur ne bloque pas les suivants. Renvoie le nombre de paiements trouvés.
   async refundOrphans(): Promise<number> {
     const orphans = await this.prismaService.payment.findMany({
       where: {
@@ -291,6 +306,8 @@ export class PaymentsService {
     return orphans.length;
   }
 
+  // Paiement refusé : passe le paiement de PENDING à FAILED, le joueur peut
+  // réessayer.
   private async onPaymentFailed(intent: Stripe.PaymentIntent) {
     const { count } = await this.prismaService.payment.updateMany({
       where: {
@@ -358,6 +375,8 @@ export class PaymentsService {
     return cancelled;
   }
 
+  // Liste les paiements du joueur avec la réservation, la table et le casino,
+  // du plus récent au plus ancien.
   findMine(userId: string) {
     return this.prismaService.payment.findMany({
       where: { reservation: { userId } },
@@ -386,6 +405,8 @@ export class PaymentsService {
     });
   }
 
+  // Liste les paiements d'un casino, filtrés par statut et par journées casino,
+  // avec les totaux encaissés et remboursés.
   async findForCasino(casinoId: string, query: CasinoPaymentsQueryDto) {
     // Casino days (05:00 Paris), like the floor list, not UTC days.
     const from = query.from ? casinoDayStart(query.from) : undefined;
@@ -422,6 +443,8 @@ export class PaymentsService {
     return { items, totals: paymentTotals(items) };
   }
 
+  // Signale que ces réservations ont changé, pour rafraîchir les clients
+  // WebSocket.
   private notifyChanged(reservationIds: string[]) {
     this.events.emit(DOMAIN_EVENTS.RESERVATIONS_CHANGED, {
       reservationIds,

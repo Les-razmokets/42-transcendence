@@ -27,6 +27,8 @@ export class PaymentsWebhookController {
     private readonly paymentsService: PaymentsService,
   ) {}
 
+  // Vérifie la signature Stripe sur le corps brut, puis transmet l'événement au
+  // service. Signature absente ou invalide : 400.
   @Post()
   @HttpCode(HttpStatus.OK)
   async handle(

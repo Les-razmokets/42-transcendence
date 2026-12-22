@@ -42,10 +42,13 @@ describe('/api/reservations (e2e)', () => {
     'userId',
   ];
 
+  // Serveur HTTP de l'application de test.
   const server = () => app.getHttpServer();
 
+  // Email unique à ce fichier de test.
   const email = (name: string) => `${prefix}-${name}@test.local`;
 
+  // Inscrit un joueur par l'API et renvoie son id.
   const register = async (name: string) => {
     const res = await request(server())
       .post('/api/auth/register')
@@ -282,6 +285,7 @@ describe('/api/reservations (e2e)', () => {
         },
       });
 
+    // Relit le statut d'une réservation en base.
     const statusOf = async (id: string) =>
       (await prisma.reservation.findUniqueOrThrow({ where: { id } })).status;
 

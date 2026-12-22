@@ -31,10 +31,14 @@ describe('/api/casinos/:casinoId/reservations (e2e)', () => {
   // a fixed casino day far away, winter time (Paris = UTC+1)
   const DAY = '2030-03-12';
 
+  // Serveur HTTP de l'application de test.
   const server = () => app.getHttpServer();
+  // Email unique à ce fichier de test.
   const email = (name: string) => `${prefix}-${name}@test.local`;
+  // URL des réservations d'un casino, côté staff.
   const floorUrl = (casino: string) => `/api/casinos/${casino}/reservations`;
 
+  // Inscrit un joueur par l'API et renvoie son id.
   const register = async (name: string) => {
     const res = await request(server())
       .post('/api/auth/register')
@@ -226,6 +230,7 @@ describe('/api/casinos/:casinoId/reservations (e2e)', () => {
   // in the service integration spec; here, HTTP only (roles, status codes,
   // ParseUUIDPipe and serialization with the plain reservationSchema).
   describe('transitions: seat, leave, no-show', () => {
+    // URL d'une action du staff (seat, leave, no-show) sur une réservation.
     const url = (id: string, action: string, casino = casinoId) =>
       `${floorUrl(casino)}/${id}/${action}`;
     let seat1Id: string;

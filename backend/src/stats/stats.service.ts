@@ -8,6 +8,8 @@ import { statsPeriod } from './utils/stats-period';
 export class StatsService {
   constructor(private readonly prismaService: PrismaService) {}
 
+  // Charge les réservations et paiements de la période (pour une seule table si
+  // demandé), puis calcule les statistiques.
   async forCasino(casinoId: string, query: CasinoStatsQueryDto) {
     const { start, end, days } = statsPeriod(query);
     const { tableId } = query;

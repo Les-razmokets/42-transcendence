@@ -38,10 +38,14 @@ describe('/api/casinos/:casinoId/tables (e2e)', () => {
   const prefix = `tb${Date.now().toString(36)}`;
   const PASSWORD = 'Correct-Horse-9-Battery!';
 
+  // Serveur HTTP de l'application de test.
   const server = () => app.getHttpServer();
+  // Email unique à ce fichier de test.
   const email = (name: string) => `${prefix}-${name}@test.local`;
+  // URL des tables d'un casino.
   const tablesUrl = (casino: string) => `/api/casinos/${casino}/tables`;
 
+  // Inscrit un joueur par l'API et renvoie son id.
   const register = async (name: string) => {
     const res = await request(server())
       .post('/api/auth/register')
@@ -67,6 +71,7 @@ describe('/api/casinos/:casinoId/tables (e2e)', () => {
     return agent;
   };
 
+  // Crée une table de 3 places directement en base.
   const newTable = async (casino: string, name: string) => {
     const table = await prisma.pokerTable.create({
       data: {
@@ -86,8 +91,10 @@ describe('/api/casinos/:casinoId/tables (e2e)', () => {
     return table.id;
   };
 
+  // Relit une table en base.
   const readTable = (id: string) =>
     prisma.pokerTable.findUniqueOrThrow({ where: { id } });
+  // Relit une place en base.
   const readSeat = (table: string, seatNumber: number) =>
     prisma.seat.findUniqueOrThrow({
       where: { tableId_seatNumber: { tableId: table, seatNumber } },
@@ -403,6 +410,7 @@ describe('/api/casinos/:casinoId/tables (e2e)', () => {
   });
 
   describe('PATCH /:id/seats/:seatNumber (FLOOR and above): walk-in', () => {
+    // URL d'une place d'une table.
     const seatUrl = (
       casino: string,
       table: string,
@@ -559,6 +567,7 @@ describe('/api/casinos/:casinoId/tables (e2e)', () => {
   });
 
   describe('POST / (OWNER): creates the table and its seats', () => {
+    // Fabrique un corps de création de table valide, modifiable via overrides.
     const createBody = (overrides: Record<string, unknown> = {}) => ({
       name: `${prefix}-created-${Date.now()}`,
       variant: PokerVariant.TEXAS_HOLDEM,
@@ -567,6 +576,7 @@ describe('/api/casinos/:casinoId/tables (e2e)', () => {
       maxSeats: 4,
       ...overrides,
     });
+    // Compte les tables non supprimées du casino.
     const countTables = () =>
       prisma.pokerTable.count({ where: { casinoId, deletedAt: null } });
 
@@ -723,6 +733,7 @@ describe('/api/casinos/:casinoId/tables (e2e)', () => {
     const NAME_MAX = 50;
     const nameOf = (length: number, fill = 'x') =>
       `${prefix}-`.padEnd(length, fill);
+    // Fabrique un corps de table valide avec le nom donné.
     const body = (name: string) => ({
       name,
       variant: PokerVariant.TEXAS_HOLDEM,
@@ -730,6 +741,7 @@ describe('/api/casinos/:casinoId/tables (e2e)', () => {
       bigBlind: 2,
       maxSeats: 4,
     });
+    // Compte les tables non supprimées du casino.
     const countTables = () =>
       prisma.pokerTable.count({ where: { casinoId, deletedAt: null } });
 
@@ -841,6 +853,7 @@ describe('/api/casinos/:casinoId/tables (e2e)', () => {
       bigBlind,
       maxSeats: 4,
     });
+    // Compte les tables non supprimées du casino.
     const countTables = () =>
       prisma.pokerTable.count({ where: { casinoId, deletedAt: null } });
 

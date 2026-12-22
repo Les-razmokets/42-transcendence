@@ -466,6 +466,7 @@ describe('WebSocket revocation (e2e)', () => {
 
   // ====================================================== ADMIN demoted by an admin
   describe('an ADMIN demoted through PATCH /api/admin/users/:id', () => {
+    // Modifie l'utilisateur adminA en tant que `boss`, un autre admin.
     const patchAdminA = (body: object) =>
       request(app.getHttpServer())
         .patch(`/api/admin/users/${ids.adminA}`)

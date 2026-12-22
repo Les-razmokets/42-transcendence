@@ -23,6 +23,7 @@ import type { AuthenticatedUser } from '../auth/utils/auth-request';
 export class PaymentsController {
   constructor(private readonly paymentsService: PaymentsService) {}
 
+  // Crée ou met à jour le paiement d'une réservation du joueur connecté.
   @Post('reservations/:id/payment')
   @SerializeOptions({ schema: createPaymentResponseSchema })
   createPayment(
@@ -33,6 +34,7 @@ export class PaymentsController {
     return this.paymentsService.createOrUpdate(user.id, id, dto);
   }
 
+  // Liste les paiements du joueur connecté.
   @Get('payments/me')
   @SerializeOptions({ schema: myPaymentSchema })
   findMine(@CurrentUser() user: AuthenticatedUser) {

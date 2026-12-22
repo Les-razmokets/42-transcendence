@@ -15,6 +15,8 @@ import { casinoPaymentsSchema } from '@transcendence/shared';
 export class CasinoPaymentsController {
   constructor(private readonly paymentsService: PaymentsService) {}
 
+  // Liste les paiements d'un casino et leurs totaux, pour le staff (FLOOR
+  // minimum).
   @RequireCasinoRole('FLOOR')
   @Get()
   @SerializeOptions({ schema: casinoPaymentsSchema })

@@ -67,12 +67,16 @@ describe('POST /api/reservations/:id/payment (e2e)', () => {
     webhookSecret: 'whsec_test',
   };
 
+  // Serveur HTTP de l'application de test.
   const server = () => app.getHttpServer();
+  // Email unique à ce fichier de test.
   const email = (name: string) => `${prefix}-${name}@test.local`;
+  // URL du paiement d'une réservation.
   const url = (id: string) => `/api/reservations/${id}/payment`;
 
   // pseudo is capped at 20 chars (PSEUDO_MAX_LEN): a counter, not the name
   let userCounter = 0;
+  // Inscrit un joueur par l'API et renvoie son id.
   const register = async (name: string) => {
     userCounter += 1;
     const res = await request(server())
@@ -89,6 +93,7 @@ describe('POST /api/reservations/:id/payment (e2e)', () => {
     return res.body.id as string;
   };
 
+  // Connecte un joueur et renvoie un agent qui garde son cookie.
   const loggedInAgent = async (name: string) => {
     const agent = request.agent(server());
     await agent
@@ -114,6 +119,7 @@ describe('POST /api/reservations/:id/payment (e2e)', () => {
     return { userId, reservationId: reservation.id, agent };
   };
 
+  // Relit les paiements d'une réservation en base.
   const paymentsOf = (reservationId: string) =>
     prisma.payment.findMany({ where: { reservationId } });
 

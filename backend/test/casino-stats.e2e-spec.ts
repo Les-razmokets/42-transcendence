@@ -31,14 +31,19 @@ describe('GET /casinos/:casinoId/stats (e2e)', () => {
   const PERIOD = 'from=2026-11-02&to=2026-11-04';
   const SEATS = 8;
 
+  // Serveur HTTP de l'application de test.
   const server = () => app.getHttpServer();
+  // Email unique à ce fichier de test.
   const email = (name: string) => `${prefix}-${name}@test.local`;
+  // URL des statistiques d'un casino sur une période.
   const url = (query = PERIOD, id = casinoId) =>
     `/api/casinos/${id}/stats?${query}`;
+  // URL de l'export CSV des statistiques.
   const exportUrl = (query = PERIOD) =>
     `/api/casinos/${casinoId}/stats/export?${query}`;
 
   let userCounter = 0;
+  // Inscrit un joueur par l'API et renvoie son id.
   const register = async (name: string) => {
     userCounter += 1;
     const res = await request(server())
@@ -55,6 +60,7 @@ describe('GET /casinos/:casinoId/stats (e2e)', () => {
     return res.body.id as string;
   };
 
+  // Connecte un joueur et renvoie un agent qui garde son cookie.
   const loggedInAgent = async (name: string) => {
     const agent = request.agent(server());
     await agent
@@ -64,6 +70,7 @@ describe('GET /casinos/:casinoId/stats (e2e)', () => {
     return agent;
   };
 
+  // Crée un casino directement en base et renvoie son id.
   const createCasino = async (name: string) => {
     const casino = await prisma.casino.create({
       data: {
@@ -75,6 +82,7 @@ describe('GET /casinos/:casinoId/stats (e2e)', () => {
     return casino.id;
   };
 
+  // Crée une table et ses places directement en base, supprimée si demandé.
   const createTable = (tableCasinoId: string, name: string, deleted = false) =>
     prisma.pokerTable.create({
       data: {
@@ -97,6 +105,8 @@ describe('GET /casinos/:casinoId/stats (e2e)', () => {
 
   // One seat and one player per booking: never two active ones on the same day.
   let bookingCounter = 0;
+  // Crée une réservation et son paiement directement en base, aux dates
+  // voulues.
   const book = async (
     tableId: string,
     status: ReservationStatus,

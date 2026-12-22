@@ -19,12 +19,15 @@ const IGNORED: ReservationStatus[] = [
   ReservationStatus.EXPIRED,
 ];
 
+// Calcule les totaux et les répartitions par jour, par table et par statut. Les
+// réservations jamais payées n'apparaissent que dans la répartition par statut.
 export function buildStats(
   days: string[],
   reservations: StatsReservation[],
   payments: StatsPayment[],
 ): CasinoStats {
   const counted = reservations.filter((r) => !IGNORED.includes(r.status));
+  // Compte les réservations qui ont ce statut.
   const countOf = (status: ReservationStatus) =>
     reservations.filter((r) => r.status === status).length;
 
