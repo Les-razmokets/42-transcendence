@@ -74,7 +74,6 @@
     "accesRefuse": "Du hast keinen Zugriff auf diese Seite.",
     "tempsReel": "Live-Aktualisierungen nicht verfügbar.",
     "aucunCasino": "Du verwaltest kein Casino.",
-    "chargement": "Statistiken werden geladen…",
     "ecranStats": {
       "titre": "Statistiken",
       "sousTitre": "Aktivität des Casinos, pro Casinotag (5 bis 5 Uhr).",
@@ -88,6 +87,7 @@
       "exporterMessage": "Statistiken vom {{du}} bis {{au}} ({{table}}) herunterladen?",
       "exporterConfirmer": "Herunterladen",
       "annuler": "Abbrechen",
+      "chargement": "Statistiken werden geladen…",
       "chiffres": {
         "reservations": "Reservierungen",
         "encaisse": "Eingenommen",
