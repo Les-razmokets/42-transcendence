@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import type { MyProfileWithMemberships } from '@transcendence/shared';
 import '@/lib/i18n';
@@ -22,8 +23,17 @@ vi.mock('@/lib/api', async (importOriginal) => ({
   request: vi.fn(),
 }));
 
-// La scène 3D ne tourne pas dans jsdom, et la socket n'est pas le sujet ici
-vi.mock('@/three', () => ({ SceneTable: () => null, chargerScene: () => Promise.resolve() }));
+// La scène 3D ne tourne pas dans jsdom : une fausse scène avec deux boutons
+// pour choisir la place 2 et finir l'animation (« assis »). La socket n'est pas le sujet ici.
+vi.mock('@/three', () => ({
+  SceneTable: (p: { onChoisir?: (i: number) => void; onAssis: () => void }) => (
+    <>
+      <button onClick={() => p.onChoisir?.(1)}>scene: place 2</button>
+      <button onClick={() => p.onAssis()}>scene: assis</button>
+    </>
+  ),
+  chargerScene: () => Promise.resolve(),
+}));
 vi.mock('@/lib/socket', () => ({
   socket: { connected: false, on: vi.fn(), off: vi.fn(), emit: vi.fn() },
 }));
@@ -47,9 +57,9 @@ const CHEMIN_TABLE = `/casinos/${casino.id}/tables/${table.id}`;
 const CHEMIN_CASINO = `/casinos/${casino.id}`;
 
 // Le faux back : la session est valide, la table et le casino répondent ce que le test choisit
-function back(reponses: { table?: unknown; casino?: unknown }) {
+function back(reponses: { table?: unknown; casino?: unknown }, user: MyProfileWithMemberships = joueur) {
   vi.mocked(request).mockImplementation(async (_methode: string, chemin: string) => {
-    if (chemin === '/auth/session') return { user: joueur };
+    if (chemin === '/auth/session') return { user };
     const reponse = chemin === CHEMIN_TABLE ? reponses.table : chemin === CHEMIN_CASINO ? reponses.casino : undefined;
     if (reponse instanceof Error) throw reponse;
     if (reponse !== undefined) return reponse;
@@ -57,8 +67,8 @@ function back(reponses: { table?: unknown; casino?: unknown }) {
   });
 }
 
-function renderTable() {
-  const session: Session = { user: joueur, load: false, sortieVolontaire: false, connect: vi.fn(), disconnect: vi.fn() };
+function renderTable(user: MyProfileWithMemberships = joueur) {
+  const session: Session = { user, load: false, sortieVolontaire: false, connect: vi.fn(), disconnect: vi.fn() };
   const router = createMemoryRouter(
     [
       { path: '/casinos/:casinoId/tables/:tableId', element: <TablePage />, loader: loadTable },
@@ -118,5 +128,60 @@ describe('TablePage, chargement en échec', () => {
     renderTable();
 
     expect(await screen.findByText(/Impossible de charger/)).toBeInTheDocument();
+  });
+});
+
+/*
+ * Un ADMIN visite les tables mais ne réserve pas (@Roles(Role.USER) côté back) :
+ * le bouton de paiement est désactivé avec un message, et aucun appel ne part.
+ */
+describe('TablePage, réservation selon le rôle', () => {
+  const admin: MyProfileWithMemberships = { ...joueur, role: 'ADMIN' };
+  const MESSAGE = 'Les comptes administrateur ne peuvent pas réserver de place.';
+
+  // 10h : les créneaux d'arrivée commencent à 10:30
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 22, 10, 0));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  // s'assoit à la place 2 puis choisit 10:30 : le bouton ne dépend plus que du rôle
+  async function sAsseoirEtChoisirHeure(user: MyProfileWithMemberships) {
+    back({ table, casino }, user);
+    renderTable(user);
+    await userEvent.click(await screen.findByRole('button', { name: 'scene: place 2' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmer la place 2' }));
+    await userEvent.click(screen.getByRole('button', { name: 'scene: assis' }));
+    await userEvent.click(screen.getByRole('button', { name: "Heure d'arrivée" }));
+    await userEvent.click(screen.getByRole('button', { name: '10:30' }));
+    return screen.getByRole('button', { name: 'Continuer vers le paiement' });
+  }
+
+  const appels = () => vi.mocked(request).mock.calls.map(([methode, chemin]) => `${methode} ${chemin}`);
+
+  it('ADMIN : bouton désactivé, avec le message relié au bouton', async () => {
+    const bouton = await sAsseoirEtChoisirHeure(admin);
+
+    expect(bouton).toBeDisabled();
+    expect(bouton).toHaveAccessibleDescription(MESSAGE);
+  });
+
+  it('ADMIN : aucun appel aux réservations ni aux paiements (pas de 403)', async () => {
+    const bouton = await sAsseoirEtChoisirHeure(admin);
+    await userEvent.click(bouton);
+
+    expect(appels().some((a) => a.includes('/reservations') || a.includes('/payments'))).toBe(false);
+    expect(screen.queryByRole('heading', { name: 'Confirmer et payer' })).toBeNull();
+  });
+
+  it('USER : bouton actif, sans message', async () => {
+    const bouton = await sAsseoirEtChoisirHeure(joueur);
+
+    expect(bouton).toBeEnabled();
+    expect(screen.queryByText(MESSAGE)).toBeNull();
   });
 });
