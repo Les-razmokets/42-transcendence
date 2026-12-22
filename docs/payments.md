@@ -123,6 +123,15 @@ Sur un serveur joignable depuis internet, on pourrait remplacer `stripe-cli` par
 
 Aucun de ces tests n'appelle Stripe : ils tournent en CI sans réseau ni vraie clé.
 
+Pour les lancer à la main :
+
+```bash
+docker compose run --build --rm backend npm test           # unitaires
+docker compose run --build --rm backend npm run test:e2e   # e2e
+```
+
+Attention : les tests e2e utilisent la base de dev et y écrivent des données.
+
 ### De bout en bout contre Stripe (mode test)
 
 `scripts/tests/stripe-test.sh` rejoue un scénario complet contre la stack lancée (`make up` + `stripe-cli`) : il crée le joueur `stripe-test@dev.local`, réserve une place libre, crée le paiement, le confirme avec une carte de test, puis vérifie l'état final en base et chez Stripe.

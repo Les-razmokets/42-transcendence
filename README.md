@@ -347,7 +347,7 @@ Challenge: TODO
 - Status page, backups and restore
 - Vault: server, unsealing, secret generation, one AppRole and one Vault Agent for each service, dedicated network and TLS
 
-Challenge: starting the whole project with a single command, while Vault needs its unseal key after every restart and external secrets (Stripe, 42) that cannot be generated.
+Challenge: starting the whole project with a single command, while Vault needs its unseal key after every restart and external secrets (Stripe, 42) that cannot be generated. We solved it with a `vault-init` container that unseals Vault automatically, and placeholder keys that `make vault-secrets` replaces later.
 
 ## Known Limitations
 
