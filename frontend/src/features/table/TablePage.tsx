@@ -146,7 +146,7 @@ export function TablePage() {
         if (e instanceof ApiError && e.status === 400)
             return t('table.paiement.erreurDemande');
         if (e instanceof ApiError && e.status === 403)
-            return t('table.buyIn.reserveJoueurs')
+            return t('table.buyIn.reserveJoueurs');
         return t('table.paiement.erreur');
     }
 
