@@ -27,7 +27,7 @@ import { MailService } from '../../mail/mail.service';
 
 /*
  * Test d'intégration (vraie base de dev, DATABASE_URL) écrit à partir du ticket
- * RGPD, pas du code. UsersService.deleteAccount(userId) doit :
+ * RGPD, pas du code. UsersService.deleteAccount(userId, language) doit :
  *  - 404 si l'utilisateur n'existe pas ou est déjà supprimé ;
  *  - 409 s'il est le SEUL OWNER d'un casino non fermé, sans rien modifier ;
  *  - 409 s'il est assis à une table (réservation SEATED), sans rien modifier ;
@@ -234,7 +234,7 @@ describe('UsersService.deleteAccount (intégration)', () => {
   describe('anonymisation du profil', () => {
     it('remplace les champs personnels et le pseudo, garde la ligne', async () => {
       const user = await createUser('anon');
-      await service.deleteAccount(user.id);
+      await service.deleteAccount(user.id, 'en');
 
       const after = await prisma.user.findUnique({ where: { id: user.id } });
       expect(after).not.toBeNull();
@@ -251,7 +251,7 @@ describe('UsersService.deleteAccount (intégration)', () => {
     it('met passwordHash à null et deletedAt à maintenant', async () => {
       const user = await createUser('pwd');
       const before = Date.now();
-      await service.deleteAccount(user.id);
+      await service.deleteAccount(user.id, 'en');
       const after = await prisma.user.findUniqueOrThrow({
         where: { id: user.id },
       });
@@ -264,7 +264,7 @@ describe('UsersService.deleteAccount (intégration)', () => {
 
     it("ne laisse aucune valeur personnelle d'origine dans la ligne", async () => {
       const user = await createUser('leak');
-      await service.deleteAccount(user.id);
+      await service.deleteAccount(user.id, 'en');
       const after = await prisma.user.findUniqueOrThrow({
         where: { id: user.id },
       });
@@ -300,7 +300,7 @@ describe('UsersService.deleteAccount (intégration)', () => {
         },
       });
 
-      await service.deleteAccount(user.id);
+      await service.deleteAccount(user.id, 'en');
 
       expect(
         await prisma.oAuthAccount.count({ where: { userId: user.id } }),
@@ -312,7 +312,7 @@ describe('UsersService.deleteAccount (intégration)', () => {
 
     it("le pseudo d'origine redevient libre", async () => {
       const user = await createUser('free');
-      await service.deleteAccount(user.id);
+      await service.deleteAccount(user.id, 'en');
 
       await expect(
         prisma.user
@@ -332,14 +332,14 @@ describe('UsersService.deleteAccount (intégration)', () => {
     it("deux comptes supprimés n'entrent pas en conflit (email unique)", async () => {
       const a = await createUser('twoa');
       const b = await createUser('twob');
-      await service.deleteAccount(a.id);
-      await expect(service.deleteAccount(b.id)).resolves.not.toThrow();
+      await service.deleteAccount(a.id, 'en');
+      await expect(service.deleteAccount(b.id, 'en')).resolves.not.toThrow();
     });
 
     it("ne touche pas au profil d'un autre utilisateur", async () => {
       const target = await createUser('tgt');
       const other = await createUser('oth');
-      await service.deleteAccount(target.id);
+      await service.deleteAccount(target.id, 'en');
 
       const untouched = await prisma.user.findUniqueOrThrow({
         where: { id: other.id },
@@ -352,20 +352,20 @@ describe('UsersService.deleteAccount (intégration)', () => {
   describe('refus', () => {
     it("404 pour un utilisateur qui n'existe pas", async () => {
       await expect(
-        service.deleteAccount('00000000-0000-4000-8000-000000000000'),
+        service.deleteAccount('00000000-0000-4000-8000-000000000000', 'en'),
       ).rejects.toBeInstanceOf(NotFoundException);
       expect(userDeletedEvents()).toHaveLength(0);
     });
 
     it('404 au deuxième appel : supprimer deux fois est refusé', async () => {
       const user = await createUser('twice');
-      await service.deleteAccount(user.id);
+      await service.deleteAccount(user.id, 'en');
       const firstPass = await prisma.user.findUniqueOrThrow({
         where: { id: user.id },
       });
       emitted = [];
 
-      await expect(service.deleteAccount(user.id)).rejects.toBeInstanceOf(
+      await expect(service.deleteAccount(user.id, 'en')).rejects.toBeInstanceOf(
         NotFoundException,
       );
       // rien n'a bougé, aucun nouvel événement
@@ -385,7 +385,7 @@ describe('UsersService.deleteAccount (intégration)', () => {
         dayAt(3),
       );
 
-      await expect(service.deleteAccount(user.id)).rejects.toBeInstanceOf(
+      await expect(service.deleteAccount(user.id, 'en')).rejects.toBeInstanceOf(
         ConflictException,
       );
 
@@ -413,7 +413,7 @@ describe('UsersService.deleteAccount (intégration)', () => {
         dayAt(12),
       );
 
-      await expect(service.deleteAccount(user.id)).rejects.toBeInstanceOf(
+      await expect(service.deleteAccount(user.id, 'en')).rejects.toBeInstanceOf(
         ConflictException,
       );
 
@@ -437,7 +437,7 @@ describe('UsersService.deleteAccount (intégration)', () => {
       await addMember(user.id, casino.id, CasinoRole.OWNER);
       await addMember(floor.id, casino.id, CasinoRole.FLOOR);
 
-      await expect(service.deleteAccount(user.id)).rejects.toBeInstanceOf(
+      await expect(service.deleteAccount(user.id, 'en')).rejects.toBeInstanceOf(
         ConflictException,
       );
     });
@@ -451,7 +451,7 @@ describe('UsersService.deleteAccount (intégration)', () => {
       await addMember(partner.id, shared.id, CasinoRole.OWNER);
       await addMember(user.id, alone.id, CasinoRole.OWNER);
 
-      await expect(service.deleteAccount(user.id)).rejects.toBeInstanceOf(
+      await expect(service.deleteAccount(user.id, 'en')).rejects.toBeInstanceOf(
         ConflictException,
       );
     });
@@ -466,7 +466,7 @@ describe('UsersService.deleteAccount (intégration)', () => {
       await addMember(user.id, casino.id, CasinoRole.OWNER);
       await addMember(partner.id, casino.id, CasinoRole.OWNER);
 
-      await service.deleteAccount(user.id);
+      await service.deleteAccount(user.id, 'en');
 
       const owners = await prisma.membership.findMany({
         where: { casinoId: casino.id, role: CasinoRole.OWNER },
@@ -479,7 +479,7 @@ describe('UsersService.deleteAccount (intégration)', () => {
       const casino = await createCasino('closed', new Date());
       await addMember(user.id, casino.id, CasinoRole.OWNER);
 
-      await expect(service.deleteAccount(user.id)).resolves.not.toThrow();
+      await expect(service.deleteAccount(user.id, 'en')).resolves.not.toThrow();
     });
 
     it('simple FLOOR : supprimé et son membership disparaît', async () => {
@@ -489,7 +489,7 @@ describe('UsersService.deleteAccount (intégration)', () => {
       await addMember(owner.id, casino.id, CasinoRole.OWNER);
       await addMember(user.id, casino.id, CasinoRole.FLOOR);
 
-      await service.deleteAccount(user.id);
+      await service.deleteAccount(user.id, 'en');
 
       expect(
         await prisma.membership.count({ where: { userId: user.id } }),
@@ -510,7 +510,7 @@ describe('UsersService.deleteAccount (intégration)', () => {
         dayAt(2),
       );
 
-      await service.deleteAccount(user.id);
+      await service.deleteAccount(user.id, 'en');
 
       const after = await prisma.reservation.findUniqueOrThrow({
         where: { id: resa.id },
@@ -527,7 +527,7 @@ describe('UsersService.deleteAccount (intégration)', () => {
         dayAt(4),
       );
 
-      await service.deleteAccount(user.id);
+      await service.deleteAccount(user.id, 'en');
 
       expect(
         (await prisma.reservation.findUniqueOrThrow({ where: { id: resa.id } }))
@@ -543,7 +543,7 @@ describe('UsersService.deleteAccount (intégration)', () => {
         dayAt(-3),
       );
 
-      await service.deleteAccount(user.id);
+      await service.deleteAccount(user.id, 'en');
 
       const after = await prisma.reservation.findUniqueOrThrow({
         where: { id: late.id },
@@ -565,7 +565,7 @@ describe('UsersService.deleteAccount (intégration)', () => {
         dayAt(-4),
       );
 
-      await service.deleteAccount(user.id);
+      await service.deleteAccount(user.id, 'en');
 
       const rows = await prisma.reservation.findMany({
         where: { id: { in: [done.id, completed.id] } },
@@ -595,7 +595,7 @@ describe('UsersService.deleteAccount (intégration)', () => {
         data: { createdAt: new Date(Date.now() - DAY) },
       });
 
-      await service.deleteAccount(user.id);
+      await service.deleteAccount(user.id, 'en');
 
       const rows = await prisma.reservation.findMany({
         where: { userId: other.id },
@@ -631,7 +631,7 @@ describe('UsersService.deleteAccount (intégration)', () => {
       await reserve(user.id, ReservationStatus.COMPLETED, dayAt(-5));
 
       const before = Date.now();
-      await service.deleteAccount(user.id);
+      await service.deleteAccount(user.id, 'en');
 
       const events = userDeletedEvents();
       expect(events).toHaveLength(1);
@@ -648,7 +648,7 @@ describe('UsersService.deleteAccount (intégration)', () => {
 
     it("l'événement part avec des listes vides si rien à annuler", async () => {
       const user = await createUser('empty');
-      await service.deleteAccount(user.id);
+      await service.deleteAccount(user.id, 'en');
 
       const [event] = userDeletedEvents();
       expect(event.payload.cancelledIds).toEqual([]);
@@ -668,7 +668,7 @@ describe('UsersService.deleteAccount (intégration)', () => {
         dayAt(11),
       );
 
-      await service.deleteAccount(user.id);
+      await service.deleteAccount(user.id, 'en');
       await waitFor(
         () =>
           refundSpy.mock.calls.length > 0 &&
@@ -698,7 +698,7 @@ describe('UsersService.deleteAccount (intégration)', () => {
         return undefined as never;
       });
 
-      await service.deleteAccount(user.id);
+      await service.deleteAccount(user.id, 'en');
       await waitFor(() => seenStatus !== undefined);
 
       expect(seenStatus).toBe(ReservationStatus.CANCELLED);
@@ -715,7 +715,7 @@ describe('UsersService.deleteAccount (intégration)', () => {
         .spyOn(Logger.prototype, 'error')
         .mockImplementation(() => {});
 
-      await expect(service.deleteAccount(user.id)).resolves.not.toThrow();
+      await expect(service.deleteAccount(user.id, 'en')).resolves.not.toThrow();
       await waitFor(() => logged.mock.calls.length >= 2);
 
       const after = await prisma.user.findUniqueOrThrow({
@@ -735,8 +735,8 @@ describe('UsersService.deleteAccount (intégration)', () => {
     await addMember(b.id, casino.id, CasinoRole.OWNER);
 
     const results = await Promise.allSettled([
-      service.deleteAccount(a.id),
-      service.deleteAccount(b.id),
+      service.deleteAccount(a.id, 'en'),
+      service.deleteAccount(b.id, 'en'),
     ]);
 
     const ok = results.filter((r) => r.status === 'fulfilled');

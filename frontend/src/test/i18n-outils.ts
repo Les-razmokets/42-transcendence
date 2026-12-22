@@ -12,10 +12,14 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { screen } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
+import { LANGUAGES, type Language } from '@transcendence/shared';
 
-export const LANGUES = ['fr', 'en', 'de'] as const;
-export type Langue = (typeof LANGUES)[number];
+// Les langues testées viennent de shared : une langue ajoutée est testée d'office.
+export const LANGUES = LANGUAGES;
+export type Langue = Language;
 
+// Les noms ATTENDUS, écrits en dur exprès : si le code affiche un mauvais nom,
+// le test le voit. Record<Langue, …> oblige à ajouter celui d'une nouvelle langue.
 export const NOMS_LANGUES: Record<Langue, string> = {
   fr: 'Français',
   en: 'English',

@@ -61,6 +61,7 @@ shared/
     ├── tables.ts       # tableSchema, seatSchema, type Table
     ├── reservations.ts # reservationSchema, types Reservation / ReservationInput
     ├── users-schema.ts, casinos-schema.ts, casino-members-schema.ts, health-schemas.ts
+    └── languages.ts    # LANGUAGES, type Language, DEFAULT_LANGUAGE (front i18n + emails)
 ```
 
 On l'importe partout de la même manière, comme une vraie librairie :
@@ -221,4 +222,5 @@ La CI joue le rôle de l'arbitre. À chaque PR, elle :
 | Un `package-lock.json` apparaît dans `backend/` ou `frontend/` | `npm install` lancé dans le sous-dossier | Le supprimer, et lancer `npm ci` à la racine |
 | Le type dit `Date` mais le front reçoit une `string` | `z.date()` dans le schéma | Utiliser `isoDate`, et `XxxInput` côté backend |
 | `Type 'Date' is not assignable to type 'string'` côté back | Le service retourne le type `Xxx` (sortie) au lieu de `XxxInput` | Typer le retour avec `XxxInput` |
+| Un export de `shared` est introuvable alors que `shared` est compilé | Le fichier n'est pas réexporté par `src/index.ts` | Ajouter `export * from './mon-fichier.js';` dans `index.ts` |
 | Le backend plante au démarrage avec `exports is not defined` | Client Prisma généré sans `backend/tsconfig.json` | Voir `docs/backend-docker.md` |

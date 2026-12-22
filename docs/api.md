@@ -354,6 +354,7 @@ Un compte supprimé est invisible ici : absent de la liste et du `total`, et 404
 | Un admin envoie `role` pour son propre compte | 409 `You cannot change your own role.` |
 
 - Un admin ne peut pas changer son propre rôle : il ne peut pas se retirer ses droits par erreur. Il peut modifier ses autres champs.
+- Une modification réussie envoie un email en anglais à l'utilisateur modifié (voir [Emails de confirmation](#rgpd)).
 - Un changement de rôle s'applique **dès la requête HTTP suivante**, sans reconnexion : `AuthGuard` relit le rôle en base. Les websockets déjà ouvertes sont revérifiées aussi : un ADMIN rétrogradé sort des rooms staff des casinos dont il n'est pas membre (`staff:revoked`), voir [`websockets.md`](websockets.md#issue-7--révocation-terminée).
 
 **Suppression**
@@ -439,13 +440,19 @@ Les sessions existantes tombent d'elles-mêmes : `SessionService` refuse tout ut
 
 Chaque opération réussie envoie un email à l'utilisateur (`src/mail/`) :
 
-| Opération | Événement | Sujet | Contenu |
+| Opération | Événement | Langue | Contenu |
 |---|---|---|---|
-| `GET /users/me/export` | `user.exported` | `Your data was exported` | La date |
-| `PATCH /users/me` | `user.updated` | `Your profile was updated` | La date et les **noms** des champs changés (jamais les valeurs) |
-| `DELETE /users/me` (et suppression par un admin) | `user.deleted` | `Your account was deleted` | La date ; envoyé à l'adresse d'**avant** l'anonymisation |
+| `GET /users/me/export` | `user.exported` | Celle du site | La date |
+| `PATCH /users/me` | `user.updated` | Celle du site | La date et les **noms** des champs changés (jamais les valeurs) |
+| `DELETE /users/me` | `user.deleted` | Celle du site | La date ; envoyé à l'adresse d'**avant** l'anonymisation |
+| `PATCH /admin/users/:id` | `user.updated-by-admin` | Anglais | La date, « par un administrateur », les **noms** des champs changés, rôle compris |
+| `DELETE /admin/users/:id` | `user.deleted` | Anglais | Comme `DELETE /users/me` |
 
-- L'email confirme l'action, il ne transporte **aucune donnée** : pas de valeurs, pas de contenu de l'export. Chaque texte finit par « si ce n'était pas vous, changez votre mot de passe ou contactez le support ».
+- L'email confirme l'action, il ne transporte **aucune donnée** : pas de valeurs, pas de contenu de l'export, pas de rôle en clair. Chaque texte finit par « si ce n'était pas toi, change ton mot de passe ou contacte le support ».
+- **Langue** : le front envoie `Accept-Language: <langue du site>` à chaque appel (`request()` dans `frontend/src/lib/api.ts`). Le décorateur `@RequestLanguage()` (`src/common/request-language.decorator.ts`) le ramène à `fr`, `en` ou `de` : la première langue supportée de l'en-tête, région ignorée (`de-CH` → `de`), sinon `en`. Il ne lève jamais d'erreur. Le contrôleur passe la langue au service, qui la met dans l'événement.
+- **Pourquoi l'anglais pour un admin** : la langue n'est pas enregistrée dans le compte, et l'en-tête d'une requête admin donne la langue de l'**admin**, pas celle de l'utilisateur. Un admin qui modifie son propre compte reçoit le même email.
+- **Textes** : `src/mail/utils/mail.templates.ts`, un objet par langue (`PACKS`), typé `Record<Language, LanguagePack>` : une langue ou un email manquant ne compile pas. Tutoiement en français, *du* en allemand, comme le front. Date au format de la langue, toujours en heure de Zurich.
+- **Ajouter une langue** : l'ajouter à `LANGUAGES` dans `shared/src/languages.ts`, puis écrire son pack (TypeScript liste ce qui manque) et ses noms de champs.
 - Une requête refusée (400, 403, 409…) n'envoie rien : l'événement part après le commit.
 - L'envoi ne bloque jamais la route : `MailListener` attrape toute erreur SMTP et logue seulement `userId` et le code d'erreur, jamais l'adresse.
 - En local, les emails partent vers **Mailpit** (service `mailpit` du `docker-compose.yml`), qui les garde sans les envoyer : interface sur http://localhost:8025.

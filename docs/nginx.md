@@ -2,6 +2,8 @@
 
 Ce document couvre le service `nginx`, le service `genere-certif`, et `infra/nginx/default.conf`. Rédigé avec l'aide d'une IA (Claude), relu et validé par le responsable DevOps. Même logique que `docs/backend-docker.md` et `docs/frontend-docker.md`.
 
+Depuis l'ajout du WAF, le service `nginx` utilise l'image `owasp/modsecurity-crs` : voir [`waf.md`](waf.md).
+
 ## Utilisation
 
 Prérequis : Docker + Docker Compose. Toujours aucune dépendance côté hôte — pas même `openssl`, il tourne dans un conteneur dédié.
@@ -24,8 +26,8 @@ Choix strict pour rester cohérent avec la règle du projet "un conteneur doit �
 **`alpine` nue plutôt que `nginx:alpine` pour générer le certificat**
 Vérifié en live : ni `nginx:alpine` ni `alpine` n'embarquent `openssl` par défaut (`sh: openssl: not found`). Puisqu'il faut l'installer de toute façon, autant utiliser l'image la plus simple possible, dédiée à cette seule tâche, séparée de l'image qui sert réellement le trafic.
 
-**Versions pinnées : `alpine:3.24` et `nginx:stable-alpine3.24`**
-Même logique que `node:24.21.0-alpine3.24` et `postgres:18.6-alpine3.24` : jamais `latest`, toujours une version précise. `alpine3.24` est repris à l'identique sur les trois images du projet, par cohérence (pas une obligation technique). `stable` (branche conservatrice de nginx) plutôt que `mainline`, et la variante de base sans modules en plus (pas de `-otel`, `-perl`...) — minimal, comme les autres images.
+**Versions pinnées : `alpine:3.24` et `owasp/modsecurity-crs:4.31.0-nginx-alpine-202612181212`**
+Même logique que `node:24.21.0-alpine3.24` et `postgres:18.6-alpine3.24` : jamais `latest`, toujours une version précise. `alpine3.24` est repris à l'identique sur les trois images du projet, par cohérence (pas une obligation technique). Pour nginx, le tag fixe la version de CRS et la date de construction de l'image.
 
 **`depends_on` à deux étages, avec deux conditions différentes**
 - `nginx` attend `genere-certif` via `condition: service_completed_successfully` (pas `service_healthy` : `genere-certif` n'a pas de process qui tourne en continu à surveiller, juste un exit code 0 à atteindre).

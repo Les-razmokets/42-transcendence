@@ -20,6 +20,7 @@ import {
   myProfileWithMembershipsSchema,
   PublicUser,
   exportMyProfileCompleteSchema,
+  type Language,
 } from '@transcendence/shared';
 import type { Response } from 'express';
 import { COOKIE_NAME, cookieOptions } from '../auth/utils/cookie';
@@ -27,6 +28,7 @@ import { ConfigService } from '@nestjs/config';
 import { UpdateMeDto, UsersDeleteDto } from './dto/users.dto';
 import { CurrentSession } from '../auth/utils/current-session.decorator';
 import type { VerifiedSession } from '../auth/utils/verified.session';
+import { RequestLanguage } from '../common/request-language.decorator';
 
 @Controller('users')
 export class UsersController {
@@ -62,9 +64,10 @@ export class UsersController {
     @CurrentSession() session: VerifiedSession,
     @Res({ passthrough: true }) res: Response,
     @Body() dto: UsersDeleteDto,
+    @RequestLanguage() language: Language,
   ) {
     await this.usersService.verifyDeletion(user.id, session, dto);
-    await this.usersService.deleteAccount(user.id);
+    await this.usersService.deleteAccount(user.id, language);
     // clearCookie needs the same options as when the cookie was set (path, sameSite...),
     // minus maxAge, which would turn it back into a cookie that expires later.
     const { maxAge: _maxAge, ...clearOptions } = cookieOptions(this.config);
@@ -74,8 +77,11 @@ export class UsersController {
   // GDPR access: everything we store about the user, as JSON. The schema strips secrets.
   @SerializeOptions({ schema: exportMyProfileCompleteSchema })
   @Get('me/export')
-  async exportMe(@CurrentUser() user: AuthenticatedUser) {
-    return await this.usersService.exportMe(user.id);
+  async exportMe(
+    @CurrentUser() user: AuthenticatedUser,
+    @RequestLanguage() language: Language,
+  ) {
+    return await this.usersService.exportMe(user.id, language);
   }
 
   // GDPR rectification. Same response as GET /users/me, so the frontend can reuse it as is.
@@ -84,7 +90,8 @@ export class UsersController {
   async updateMe(
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: UpdateMeDto,
+    @RequestLanguage() language: Language,
   ) {
-    return await this.usersService.updateMe(user.id, dto);
+    return await this.usersService.updateMe(user.id, dto, language);
   }
 }
