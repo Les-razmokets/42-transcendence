@@ -86,3 +86,20 @@
         flex: none;
     }
 }
+
+@media (--xs) {
+    .choix {
+        position: relative;
+    }
+
+    .raccourcis {
+        flex-wrap: wrap;
+        gap: var(--espace-8);
+    }
+    
+    .raccourcis .raccourci {
+        flex: 1 1 auto;
+        min-width: auto;
+        font-size: var(--taille-texte-raccourci);
+    }
+}

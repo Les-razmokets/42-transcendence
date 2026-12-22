@@ -4,6 +4,7 @@ import { Suspense } from 'react';
 import { CameraTable } from './CameraTable';
 import { URL_MODELE } from './modele';
 import { Table } from './Table';
+import { setConsoleFunction } from 'three';
 import type { EtatChaise } from './tokens3d';
 
 export type SceneTableProps = {
@@ -13,6 +14,13 @@ export type SceneTableProps = {
   onAssis?: () => void;
   onDebout?: () => void;
 };
+
+//
+setConsoleFunction((type, message, ...params) => {
+  if (message.startsWith('THREE.Clock:'))
+    return;
+  console[type](message, ...params);
+});
 
 export function SceneTable({ places, onChoisir, placeAssise = null, onAssis, onDebout }: SceneTableProps) {
   return (

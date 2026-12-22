@@ -112,7 +112,7 @@ Sur un serveur joignable depuis internet, on pourrait remplacer `stripe-cli` par
 
 ## 5. Tester
 
-### Tests automatiques (`make test`)
+### Tests automatiques
 
 | Fichier | Contenu |
 |---|---|
@@ -122,6 +122,15 @@ Sur un serveur joignable depuis internet, on pourrait remplacer `stripe-cli` par
 | `backend/test/payments-webhook.e2e-spec.ts` | Webhook avec de **vraies signatures** (calculées en local par la librairie Stripe), cycle complet jusqu'à `REFUNDED`, historique et droits d'accès |
 
 Aucun de ces tests n'appelle Stripe : ils tournent en CI sans réseau ni vraie clé.
+
+Pour les lancer à la main :
+
+```bash
+docker compose run --build --rm backend npm test           # unitaires
+docker compose run --build --rm backend npm run test:e2e   # e2e
+```
+
+Attention : les tests e2e utilisent la base de dev et y écrivent des données.
 
 ### De bout en bout contre Stripe (mode test)
 

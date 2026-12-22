@@ -26,14 +26,16 @@ Prometheus parle au backend directement sur le réseau Docker, sans passer par n
 
 | Service | Adresse | Accès |
 |---|---|---|
-| Prometheus | http://localhost:9090 | Sans connexion |
-| Grafana | http://localhost:3001 | `GRAFANA_ADMIN_USER` du `.env` / mot de passe généré dans Vault |
+| Grafana | https://localhost:8443/grafana/ | `GRAFANA_ADMIN_USER` du `.env` / mot de passe généré dans Vault |
+| Prometheus | Aucune (pas de port publié) | Réseau Docker uniquement |
 
-Les deux ne sont publiés que sur `127.0.0.1` de la machine. Si `GRAFANA_ADMIN_USER` manque dans le `.env`, Docker Compose refuse de démarrer et le dit. Le mot de passe est généré par Vault au premier lancement. Pour le lire :
+Grafana passe par nginx : HTTPS, certificat auto-signé et WAF (exceptions 1009 à 1012 dans [`waf.md`](waf.md)). Prometheus n'est pas publié : seuls Grafana et les autres conteneurs l'atteignent. Si `GRAFANA_ADMIN_USER` manque dans le `.env`, Docker Compose refuse de démarrer et le dit. Le mot de passe est généré par Vault au premier lancement. Pour le lire :
 
 ```bash
 docker compose exec vault-agent-grafana cat /tmpfs/admin_password
 ```
+
+Grafana a aussi une page `/metrics` avec ses propres statistiques internes, et elle est publique par défaut, sans mot de passe. Elle est désactivée avec `GF_METRICS_ENABLED=false` dans le compose. Cela ne casse rien, car Prometheus ne lit pas Grafana (voir `infra/prometheus/prometheus.yml`). Depuis, `https://localhost:8443/grafana/metrics` renvoie vers la page de connexion et n'affiche plus aucune statistique.
 
 ## Les fichiers
 
@@ -161,7 +163,7 @@ Pourquoi ces seuils :
 - **0,5 s en p95** : l'application est interactive (réservations, tables en temps réel). Au-delà d'une demi-seconde, l'attente devient visible pour l'utilisateur. Le p95 plutôt que la moyenne permet de voir les requêtes lentes, qu'une moyenne cache.
 - **90 % de disque** : il reste assez de place pour réagir (supprimer de vieux backups, des images Docker) avant que la base ne puisse plus écrire. L'alerte est par disque, pas sur la somme : avec un disque plein et un disque vide, une somme donnerait 50 % et rien ne partirait.
 
-Une alerte passe par trois états, visibles sur http://localhost:9090/alerts :
+Une alerte passe par trois états, visibles dans Grafana, sur https://localhost:8443/grafana/alerting/list :
 
 | État | Signification |
 |---|---|
@@ -177,7 +179,7 @@ Une alerte passe par trois états, visibles sur http://localhost:9090/alerts :
 docker compose exec prometheus promtool check config /etc/prometheus/prometheus.yml
 ```
 
-**Vérification :** `SUCCESS` pour `prometheus.yml` et pour `alerts.yml`. Sur http://localhost:9090/alerts, les 7 alertes apparaissent en `inactive`. Sur http://localhost:9090/targets, les 3 jobs (`backend`, `postgres`, `node-exporter`) sont `UP`.
+**Vérification :** `SUCCESS` pour `prometheus.yml` et pour `alerts.yml`. Sur https://localhost:8443/grafana/alerting/list, les 7 alertes apparaissent en `Normal`. Les 3 jobs (`backend`, `postgres`, `node-exporter`) sont `up` : `docker compose exec prometheus wget -qO- http://localhost:9090/api/v1/targets | grep -o '"health":"[a-z]*"'` doit afficher 3 lignes `up`.
 
 > [!NOTE]
 > `inactive` ne prouve pas qu'une alerte marche : une expression qui ne trouve aucune donnée (mauvais nom de label par exemple) est aussi `inactive`. Les tests suivants le vérifient.
@@ -211,7 +213,7 @@ docker compose exec backend wget -qO- http://127.0.0.1:3000/api/metrics | grep h
 docker compose stop backend
 ```
 
-**Vérification :** sur http://localhost:9090/alerts, `BackendDown` passe en `pending` en 30 s au plus, puis en `firing` après 5 minutes. Les 30 s viennent de deux délais qui s'additionnent : Prometheus lit les métriques toutes les 15 s (`scrape_interval`), et il évalue les alertes toutes les 15 s (`evaluation_interval`).
+**Vérification :** sur https://localhost:8443/grafana/alerting/list, `BackendDown` passe en `Pending` en 30 s au plus, puis en `Firing` après 5 minutes. Les 30 s viennent de deux délais qui s'additionnent : Prometheus lit les métriques toutes les 15 s (`scrape_interval`), et il évalue les alertes toutes les 15 s (`evaluation_interval`).
 
 Remettre en route :
 
@@ -249,7 +251,7 @@ docker compose start postgres-exporter
 
 ### 6. node-exporter voit bien la machine
 
-Comparer une valeur de Prometheus avec la même valeur lue directement sur la machine. Sur http://localhost:9090/query :
+Comparer une valeur de Prometheus avec la même valeur lue directement sur la machine. Dans Grafana, sur https://localhost:8443/grafana/explore (source Prometheus) :
 
 | Requête Prometheus | Commande sur la machine | Ce qui doit correspondre |
 |---|---|---|
@@ -273,7 +275,7 @@ Remettre en route :
 docker compose start node-exporter
 ```
 
-`DiskUsage` n'a pas été testée en remplissant vraiment un disque (voir [Limites](#limites)). Pour vérifier qu'elle trouve bien ses données, lancer son expression sans le `> 90` sur http://localhost:9090/query : on doit avoir un pourcentage par disque, proche de la colonne `Use%` de `df -h`.
+`DiskUsage` n'a pas été testée en remplissant vraiment un disque (voir [Limites](#limites)). Pour vérifier qu'elle trouve bien ses données, lancer son expression sans le `> 90` dans Grafana, sur https://localhost:8443/grafana/explore : on doit avoir un pourcentage par disque, proche de la colonne `Use%` de `df -h`.
 
 ## Modifier le dashboard
 
@@ -357,7 +359,7 @@ Le mot de passe de `metrics_reader` (`METRICS_DB_PASSWORD`, dans Vault) n'a pas 
 - **« No data » au lieu de 0** : une série n'existe qu'après sa première valeur. Tant que le backend n'a jamais renvoyé de 5xx, la requête 5xx ne trouve rien. C'est pour ça que le panneau « Taux d'erreur HTTP » ajoute `or vector(0)` au numérateur. L'alerte n'en a pas besoin : pas de résultat = pas d'alerte.
 - **`rate()` seulement sur les compteurs** : `rate` sert aux métriques qui ne font que monter (`_total`, `_count`, `_bucket`). Sur une gauge comme `websockets_connections_active`, il prendrait chaque baisse pour un redémarrage et afficherait n'importe quoi.
 - **Connexions WebSocket refusées en local** : le backend compare l'`Origin` du navigateur à `FRONTEND_URL`. Si le `.env` contient `http://` au lieu de `https://`, toutes les connexions sont refusées (`WS refused (bad origin)` dans les logs) et le panneau reste à 0.
-- **Prometheus ne voit pas un changement** : après avoir ajouté un volume dans `docker-compose.yml`, `restart` relance l'ancien conteneur. Vérifier sur http://localhost:9090/alerts que le nombre de règles est le bon, sinon `docker compose up -d prometheus`.
+- **Prometheus ne voit pas un changement** : après avoir ajouté un volume dans `docker-compose.yml`, `restart` relance l'ancien conteneur. Vérifier sur https://localhost:8443/grafana/alerting/list que le nombre de règles est le bon, sinon `docker compose up -d prometheus`.
 - **node-exporter ignore les nouveaux flags** : même cause. Après un changement de `command:`, il faut `docker compose up -d node-exporter`. Pour voir les arguments avec lesquels il tourne vraiment : `docker inspect -f '{{json .Args}}' transcendence-node-exporter-1`.
 - **`$` dans `docker-compose.yml`** : compose prend `$` pour le début d'une variable. Dans les regex des flags node-exporter, il s'écrit `$$`.
 - **Pas de guillemets dans les regex de `command:`** : dans `--help`, les `"` servent au shell. Dans la liste YAML, ils feraient partie de la regex, qui ne correspondrait plus à rien (même les exclusions par défaut seraient perdues).
@@ -366,7 +368,7 @@ Le mot de passe de `metrics_reader` (`METRICS_DB_PASSWORD`, dans Vault) n'a pas 
 
 ## Limites
 
-- Personne n'est prévenu quand une alerte se déclenche : il n'y a pas d'Alertmanager. Les alertes ne sont visibles que sur http://localhost:9090/alerts.
+- Personne n'est prévenu quand une alerte se déclenche : il n'y a pas d'Alertmanager. Les alertes ne sont visibles que dans Grafana (https://localhost:8443/grafana/alerting/list).
 - `HighErrorRate` et `HighRequestLatency` n'ont été vérifiées que sur leurs données, pas en provoquant une vraie panne (il faudrait un backend qui renvoie des 5xx ou qui répond lentement).
 - L'historique des métriques est dans le volume `prometheus-data`, sur la même machine. `make fclean` le supprime, comme tous les volumes.
 - Pas de métriques **par conteneur** (CPU ou mémoire de chaque service) : cAdvisor n'est pas installé. node-exporter donne la machine entière, pas le détail par service.

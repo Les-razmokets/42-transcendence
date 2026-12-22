@@ -1,5 +1,6 @@
-import type { PokerVariant, Table } from "@transcendence/shared";
+import { MAX_BLIND, type PokerVariant, type Table } from "@transcendence/shared";
 import type { ConfigTable } from "./api";
+import { LONGUEUR_MAX } from "../settings/formulaire";
 
 export type ChampsTable = {
 	nom: string;
@@ -14,8 +15,6 @@ export type ErreursTable = Partial<Record<keyof ChampsTable, string>>;
 export const PLACES_MIN = 2;
 
 const CENTIMES_MAX = 2_147_483_647;
-//pour rester en dessous de la limite max par paiement de stripe (999'999,99)
-export const BLINDE_MAX = 6000;
 
 export function placesMax(variante: PokerVariant): number {
 	return variante === 'OMAHA' ? 8 : 10;
@@ -49,16 +48,18 @@ export function validerTable(champs: ChampsTable): ErreursTable {
 
 	if (!champs.nom.trim())
 		e.nom = 'admin.ecranTables.erreurNom';
+	else if (champs.nom.trim().length > LONGUEUR_MAX)
+		e.nom = 'admin.ecranTables.erreurNomTropLong';
 
 	const petite = enFrancs(champs.petiteBlinde);
 	const grosse = enFrancs(champs.grosseBlinde);
 	if (petite === null || petite < 1)
 		e.petiteBlinde = 'admin.ecranTables.erreurBlinde';
-	else if (petite > BLINDE_MAX)
+	else if (petite > MAX_BLIND)
 		e.petiteBlinde = 'admin.ecranTables.erreurBlindeTropGrande';
 	if (grosse === null || grosse < 1)
 		e.grosseBlinde = 'admin.ecranTables.erreurBlinde';
-	else if (grosse > BLINDE_MAX)
+	else if (grosse > MAX_BLIND)
 		e.grosseBlinde = 'admin.ecranTables.erreurBlindeTropGrande';
 	else if (petite !== null && grosse < petite)
 		e.grosseBlinde = 'admin.ecranTables.erreurGrosseBlinde';

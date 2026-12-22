@@ -1,18 +1,18 @@
 import { useId, useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { PokerVariant } from '@transcendence/shared';
+import { MAX_BLIND, type PokerVariant } from '@transcendence/shared';
 import { Bouton, BoutonRadio, ChampSaisie, Notification } from '@/design-system';
 import { Modale } from '@/design-system/composites/Modale';
 import type { ConfigTable } from './api';
 import { cleErreurTable, type ActionTable } from './errors';
 import {
-	BLINDE_MAX,
 	placesMax,
 	validerTable,
 	versConfigTable,
 	type ChampsTable,
 	type ErreursTable,
 } from './formulaire';
+import { LONGUEUR_MAX } from '../settings/formulaire';
 import styles from './Tables.module.css';
 
 const VARIANTES: PokerVariant[] = ['TEXAS_HOLDEM', 'OMAHA'];
@@ -44,7 +44,8 @@ export function FormulaireTable(props: FormulaireTableProps) {
 	}
 
 	function message(cle?: string) {
-		return cle ? t(cle, {max, maxBlinde: BLINDE_MAX}) : undefined;
+		// max = places de la variante ; maxNom = longueur du nom (même règle que le nom du casino)
+		return cle ? t(cle, {max, maxBlinde: MAX_BLIND, maxNom: LONGUEUR_MAX}) : undefined;
 	}
 
 	async function envoyer(ev: SubmitEvent<HTMLFormElement>) {
@@ -91,6 +92,7 @@ export function FormulaireTable(props: FormulaireTableProps) {
 					value={champs.nom}
 					onChange={(e) => modifier('nom', e.target.value)}
 					erreur={message(erreurs.nom)}
+					maxLength={LONGUEUR_MAX}
 				/>
 				<fieldset className={styles.choixVariante}>
 					<legend className="typo-libelle">{t('admin.ecranTables.variante')}</legend>

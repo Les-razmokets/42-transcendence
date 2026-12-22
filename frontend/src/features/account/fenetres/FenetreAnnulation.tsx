@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { Bouton, Notification } from '@/design-system';
 import { Modale } from '@/design-system/composites/Modale';
 import { ApiError } from '@/lib/api';
-import { cancelReservation } from './api';
-import type { ResumeReservation } from './format';
+import { cancelReservation } from '../api';
+import type { ResumeReservation } from '../format';
 import styles from './Fenetres.module.css';
 
 type FenetreAnnulationProps = {

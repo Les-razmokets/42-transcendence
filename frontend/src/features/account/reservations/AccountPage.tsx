@@ -4,10 +4,13 @@ import type { MyPayment } from "@transcendence/shared";
 import { Notification, Onglet } from "@/design-system";
 import { CarteReservation } from "@/design-system/composites/CarteReservation";
 import { formaterHeure, formaterJour, formaterPrix } from "@/lib/format";
-import { getMyPayment } from "./api";
-import { referenceReservation, trierReservations, type ResumeReservation, annulable } from "./format";
-import { FenetreQr } from "./FenetreQr";
-import { FenetreAnnulation } from "./FenetreAnnulation";
+import { useSession } from "@/lib/session/contexte";
+import { peutReserver } from "@/lib/session/droit";
+import { getMyPayment } from "../api";
+import { useNavigate } from "react-router";
+import { referenceReservation, trierReservations, type ResumeReservation, annulable, finAttente, infoTexte } from "../format";
+import { FenetreQr } from "../fenetres/FenetreQr";
+import { FenetreAnnulation } from "../fenetres/FenetreAnnulation";
 import styles from './AccountPage.module.css';
 
 type OngletCompte = 'aVenir' | 'passees';
@@ -15,6 +18,7 @@ type Reservations = { aVenir: MyPayment[]; passees: MyPayment[]; maintenant: Dat
 
 export function AccountPage() {
 	const { t } = useTranslation();
+	const navigate = useNavigate();
 	const [onglet, setOnglet] = useState<OngletCompte>('aVenir');
 	const [reservations, setReservations] = useState<Reservations | null>(null);
 	const [erreur, setErreur] = useState(false);
@@ -22,8 +26,12 @@ export function AccountPage() {
 	const [qr, setQr] = useState<ResumeReservation | null>(null);
 	const [aAnnuler, setAAnnuler] = useState<ResumeReservation | null>(null);
 	const [succes, setSucces] = useState<string | null>(null);
+	// un ADMIN ne reserve pas : pas d'appel (403), liste vide
+	const autorise = peutReserver(useSession().user);
 
 	useEffect(() => {
+		if (!autorise)
+			return;
 		let actif = true;
 		getMyPayment()
 			.then((liste) => {
@@ -39,7 +47,7 @@ export function AccountPage() {
 					setErreur(true);
 			});
 		return () => { actif = false; };
-	}, [version]);
+	}, [version, autorise]);
 
 
 	function resumer(p: MyPayment): ResumeReservation {
@@ -65,8 +73,9 @@ export function AccountPage() {
 		setVersion((v) => v + 1);
 	}
 
-	const chargement = reservations === null && !erreur;
+	const chargement = autorise && reservations === null && !erreur;
 	const liste = reservations === null ? [] : reservations[onglet];
+	const now = reservations?.maintenant ?? new Date(0);
 
 	return (
 		<section className={styles.contenu}>
@@ -88,7 +97,7 @@ export function AccountPage() {
 				<p className={`${styles.secondaire} typo-texte-base`}>{t('compte.reservations.chargement')}</p>
 			)}
 
-			{reservations !== null && liste.length === 0 && (
+			{(reservations !== null || !autorise) && liste.length === 0 && (
 				<p className={`${styles.secondaire} typo-texte-base`}>
 					{t(`compte.reservations.vide.${onglet}`)}
 				</p>
@@ -97,18 +106,23 @@ export function AccountPage() {
 			<ul className={styles.liste}>
 				{liste.map((p) => {
 					const resume = resumer(p);
+					const enAttente = p.reservation.status === 'PENDING_PAYMENT';
+					const { table } = p.reservation.seat;
 					return (
 						<li key={p.id}>
 							<CarteReservation
 								casino={resume.casino}
 								date={resume.date}
 								table={resume.place}
-								buyIn={t(p.status === 'REFUNDED' ? 'compte.reservations.rembourse' : 'compte.reservations.paye', {
+								buyIn={t(`compte.reservations.${infoTexte(p, now)}`, {
 									montant: resume.montant,
+									heure: formaterHeure(finAttente(p)),
 								})}
 								reference={resume.reference}
 								libelleQr={t('compte.reservations.qr')}
-								status={onglet === 'aVenir' ? 'a-venir' : 'passee'}
+								status={enAttente ? 'en-attente' : onglet === 'aVenir' ? 'a-venir' : 'passee'}
+								libelleReprendre={t('compte.reservations.reprendre')}
+								onReprendre={() => navigate(`/casinos/${table.casino.id}/tables/${table.id}`)}
 								libelleAfficheQr={t('compte.reservations.afficherQr')}
 								libelleAnnuler={t('compte.reservations.annuler')}
 								onAfficherQr={() => setQr(resume)}

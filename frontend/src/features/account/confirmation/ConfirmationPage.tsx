@@ -5,8 +5,10 @@ import type { MyPayment } from "@transcendence/shared";
 import { Bouton, QrCode } from "@/design-system";
 import { LigneInfo } from "@/design-system/composites/LigneInfo";
 import { formaterHeure, formaterJour, formaterPrix } from "@/lib/format";
-import { getMyPayment } from "./api";
-import { etatConfirmation, referenceReservation, type EtatConfirmation } from "./format";
+import { useSession } from "@/lib/session/contexte";
+import { peutReserver } from "@/lib/session/droit";
+import { getMyPayment } from "../api";
+import { etatConfirmation, referenceReservation, type EtatConfirmation } from "../format";
 import styles from './ConfirmationPage.module.css';
 
 const DELAI_MS = 2000;
@@ -22,9 +24,11 @@ export function ConfirmationPage() {
     const echecStripe = recherche.get('redirect_status') === 'failed';
     const [etat, setEtat] = useState<Etat>('chargement');
     const [paiement, setPaiement] = useState<MyPayment | null>(null);
+    // un ADMIN n'a pas de reservation : pas d'appel (403), page « introuvable »
+    const autorise = peutReserver(useSession().user);
 
     useEffect(() => {
-        if (echecStripe)
+        if (echecStripe || !autorise)
             return;
         let actif = true;
         let minuteur: ReturnType<typeof setTimeout> | undefined;
@@ -57,9 +61,9 @@ export function ConfirmationPage() {
             actif = false;
             clearTimeout(minuteur);
         };
-    }, [reservationId, echecStripe]);
+    }, [reservationId, echecStripe, autorise]);
 
-    const affiche: Etat = echecStripe ? 'echec' : etat;
+    const affiche: Etat = echecStripe ? 'echec' : !autorise ? 'introuvable' : etat;
 
     if (affiche !== 'confirmee' || paiement === null) {
         const cle = affiche === 'chargement' ? 'enCours' : affiche;

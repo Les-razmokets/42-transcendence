@@ -32,4 +32,7 @@
     .grille {
         grid-template-columns: 1fr;
     }
+    .filtres {
+        position: relative;
+    }
 }

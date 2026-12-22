@@ -34,6 +34,20 @@ describe('Avatar', () => {
     expect(container.firstChild).toHaveTextContent('A');
   });
 
+  it.each([
+    ['<script> Dupont', 'SD'],
+    ['<> Alice', 'A'],
+    ['"Jean" (Dupont)', 'JD'],
+    ['élodie über', 'ÉÜ'],
+    ['😀 Marie', 'M'],
+    ['***', '?'],
+    ['   ', '?'],
+  ])("n'affiche que des lettres ou chiffres : %s -> %s", (nom, attendu) => {
+    const { container } = render(<Avatar nom={nom} />);
+
+    expect(container.firstChild?.textContent).toBe(attendu);
+  });
+
   it("est cachée aux lecteurs d'écran", () => {
     const { container } = render(<Avatar nom="Dusan Fama" />);
 

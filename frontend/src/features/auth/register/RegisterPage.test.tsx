@@ -5,10 +5,10 @@ import { MemoryRouter, Routes, Route } from 'react-router';
 import '@/lib/i18n';
 import { ApiError } from '@/lib/api';
 import { RegisterPage } from './RegisterPage';
-import { inscription } from './api';
+import { inscription } from '../api';
 
 // on remplace l'appel au backend par une fausse fonction
-vi.mock('./api', () => ({ inscription: vi.fn() }));
+vi.mock('../api', () => ({ inscription: vi.fn() }));
 
 // on rend la page sur "/register" et une page factice sur "/login" pour vérifier la redirection
 function renderRegister() {

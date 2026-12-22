@@ -2,12 +2,12 @@ import { createBrowserRouter } from 'react-router';
 import { Layout } from './Layout';
 import { LobbyPage } from './features/lobby/LobbyPage';
 import { TablePage } from './features/table/TablePage';
-import { LoginPage } from './features/auth/LoginPage';
-import { RegisterPage } from './features/auth/RegisterPage';
-import { AccountPage } from './features/account/AccountPage';
+import { LoginPage } from './features/auth/login/LoginPage';
+import { RegisterPage } from './features/auth/register/RegisterPage';
+import { AccountPage } from './features/account/reservations/AccountPage';
 import { CompteLayout } from './features/account/CompteLayout';
-import { InformationsPage } from './features/account/InformationsPage';
-import { ParametresPage } from './features/account/ParametresPage';
+import { InformationsPage } from './features/account/informations/InformationsPage';
+import { ParametresPage } from './features/account/parametres/ParametresPage';
 import { NotFoundPage } from './features/erreur/NotFoundPage';
 import { SafeRoute } from './SafeRoute';
 import { loadTable } from './features/table/loader';
@@ -19,8 +19,8 @@ import { CasinoReservationsPage } from './features/admin/reservations/CasinoRese
 import { CasinoSettingsPage } from './features/admin/settings/CasinoSettingsPage';
 import { AdminLayout } from './features/admin/AdminLayout';
 import { CasinoLayout } from './features/admin/CasinoLayout';
-import { SignupFortyTwoPage } from './features/auth/SignupFortyTwoPage';
-import { ConfirmationPage } from './features/account/ConfirmationPage';
+import { SignupFortyTwoPage } from './features/auth/register/SignupFortyTwoPage';
+import { ConfirmationPage } from './features/account/confirmation/ConfirmationPage';
 import { AdminCasinosPage } from './features/admin/casinos/AdminCasinosPage';
 import {
   AdminHomePage,
@@ -83,7 +83,7 @@ export const router = createBrowserRouter([
               { path: 'reservations/:reservationId', element: <ConfirmationPage />},
             ],
           },
-            { path: 'casinos/:casinoId/tables/:tableId', element: <TablePage />, loader: loadTable },
+            { path: 'casinos/:casinoId/tables/:tableId', element: <TablePage />, loader: loadTable, HydrateFallback: () => null},
         ],
       },
 

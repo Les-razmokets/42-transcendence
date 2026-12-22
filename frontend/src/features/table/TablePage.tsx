@@ -10,13 +10,14 @@ import { buyInLimits, type Reservation, type Table } from '@transcendence/shared
 import { librePourMoi, placesTable } from './format';
 import { createPayment, createReservation, getMyReservations, getMyPayments } from './api';
 import { LegendePlaces } from './LegendePlaces';
-import { BuyIn } from './BuyIn';
-import { PayementModal, type Prep } from './PayementModal';
-import { useTableEnDirect } from './useTableEnDirect';
+import { BuyIn } from './buyin/BuyIn';
+import { PayementModal, type Prep } from './payment/PayementModal';
+import { useTableEnDirect } from './direct/useTableEnDirect';
 import type { loadTable } from './loader';
 import styles from './TablePage.module.css';
 import { ApiError } from '@/lib/api';
 import { NotFoundPage } from '../erreur/NotFoundPage';
+import { peutReserver } from '@/lib/session/droit';
 
 type Etape = 'choix' | 'descente' | 'assis';
 
@@ -57,14 +58,15 @@ function versPaiement(r: Reservation, table: Table): Paiement | null {
 export function TablePage() {
     const donnees = useLoaderData<typeof loadTable>();
     const { user } = useSession();
+    const autorise = peutReserver(user);
     const { t } = useTranslation();
     const navigate = useNavigate();
-    const [choisie, setChoisie] = useState<number | null>(null);
+    //modif ici pour reprendre la resa en attente renvoyer par le loader
+    const [paiement, setPaiement] = useState<Paiement | null>(() => donnees && donnees !== 'introuvable' && donnees.enAttente ? versPaiement(donnees.enAttente, donnees.table) : null);
+    const [choisie, setChoisie] = useState<number | null>(() => paiement ? paiement.place - 1 : null);
     const [etape, setEtape] = useState<Etape>('choix');
     const [assise, setAssise] = useState(false);
 	const [demande, setDemande] = useState<Demande | null>(null);
-    //modif ici pour reprendre la resa en attente renvoyer par le loader
-    const [paiement, setPaiement] = useState<Paiement | null>(() => donnees && donnees !== 'introuvable' && donnees.enAttente ? versPaiement(donnees.enAttente, donnees.table) : null);
     const [erreur, setErreur] = useState<string | null>(null);
     const [placePerdue, setPlacePerdue] = useState(false);
 	const {casinoId = '', tableId = ''} = useParams();
@@ -143,11 +145,15 @@ export function TablePage() {
             return t('table.paiement.erreurConflit');
         if (e instanceof ApiError && e.status === 400)
             return t('table.paiement.erreurDemande');
+        if (e instanceof ApiError && e.status === 403)
+            return t('table.buyIn.reserveJoueurs');
         return t('table.paiement.erreur');
     }
 
     // l'action de continuer ouvre uniquement la modal pas d'appel api la place est pas encore bloquer
     function continuer(montant: number, arrival: Date) {
+        if (!autorise)
+            return;
         if (choisie === null)
             return;
         const seat = table.seats.find((s) => s.seatNumber === choisie + 1);
@@ -296,6 +302,7 @@ export function TablePage() {
                     <>
                     {erreur && <Notification variante='erreur'>{erreur}</Notification>}
                     <BuyIn
+                        bloque={!autorise}
 						details={details}
 						{...buyInLimits(table.bigBlind * 100)}
                         onContinue={continuer}

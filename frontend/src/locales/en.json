@@ -141,7 +141,8 @@
       "confirmerSupprimer": "Delete",
       "erreurPropreRole": "You can't change your own role.",
       "erreurSuppression": "This account can't be deleted: it's yours, it's the only owner of a casino (appoint another owner first), or the player is seated at a table.",
-      "erreurInvalide": "Invalid information: check the phone number (Swiss number).",
+      "erreurInvalide": "Invalid information.",
+      "erreurTelephone": "Invalid Swiss phone number.",
       "erreurInterdit": "You're not allowed to do this.",
       "erreurIntrouvable": "This account no longer exists. The list has been updated.",
       "erreurTropDeTentatives": "Too many attempts, try again in a few minutes.",
@@ -235,6 +236,7 @@
       "creation": "Creating…",
       "annuler": "Cancel",
       "erreurNom": "Enter a name.",
+      "erreurNomTropLong": "Too long: {{maxNom}} characters max.",
       "erreurBlinde": "Invalid amount (at least 0.01 CHF, at most two decimal places).",
       "erreurBlindeTropGrande": "Too high: {{maxBlinde}} francs maximum.",
       "erreurGrosseBlinde": "The big blind must be at least equal to the small blind.",
@@ -368,6 +370,7 @@
       "mid": "Half · {{montant}}",
       "max": "Max · {{montant}}",
       "continuer": "Continue to payment",
+      "reserveJoueurs": "Administrator accounts can't book a seat.",
       "arrivee": "Arrival time"
     },
     "paiement": {
@@ -468,6 +471,9 @@
       "place": "{{table}} · Seat {{place}}",
       "paye": "Buy-in paid: {{montant}}",
       "rembourse": "Refunded: {{montant}}",
+      "enAttente": "Payment pending: {{montant}} · seat held until {{heure}}",
+      "reprendre": "Resume payment",
+      "remboursementEnCours": "Refund in progress: {{montant}}",
       "qr": "Booking QR code",
       "afficherQr": "Show QR code",
       "annuler": "Cancel"
@@ -550,6 +556,7 @@
       "conditions": "Terms of service"
     },
     "acceptation": "By creating an account, you accept the <conditions>terms of service</conditions> and the <confidentialite>privacy policy</confidentialite>.",
+    "conditionsEtPolitique": "The <conditions>terms of service</conditions> and the <confidentialite>privacy policy</confidentialite>.",
     "miseAJour": "Last updated: 20 December 2026",
     "retour": "Back",
     "confidentialite": {
