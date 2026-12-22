@@ -115,6 +115,7 @@ services:
       - BLOCKING_PARANOIA=2
       - ANOMALY_INBOUND=5
       - MODSEC_AUDIT_LOG_PARTS=AJDEHZ
+      - HTTPS_PORT=${HTTPS_PORT:-8443}
     healthcheck:
       test: [ "CMD-SHELL", "wget --no-check-certificate --spider -q --header 'Host: localhost' https://127.0.0.1:443/ && wget --no-check-certificate --spider -q --header 'Host: localhost' https://127.0.0.1:443/api/health" ]
       interval: 5s
