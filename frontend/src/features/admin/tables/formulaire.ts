@@ -1,5 +1,6 @@
 import type { PokerVariant, Table } from "@transcendence/shared";
 import type { ConfigTable } from "./api";
+import { LONGUEUR_MAX } from "../settings/formulaire";
 
 export type ChampsTable = {
 	nom: string;
@@ -49,6 +50,8 @@ export function validerTable(champs: ChampsTable): ErreursTable {
 
 	if (!champs.nom.trim())
 		e.nom = 'admin.ecranTables.erreurNom';
+	else if (champs.nom.trim().length > LONGUEUR_MAX)
+		e.nom = 'admin.ecranTables.erreurNomTropLong';
 
 	const petite = enFrancs(champs.petiteBlinde);
 	const grosse = enFrancs(champs.grosseBlinde);

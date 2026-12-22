@@ -13,6 +13,7 @@ import {
 	type ChampsTable,
 	type ErreursTable,
 } from './formulaire';
+import { LONGUEUR_MAX } from '../settings/formulaire';
 import styles from './Tables.module.css';
 
 const VARIANTES: PokerVariant[] = ['TEXAS_HOLDEM', 'OMAHA'];
@@ -44,7 +45,8 @@ export function FormulaireTable(props: FormulaireTableProps) {
 	}
 
 	function message(cle?: string) {
-		return cle ? t(cle, {max, maxBlinde: BLINDE_MAX}) : undefined;
+		// max = places de la variante ; maxNom = longueur du nom (même règle que le nom du casino)
+		return cle ? t(cle, {max, maxBlinde: BLINDE_MAX, maxNom: LONGUEUR_MAX}) : undefined;
 	}
 
 	async function envoyer(ev: SubmitEvent<HTMLFormElement>) {
@@ -91,6 +93,7 @@ export function FormulaireTable(props: FormulaireTableProps) {
 					value={champs.nom}
 					onChange={(e) => modifier('nom', e.target.value)}
 					erreur={message(erreurs.nom)}
+					maxLength={LONGUEUR_MAX}
 				/>
 				<fieldset className={styles.choixVariante}>
 					<legend className="typo-libelle">{t('admin.ecranTables.variante')}</legend>

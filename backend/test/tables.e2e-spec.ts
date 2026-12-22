@@ -693,4 +693,76 @@ describe('/api/casinos/:casinoId/tables (e2e)', () => {
       expect((await readTable(otherTableId)).deletedAt).toBeNull();
     });
   });
+
+  // Evalsheet: every input is validated front AND back. A table name is at most
+  // 50 characters (same rule as the casino name), on creation and on edit.
+  describe('table name: 50 characters max (POST and PUT)', () => {
+    const NAME_MAX = 50;
+    const nameOf = (length: number, fill = 'x') =>
+      `${prefix}-`.padEnd(length, fill);
+    const body = (name: string) => ({
+      name,
+      variant: PokerVariant.TEXAS_HOLDEM,
+      smallBlind: 1,
+      bigBlind: 2,
+      maxSeats: 4,
+    });
+    const countTables = () =>
+      prisma.pokerTable.count({ where: { casinoId, deletedAt: null } });
+
+    it('POST, exactly 50 characters -> 201, name stored as sent', async () => {
+      const name = nameOf(NAME_MAX);
+      const res = await owner
+        .post(tablesUrl(casinoId))
+        .send(body(name))
+        .expect(201);
+
+      expect(res.body.name).toBe(name);
+      expect((await readTable(res.body.id)).name).toBe(name);
+    });
+
+    it('POST, 51 characters -> 400, nothing created', async () => {
+      const before = await countTables();
+
+      await owner
+        .post(tablesUrl(casinoId))
+        .send(body(nameOf(NAME_MAX + 1)))
+        .expect(400);
+
+      expect(await countTables()).toBe(before);
+    });
+
+    it('POST, 51 accented characters -> 400 (characters are counted, not bytes)', async () => {
+      // 50 characters of « é » would be 100 bytes: must still pass; 51 must not
+      await owner
+        .post(tablesUrl(casinoId))
+        .send(body(nameOf(NAME_MAX, 'é')))
+        .expect(201);
+      await owner
+        .post(tablesUrl(casinoId))
+        .send(body(nameOf(NAME_MAX + 1, 'é')))
+        .expect(400);
+    });
+
+    it('PUT, exactly 50 characters -> 200, name replaced', async () => {
+      const name = nameOf(NAME_MAX);
+      const res = await owner
+        .put(`${tablesUrl(casinoId)}/${tableId}`)
+        .send(body(name))
+        .expect(200);
+
+      expect(res.body.name).toBe(name);
+    });
+
+    it('PUT, 51 characters -> 400, the table keeps its name', async () => {
+      const before = (await readTable(tableId)).name;
+
+      await owner
+        .put(`${tablesUrl(casinoId)}/${tableId}`)
+        .send(body(nameOf(NAME_MAX + 1)))
+        .expect(400);
+
+      expect((await readTable(tableId)).name).toBe(before);
+    });
+  });
 });

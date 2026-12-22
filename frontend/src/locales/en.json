@@ -205,6 +205,7 @@
       "creation": "Creating…",
       "annuler": "Cancel",
       "erreurNom": "Enter a name.",
+      "erreurNomTropLong": "Too long: {{maxNom}} characters max.",
       "erreurBlinde": "Invalid amount (at least 0.01 CHF, at most two decimal places).",
       "erreurBlindeTropGrande": "Too high: {{maxBlinde}} francs maximum.",
       "erreurGrosseBlinde": "The big blind must be at least equal to the small blind.",

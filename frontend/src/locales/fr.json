@@ -205,6 +205,7 @@
 		"creation": "Création…",
 		"annuler": "Annuler",
 		"erreurNom": "Indique un nom.",
+		"erreurNomTropLong": "Trop long : {{maxNom}} caractères maximum.",
 		"erreurBlinde": "Montant invalide (un nombre entier de francs, au moins 1).",
 		"erreurBlindeTropGrande": "Trop élevé : {{maxBlinde}} francs au maximum.",
 		"erreurGrosseBlinde": "La grosse blinde doit être au moins égale à la petite.",
