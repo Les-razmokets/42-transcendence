@@ -8,13 +8,17 @@ import { recupererSession } from "./api";
 const DELAI_MIN = 5 * 1000;
 const DELAI_MAX = 60 * 1000;
 
+//garde l'utilisateur connecte et le partage a toute l'app via le contexte
 export function SessionProvider({ children }: {children: ReactNode}) {
+    //user = profil ou null, load = on attend la reponse du serveur,
+    //sortieVolontaire = deconnexion faite par l'utilisateur
     const [user, setUser] = useState<MyProfileWithMemberships | null>(null);
     const [load, setLoad] = useState(true);
 	const [sortieVolontaire, setSortieVolontaire] = useState(false);
 
 	const connecte = user !== null;
 
+    //au demarrage (une seule fois) on demande au serveur si une session existe
     useEffect(() => {
         recupererSession()
         .then((u) => setUser(u))
@@ -81,6 +85,7 @@ export function SessionProvider({ children }: {children: ReactNode}) {
 		};
 	},[connecte]);
 
+	//ne verifie pas le mot de passe, relit juste la session apres le login
 	const connect = useCallback(async () => {
 		const session = await recupererSession();
 		setSortieVolontaire(false);
@@ -88,6 +93,7 @@ export function SessionProvider({ children }: {children: ReactNode}) {
 		return session;
 	}, []);
 
+	//logout cote serveur, on vide user meme si la requete echoue
 	async function disconnect() {
 		try {
 			await request<void>('POST', '/auth/logout');

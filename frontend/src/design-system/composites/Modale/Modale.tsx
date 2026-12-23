@@ -15,6 +15,7 @@ export function Modale(props: ModaleProps) {
     const { open, onClose, title, beforeTitle,children, actions, fermable = true} = props;
     const dialog = useRef<HTMLDialogElement>(null);
 
+    //showModal et close suivent la prop open
     useEffect(() => {
         const d = dialog.current;
         if (!d)
@@ -31,6 +32,7 @@ export function Modale(props: ModaleProps) {
             e.preventDefault();
     }
 
+    //si le navigateur la ferme alors qu'elle est bloquee, on la rouvre
     function fermeture() {
         if (fermable)
             onClose();
@@ -38,6 +40,7 @@ export function Modale(props: ModaleProps) {
             dialog.current?.showModal();
     }
 
+    //clic sur le fond (pas sur le contenu) = fermer
     function clic(e: MouseEvent<HTMLDialogElement>) {
        if (fermable && e.target === e.currentTarget)
             onClose();

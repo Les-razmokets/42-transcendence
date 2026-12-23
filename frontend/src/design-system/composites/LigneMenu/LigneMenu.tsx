@@ -28,6 +28,7 @@ export function LigneMenu(props: LigneMenuProps) {
 
     const classes = `${styles.ligne} ${danger ? styles.danger : ''}`;
 
+    //avec un link c'est un lien de navigation, sinon un bouton
     if (link) {
         return (
             <NavLink to={link} end className={({ isActive }) => `${classes} ${isActive ? styles.actif : ''}`}>

@@ -16,6 +16,7 @@ type SliderProps = {
 export function Slider(props: SliderProps) {
     const {valeur, min, max, step, onChange, libelle, texteValeur, texteMin, texteMax} = props;
 
+    //position du curseur en % pour colorer la piste en css
     const diff = max - min;
     const p = diff === 0 ? 0 : Math.max(0, Math.min(100, ((valeur - min) / diff) * 100));
 

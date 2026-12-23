@@ -30,6 +30,7 @@
 }
 
 @media (--xs) {
+    /* sur telephone le panneau se place par rapport au parent : il doit etre en position: relative */
     .zone {
         position: static;
     }

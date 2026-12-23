@@ -61,7 +61,7 @@ export function TablePage() {
     const autorise = peutReserver(user);
     const { t } = useTranslation();
     const navigate = useNavigate();
-    //modif ici pour reprendre la resa en attente renvoyer par le loader
+    //paiement = la resa en attente, on la recupere du loader apres un rechargement
     const [paiement, setPaiement] = useState<Paiement | null>(() => donnees && donnees !== 'introuvable' && donnees.enAttente ? versPaiement(donnees.enAttente, donnees.table) : null);
     const [choisie, setChoisie] = useState<number | null>(() => paiement ? paiement.place - 1 : null);
     const [etape, setEtape] = useState<Etape>('choix');
@@ -140,6 +140,7 @@ export function TablePage() {
         });
     }
 
+    //transforme le code erreur du serveur en message pour le joueur
     function messageErreur(e: unknown): string {
         if (e instanceof ApiError && e.status === 409)
             return t('table.paiement.erreurConflit');
@@ -198,6 +199,7 @@ export function TablePage() {
             //aucune en attente
             if (!enAttente)
                 throw e;
+            //meme place et meme heure : on reprend la resa au lieu d'en creer une
             if (enAttente.seatId === d.seatId && new Date(enAttente.arrivalAt).getTime() === d.arrivee)
                 return enAttente.id;
             //sur cette table : on la garde pour pouvoir la reprendre
@@ -220,6 +222,7 @@ export function TablePage() {
             if (typeof resulat !== 'string')
                 return { ok: false, message: resulat.message};
             const reservationId = resulat;
+            //demande a stripe de quoi payer et la date limite des 15 min
             const { clientSecret, expiresAt } = await createPayment(reservationId, d.montant);
             setPaiement({
                 reservationId,
@@ -236,6 +239,7 @@ export function TablePage() {
         }      
     }
 
+    //paiement reussi on va sur la page de confirmation
     function paye(reservationId: string) {
         navigate(`/reservations/${reservationId}`);
     }
@@ -247,6 +251,7 @@ export function TablePage() {
         ? `${casino.name} · ${formaterJeu(table)}`
         : `${table.name} · ${formaterJeu(table)}`;
     //place garder
+    //fin du pending a afficher si la demande correspond a la place gardee
     const gardee = demande !== null && paiement !== null 
         && paiement.seatId === demande.seatId && paiement.arrivee === demande.arrivee
         ? paiement.expiresAt

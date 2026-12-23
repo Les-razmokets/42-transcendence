@@ -9,6 +9,7 @@ import { LANGUES } from '@/lib/langues';
 import { Option } from '@/design-system/composites/Option';
 import styles from './ParametresPage.module.css';
 
+//langue, telechargement des donnees et suppression du compte
 export function ParametresPage() {
     const { t, i18n } = useTranslation();
     const navigate = useNavigate();
@@ -22,6 +23,7 @@ export function ParametresPage() {
 
     const langueActuelle = i18n.resolvedLanguage ?? 'en';
 
+    //on fabrique un fichier json et un lien invisible qu'on clique pour le telecharger
     async function telecharger() {
         setExportEnCours(true);
         setErreurExport(false);
@@ -41,6 +43,7 @@ export function ParametresPage() {
         }
     }
 
+    //compte supprime : on deconnecte et retour au login
     async function supprime() {
         await disconnect();
         navigate('/login', { replace: true });
