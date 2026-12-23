@@ -7,14 +7,17 @@ export type ModifCasino = {
 	address: string;
 };
 
+// adresse du casino
 function chemin(casinoId: string) {
 	return `/casinos/${encodeURIComponent(casinoId)}`;
 }
 
+// infos du casino
 export function getCasino(casinoId: string) {
 	return request<PublicCasino>('GET', chemin(casinoId));
 }
 
+// modifie le nom, la ville et l'adresse du casino
 export function updateCasino(casinoId: string, modif: ModifCasino) {
 	return request<PublicCasino>('PATCH', chemin(casinoId), modif);
 }

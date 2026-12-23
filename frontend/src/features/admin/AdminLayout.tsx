@@ -4,9 +4,11 @@ import { useCurrentUser } from './useCurrentUser';
 import { hasAdminAccess } from './access';
 import styles from './Admin.module.css';
 
+// classe du lien du menu : surligne celui de la page ouverte
 const classeLien = ({ isActive }: { isActive: boolean }) =>
   isActive ? `${styles.lien} ${styles.actif}` : styles.lien;
 
+// cadre de l'espace admin : menu + page ouverte (Outlet), acces refuse sans role staff
 export function AdminLayout() {
   const { t } = useTranslation();
   const user = useCurrentUser();

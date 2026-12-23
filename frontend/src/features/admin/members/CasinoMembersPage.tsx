@@ -19,6 +19,7 @@ import styles from './Members.module.css';
 
 const ROLES: CasinoRole[] = ['FLOOR', 'OWNER'];
 
+// page Personnel d'un casino : liste des membres, ajout, retrait et changement de role
 export function CasinoMembersPage() {
 	const { t } = useTranslation();
 	const user = useCurrentUser();
@@ -39,6 +40,7 @@ export function CasinoMembersPage() {
 	useEffect(() => {
 		let annule = false;
 
+		// charge les membres du casino (a l'ouverture et quand on change de casino)
 		async function charger() {
 			setMembres(null);
 			setErreurChargement(false);
@@ -63,6 +65,7 @@ export function CasinoMembersPage() {
 	const access = getCasinoAccess(user, casinoId);
 	const rolesAjoutables = ROLES.filter((r) => canAddRole(access, r));
 
+	// recharge les membres apres une action
 	async function recharger() {
 		try {
 			setMembres(await getMembers(casinoId));
@@ -74,6 +77,7 @@ export function CasinoMembersPage() {
 		}
 	}
 
+	// verifie le pseudo, ajoute le membre a la liste et vide le formulaire ; 409 = on recharge
 	async function ajouter(ev: SubmitEvent<HTMLFormElement>) {
 		ev.preventDefault();
 		setErreurAjout(null);
@@ -103,6 +107,7 @@ export function CasinoMembersPage() {
 		}
 	}
 
+	// si le membre n'existe plus (404) : message + rechargement et renvoie true, sinon false
 	async function membreDisparu(err: unknown, membre: PublicMember): Promise<boolean> {
 		if (!(err instanceof ApiError) || err.status !== 404)
 			return false;
@@ -111,6 +116,7 @@ export function CasinoMembersPage() {
 		return true;
 	}
 
+	// retire le membre du casino puis de la liste
 	async function retirer(membre: PublicMember) {
 		setARetirer(null);
 		setErreurAction(null);
@@ -128,6 +134,7 @@ export function CasinoMembersPage() {
 		}
 	}
 
+	// passe le membre de FLOOR a OWNER ou l'inverse
 	async function changerRole(membre: PublicMember) {
 		const nouveauRole: CasinoRole = membre.role === 'OWNER' ? 'FLOOR' : 'OWNER';
 

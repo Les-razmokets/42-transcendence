@@ -11,6 +11,7 @@ export type ErreursCasino = Partial<Record<keyof ChampsCasino, string>>;
 
 export const LONGUEUR_MAX = 50;
 
+// verifie les 3 champs (obligatoires, LONGUEUR_MAX caracteres max) et renvoie les erreurs par champ
 export function validerCasino(champs: ChampsCasino): ErreursCasino {
 	const e: ErreursCasino = {};
 
@@ -24,6 +25,7 @@ export function validerCasino(champs: ChampsCasino): ErreursCasino {
 	return e;
 }
 
+// casino du back -> champs du formulaire
 export function versChampsCasino(casino: PublicCasino): ChampsCasino {
 	return {
 		nom: casino.name,
@@ -32,6 +34,7 @@ export function versChampsCasino(casino: PublicCasino): ChampsCasino {
 	};
 }
 
+// champs du formulaire -> donnees pour le back (sans espaces autour)
 export function versModifCasino(champs: ChampsCasino): ModifCasino {
 	return {
 		name: champs.nom.trim(),

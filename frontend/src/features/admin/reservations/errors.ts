@@ -14,6 +14,7 @@ const CONFLITS: Record<ActionReservation, string> = {
 	'no-show': 'admin.reservationsCasino.erreurAbsent',
 };
 
+// code d'erreur du back -> cle de traduction du message (409 depend de l'action)
 export function cleErreurReservation(err: unknown, action: ActionReservation) {
 	if (!(err instanceof ApiError))
 		return 'admin.reservationsCasino.erreurServeur';

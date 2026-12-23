@@ -6,9 +6,11 @@ import { canManageCasino, getCasinoAccess } from './access';
 import { useStaffRoom } from './useStaffRoom';
 import styles from './Admin.module.css';
 
+// classe de l'onglet : surligne celui de la page ouverte
 const classeLien = ({ isActive }: { isActive: boolean }) =>
   isActive ? `${styles.lien} ${styles.actif}` : styles.lien;
 
+// cadre d'un casino : onglets + page ouverte, et entree dans la salle staff du casino (temps reel)
 export function CasinoLayout() {
   const { t } = useTranslation();
   const user = useCurrentUser();

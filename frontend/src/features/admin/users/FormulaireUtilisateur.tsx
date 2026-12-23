@@ -17,6 +17,7 @@ type FormulaireUtilisateurProps = {
 	onValider: (modification: AdminUserUpdate) => Promise<void>;
 };
 
+// modale pour modifier un utilisateur (prenom, nom, telephone, et role sauf pour soi-meme)
 export function FormulaireUtilisateur(props: FormulaireUtilisateurProps) {
 	const {utilisateur, estMoi, onClose, onValider} = props;
 	const {t} = useTranslation();
@@ -29,6 +30,7 @@ export function FormulaireUtilisateur(props: FormulaireUtilisateurProps) {
 	const [erreur, setErreur] = useState<string | null>(null);
 	const [envoi, setEnvoi] = useState(false);
 
+	// verifie les champs, envoie les modifications puis ferme la modale
 	async function envoyer(ev: SubmitEvent<HTMLFormElement>) {
 		ev.preventDefault();
 		setErreur(null);

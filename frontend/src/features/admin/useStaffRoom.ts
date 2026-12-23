@@ -7,6 +7,7 @@ const DELAI_NOUVEL_ESSAI = 5000;
 
 export const roomStaff = new EventTarget();
 
+// entre dans la salle staff du casino (temps reel) et renvoie l'erreur s'il y en a une
 export function useStaffRoom(casinoId: string, actif: boolean): ErreurTempsReel | null {
 	const { connect } = useSession();
 	const [erreur, setErreur] = useState<ErreurTempsReel | null>(null);
@@ -18,11 +19,13 @@ export function useStaffRoom(casinoId: string, actif: boolean): ErreurTempsReel 
 		let nouvelEssai: ReturnType<typeof setTimeout> | undefined
 		let tentative = 0;
 
+		// reessaie de rejoindre dans 5 s
 		function reessayer() {
 			clearTimeout(nouvelEssai);
 			nouvelEssai = setTimeout(rejoindre, DELAI_NOUVEL_ESSAI);
 		}
 
+		// demande a rejoindre la salle ; ok = previent les pages (« rejointe »), sinon erreur et nouvel essai
 		async function rejoindre() {
 			if (!socket.connected || annule)
 				return;
@@ -50,6 +53,7 @@ export function useStaffRoom(casinoId: string, actif: boolean): ErreurTempsReel 
 			}
 		}
 
+		// connexion perdue (sauf deconnexion volontaire) : on affiche l'erreur
 		function deconnexion(raison?: unknown) {
 			if (raison === 'io client disconnect')
 				return;
@@ -57,6 +61,7 @@ export function useStaffRoom(casinoId: string, actif: boolean): ErreurTempsReel 
 			setErreur('DECONNECTE');
 		}
 
+		// acces retire pour ce casino : erreur et on recharge la session
 		function revoque(payload: StaffRevokedPayload) {
 			if (payload.casinoId !== casinoId)
 				return;

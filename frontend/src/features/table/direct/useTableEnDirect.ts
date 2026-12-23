@@ -4,6 +4,7 @@ import { socket, type ErreurTempsReel } from "@/lib/socket";
 
 const DELAI_NOUVEL_ESSAI = 5000;
 
+// suit une table en temps reel : renvoie la table a jour, l'erreur et si elle a ete supprimee
 export function useTableEnDirect(casinoId: string, tableId: string, initiale: Table | null) {
 	const [table, setTable] = useState(initiale);
 	const [erreur, setErreur] = useState<ErreurTempsReel | null>(null);
@@ -22,11 +23,13 @@ export function useTableEnDirect(casinoId: string, tableId: string, initiale: Ta
 		let nouvelEssai: ReturnType<typeof setTimeout> | undefined;
 		let tentative = 0;
 
+		// reessaie de rejoindre dans 5 s
 		function reessayer() {
 			clearTimeout(nouvelEssai);
 			nouvelEssai = setTimeout(rejoindre, DELAI_NOUVEL_ESSAI);
 		}
 
+		// demande a rejoindre la salle de la table ; ok = on prend l'etat recu
 		async function rejoindre() {
 			if (annule || !socket.connected)
 				return;
@@ -57,6 +60,7 @@ export function useTableEnDirect(casinoId: string, tableId: string, initiale: Ta
 			}
 		}
 
+		// connexion perdue (sauf deconnexion volontaire) : on affiche l'erreur
 		function deconnexion(raison?: unknown) {
 			if (raison === 'io client disconnect')
 				return;
@@ -64,11 +68,13 @@ export function useTableEnDirect(casinoId: string, tableId: string, initiale: Ta
 			setErreur('DECONNECTE');
 		}
 
+		// nouvel etat recu : on le prend si c'est cette table
 		function miseAJour(nouvelle: Table) {
 			if (nouvelle.id === tableId)
 				setTable(nouvelle);
 		}
 
+		// la table a ete supprimee : on arrete les essais
 		function suppression({tableId: id}: TableRemovedPayload) {
 			if (id !== tableId)
 				return;

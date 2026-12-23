@@ -12,6 +12,7 @@ type CarteTableAdminProps = {
 	onBasculer: (table: Table) => void;
 };
 
+// carte d'une table dans la liste : infos, places libres, bouton ouvrir / pause et lien vers sa page
 export function CarteTableAdmin(props: CarteTableAdminProps) {
 	const {table, lienGerer, enCours, onBasculer} = props;
 	const {t} = useTranslation();

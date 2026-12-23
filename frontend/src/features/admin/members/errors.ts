@@ -1,5 +1,6 @@
 import { ApiError } from "@/lib/api";
 
+// code d'erreur du back -> cle de traduction du message
 export function cleErreur(err: unknown): string {
 	if (!(err instanceof ApiError)) return 'admin.membres.erreurServeur';
 	switch (err.status) {

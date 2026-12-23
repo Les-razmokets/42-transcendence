@@ -27,6 +27,7 @@ type FormulaireTableProps = {
 	onValider: (config: ConfigTable) => Promise<void>;
 }
 
+// modale du formulaire de table (creation ou modification), verifie avant d'envoyer
 export function FormulaireTable(props: FormulaireTableProps) {
 	const {titre, libelleValider, libelleEnCours, initial , action ,onClose, onValider} = props;
 	const {t} = useTranslation();
@@ -39,15 +40,18 @@ export function FormulaireTable(props: FormulaireTableProps) {
 
 	const max = placesMax(champs.variante);
 
+	// change un champ du formulaire
 	function modifier<K extends keyof ChampsTable>(cle: K, valeur: ChampsTable[K]) {
 		setChamps((c) => ({...c, [cle]: valeur}));
 	}
 
+	// traduit la cle d'erreur d'un champ
 	function message(cle?: string) {
 		// max = places de la variante ; maxNom = longueur du nom (même règle que le nom du casino)
 		return cle ? t(cle, {max, maxBlinde: MAX_BLIND, maxNom: LONGUEUR_MAX}) : undefined;
 	}
 
+	// verifie les champs, envoie la config puis ferme la modale ; sinon affiche l'erreur du back
 	async function envoyer(ev: SubmitEvent<HTMLFormElement>) {
 		ev.preventDefault();
 		setErreurServeur(null);

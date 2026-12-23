@@ -16,10 +16,12 @@ export const PLACES_MIN = 2;
 
 const CENTIMES_MAX = 2_147_483_647;
 
+// places max selon le jeu : 8 en omaha, 10 en texas hold'em
 export function placesMax(variante: PokerVariant): number {
 	return variante === 'OMAHA' ? 8 : 10;
 }
 
+// texte -> nombre entier de francs, ou null si vide ou invalide
 export function enFrancs(texte: string): number | null {
 	const propre = texte.trim();
 	if (propre === '')
@@ -30,6 +32,7 @@ export function enFrancs(texte: string): number | null {
 	return francs;
 }
 
+// texte en francs (virgule ou point, 2 decimales max) -> centimes, ou null si invalide
 export function enCentimes(texte: string): number | null {
 	const propre = texte.trim().replace(',', '.');
 	if (propre === '')
@@ -43,6 +46,7 @@ export function enCentimes(texte: string): number | null {
 	return centimes;
 }
 
+// verifie les champs du formulaire et renvoie les erreurs par champ
 export function validerTable(champs: ChampsTable): ErreursTable {
 	const e: ErreursTable = {};
 
@@ -71,6 +75,7 @@ export function validerTable(champs: ChampsTable): ErreursTable {
 	return e;
 }
 
+// champs du formulaire -> config pour le back
 export function versConfigTable(champs: ChampsTable): ConfigTable {
 	return {
 		name: champs.nom.trim(),
@@ -81,6 +86,7 @@ export function versConfigTable(champs: ChampsTable): ConfigTable {
 	};
 }
 
+// table du back -> champs du formulaire (pour la modifier)
 export function versChamps(table: Table): ChampsTable {
 	return {
 		nom: table.name,

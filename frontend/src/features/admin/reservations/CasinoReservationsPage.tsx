@@ -12,6 +12,7 @@ import styles from './Reservations.module.css';
 import { ModaleConfirmation } from '../ModaleConfirmation';
 import { roomStaff } from '../useStaffRoom';
 
+// couleur du badge selon le statut : confirmee = info, en attente de paiement = alerte, sinon neutre
 function variante(status: ReservationStatus): 'neutre' | 'info' | 'alerte' {
 	if (status === 'CONFIRMED')
 		return 'info';
@@ -20,6 +21,7 @@ function variante(status: ReservationStatus): 'neutre' | 'info' | 'alerte' {
 	return 'neutre';
 }
 
+// page Reservations d'un casino : reservations du jour choisi, avec installer / depart / absent
 export function CasinoReservationsPage() {
 	const {t} = useTranslation();
 	const user = useCurrentUser();
@@ -37,6 +39,7 @@ export function CasinoReservationsPage() {
 	useEffect(() => {
 		let annule = false;
 
+		// charge les reservations du jour choisi (vide la liste avant)
 		async function charger() {
 			setReservations(null);
 			setErreurAction(null);
@@ -54,6 +57,7 @@ export function CasinoReservationsPage() {
 			}
 		}
 
+		// recharge sans vider la liste (minuteur, temps reel, salle rejointe)
 		async function rafraichir() {
 			setMaintenant(new Date());
 			try {
@@ -70,6 +74,7 @@ export function CasinoReservationsPage() {
 		}
 
 		let regroup: ReturnType<typeof setTimeout> | undefined;
+		// une table du casino a change : un seul rechargement 2 s apres, meme s'il y en a plusieurs
 		function tableChangee(table: Table) {
 			if (table.casinoId !== casinoId || regroup !== undefined)
 				return;
@@ -100,6 +105,7 @@ export function CasinoReservationsPage() {
 
 	const estAujourdhui = jour === jourCasino(maintenant);
 
+	// recharge la liste apres une action
 	async function recharger() {
 		try {
 			setReservations(await getReservations(casinoId, jour));
@@ -110,6 +116,7 @@ export function CasinoReservationsPage() {
 		}
 	}
 
+	// envoie l'action sur la reservation puis recharge la liste, meme en cas d'erreur
 	async function agir(r: FloorReservation, action: ActionReservation) {
 		setAMarquerAbsent(null);
 		setErreurAction(null);

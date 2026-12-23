@@ -17,6 +17,7 @@ import { ModaleConfirmation } from '../ModaleConfirmation';
 import styles from './Tables.module.css';
 import { roomStaff } from '../useStaffRoom';
 
+// page d'une table : etat, places, argent sur la table, modification et suppression, en temps reel
 export function CasinoSingleTablePage() {
 	const {t} = useTranslation();
 	const navigate = useNavigate();
@@ -45,6 +46,7 @@ export function CasinoSingleTablePage() {
 	useEffect(() => {
 		let annule = false;
 
+		// charge la table a l'ouverture (ou quand on change de table)
 		async function charger() {
 			setTable(null);
 			setErreurChargement(false);
@@ -75,6 +77,7 @@ export function CasinoSingleTablePage() {
 	useEffect(() => {
 		let annule = false;
 
+		// nouvel etat recu en temps reel : on le prend si c'est cette table
 		function miseAJour(nouvelle: Table) {
 			if (nouvelle.id !== tableId)
 				return;
@@ -82,6 +85,7 @@ export function CasinoSingleTablePage() {
 			setErreurChargement(false);
 		}
 
+		// la table a ete supprimee (par quelqu'un d'autre) : on affiche le message
 		function suppression({tableId: id}: TableRemovedPayload) {
 			if (id !== tableId)
 				return;
@@ -89,6 +93,7 @@ export function CasinoSingleTablePage() {
 			setSupprimee(true);
 		}
 
+		// recharge la table apres un changement de jour ou une salle (re)jointe ; 404 = supprimee
 		async function rattraper() {
 			try {
 				const donnees = await getTable(casinoId, tableId);
@@ -129,6 +134,7 @@ export function CasinoSingleTablePage() {
 	const access = getCasinoAccess(user, casinoId);
 	const lienRetour = `/admin/casinos/${casinoId}`;
 
+	// recharge la table apres une erreur ; 404 = elle n'existe plus
 	async function recharger() {
 		try {
 			const donnees = await getTable(casinoId, tableId);
@@ -143,12 +149,14 @@ export function CasinoSingleTablePage() {
 		}
 	}
 
+	// affiche l'erreur de l'action ; 404 ou 409 = la table a change, on recharge
 	async function echec(err: unknown, action: ActionTable) {
 		setErreurAction(t(cleErreurTable(err, action)));
 		if (err instanceof ApiError && (err.status === 404 || err.status === 409))
 			await recharger();
 	}
 
+	// ouvre la table ou la met en pause
 	async function basculerEtat() {
 		if (!table)
 			return;
@@ -167,6 +175,7 @@ export function CasinoSingleTablePage() {
 		}
 	}
 
+	// place libre -> occupee, ou l'inverse
 	async function basculerPlace(place: Place) {
 		setErreurAction(null);
 		setPlaceEnCours(place.seatNumber);
@@ -186,6 +195,7 @@ export function CasinoSingleTablePage() {
 		}
 	}
 
+	// verifie le montant (francs -> centimes) puis l'enregistre
 	async function enregistrerArgent(ev: SubmitEvent<HTMLFormElement>) {
 		ev.preventDefault();
 		setErreurAction(null);
@@ -213,6 +223,7 @@ export function CasinoSingleTablePage() {
 		}
 	}
 
+	// supprime la table et revient a la liste (aussi si elle n'existait deja plus)
 	async function supprimer() {
 		setConfirmation(false);
 		setErreurAction(null);

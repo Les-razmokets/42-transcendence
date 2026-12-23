@@ -7,6 +7,7 @@ const CONFLITS: Record<ActionUtilisateur, string> = {
 	suppression: 'admin.ecranUtilisateurs.erreurSuppression',
 };
 
+// code d'erreur du back -> cle de traduction du message (409 depend de l'action)
 export function cleErreurUtilisateur(err: unknown, action: ActionUtilisateur) {
 	if (!(err instanceof ApiError))
 		return 'admin.ecranUtilisateurs.erreurServeur';

@@ -10,6 +10,7 @@ type ModaleConfirmationProps = {
 	onAnnuler: () => void;
 };
 
+// fenetre qui demande de confirmer une action (annuler / confirmer)
 export function ModaleConfirmation(props: ModaleConfirmationProps) {
 	const {titre, message, libelleConfirmer, libelleAnnuler, onConfirmer, onAnnuler} = props;
 

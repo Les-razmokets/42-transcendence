@@ -18,6 +18,7 @@ import styles from './Settings.module.css';
 
 const VIDE: ChampsCasino = {nom: '', ville: '', adresse: ''};
 
+// page Reglages d'un casino (OWNER ou ADMIN) : modifier le nom, la ville et l'adresse
 export function CasinoSettingsPage() {
 	const {t} = useTranslation();
 	const {user, connect} = useSession();
@@ -38,6 +39,7 @@ export function CasinoSettingsPage() {
 			return;
 		let annule = false;
 
+		// charge le casino et remplit le formulaire
 		async function charger() {
 			setCharge(false);
 			setErreurChargement(false);
@@ -63,15 +65,18 @@ export function CasinoSettingsPage() {
 	if (!autorise)
 		return <p>{t('admin.accesRefuse')}</p>
 
+	// change un champ du formulaire et cache le message enregistre
 	function modifier(cle: keyof ChampsCasino, valeur: string) {
 		setChamps((c) => ({...c, [cle]: valeur}));
 		setEnregistre(false);
 	}
 
+	// traduit la cle d'erreur d'un champ (avec la longueur max)
 	function message(cle?: string) {
 		return cle ? t(cle, {max: LONGUEUR_MAX}) : undefined;
 	}
 
+	// recharge la session : le nouveau nom du casino s'affiche partout (menu, mes casinos)
 	async function rafraichirSession() {
 		try {
 			await connect();
@@ -81,6 +86,7 @@ export function CasinoSettingsPage() {
 		}
 	}
 
+	// verifie les champs, enregistre le casino puis recharge la session
 	async function envoyer(ev: SubmitEvent<HTMLFormElement>) {
 		ev.preventDefault();
 		setErreurServeur(null);
