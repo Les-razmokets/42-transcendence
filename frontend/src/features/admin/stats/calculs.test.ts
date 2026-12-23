@@ -9,6 +9,7 @@ import {
 	nombreDeJours,
 	periodeParDefaut,
 	periodeValide,
+	proportion,
 } from './calculs';
 
 describe('decalerJour', () => {
@@ -106,5 +107,17 @@ describe('formaterJour', () => {
 		// le separateur (point, barre…) depend de la langue : on verifie seulement l'ordre
 		expect(formaterJour('2026-12-20')).toMatch(/^20\D12\D2026$/);
 		expect(formaterJour('2026-01-01')).toMatch(/^01\D01\D2026$/);
+	});
+});
+
+describe('proportion', () => {
+	it('regle de trois bornee entre 0 et 100', () => {
+		expect(proportion(50, 200)).toBe(25);
+		expect(proportion(200, 200)).toBe(100);
+		expect(proportion(-30, 200)).toBe(0);   // net negatif : barre vide
+	});
+
+	it('max a 0 : pas de division par zero', () => {
+		expect(proportion(0, 0)).toBe(0);
 	});
 });

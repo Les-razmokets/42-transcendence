@@ -11,6 +11,7 @@ import { roomStaff } from '../useStaffRoom';
 import { getStats, telechargerExport, type FiltresStats } from './api';
 import { cleErreurExport, cleErreurStats } from './errors';
 import { formaterJour, formaterPourcentage, periodeParDefaut, periodeValide } from './calculs';
+import { Graphiques, type Mesure } from './Graphiques';
 import styles from './Stats.module.css';
 
 // delai pour regrouper une rafale de « stats:changed » en un seul rechargement
@@ -53,6 +54,8 @@ export function CasinoStatsPage() {
 	const [confirmerExport, setConfirmerExport] = useState(false);
 	const [exportEnCours, setExportEnCours] = useState(false);
 	const [erreurExport, setErreurExport] = useState<string | null>(null);
+	// mesure des graphiques : gardee ici, car les graphiques sont retires pendant les chargements
+	const [mesure, setMesure] = useState<Mesure>('montant');
 
 	const valide = periodeValide(filtres.du, filtres.au);
 	const cle = cleDe(casinoId, filtres);
@@ -235,6 +238,8 @@ export function CasinoStatsPage() {
 					))}
 				</dl>
 			)}
+
+			{valide && stats && <Graphiques stats={stats} mesure={mesure} onChangerMesure={setMesure} />}
 
 			{confirmerExport && (
 				<ModaleConfirmation

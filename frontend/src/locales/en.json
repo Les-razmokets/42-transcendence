@@ -101,7 +101,18 @@
       "erreurServeur": "Couldn't load the statistics, try again later.",
       "erreurTables": "Table list unavailable: the figures cover all tables.",
       "erreurSession": "Your session has expired, please sign in again.",
-      "erreurExport": "The export failed, try again later."
+      "erreurExport": "The export failed, try again later.",
+      "parJour": "Collected per day",
+      "parTable": "By table",
+      "aucuneDonnee": "No data for this period.",
+      "jourDetail_one": "{{jour}}: {{montant}}, {{count}} booking",
+      "jourDetail_other": "{{jour}}: {{montant}}, {{count}} bookings",
+      "tableDetail_one": "{{count}} booking · {{montant}} net",
+      "tableDetail_other": "{{count}} bookings · {{montant}} net",
+      "parJourReservations": "Bookings per day",
+      "mesure": "Chart measure",
+      "mesureMontant": "Amounts",
+      "mesureReservations": "Bookings"
     },
     "ecranUtilisateurs": {
       "recherche": "Search (username or email)",

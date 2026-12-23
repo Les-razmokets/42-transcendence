@@ -1,0 +1,117 @@
+@import '@/design-system/tokens/ecrans.css';
+
+/* les deux graphiques cote a cote ; l'un sous l'autre sur tablette et telephone */
+.graphiques {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--espace-16);
+}
+
+@media (--m) {
+	.graphiques {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+/* le choix de la mesure : sur sa propre ligne, au-dessus des deux graphiques */
+.choix {
+	grid-column: 1 / -1;
+	justify-self: start;
+}
+
+/* meme carte que les chiffres (fond, bordure, coins) */
+.bloc {
+	display: flex;
+	flex-direction: column;
+	gap: var(--espace-16);
+	min-width: 0;
+	padding: var(--espace-16) var(--espace-20);
+	background: var(--fond-surface);
+	border: 1px solid var(--bordure-subtile);
+	border-radius: var(--rayon-m);
+}
+
+.bloc h2 {
+	margin: 0;
+}
+
+.secondaire {
+	color: var(--texte-secondaire);
+}
+
+/* graphique par jour : une colonne par jour ; la hauteur suit la largeur (3 pour 1), sans taille fixe */
+.barres {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	aspect-ratio: 3 / 1;
+	border-bottom: 1px solid var(--bordure-subtile);
+}
+
+/* chaque jour prend la meme largeur ; la barre est collee en bas */
+.jour {
+	flex: 1 1 0;
+	display: flex;
+	align-items: flex-end;
+	justify-content: center;
+	cursor: default;
+}
+
+/* 70 % de la colonne : l'espace entre les barres vient de la, sans ecart en pixels */
+.barre {
+	width: 70%;
+	background: var(--action-principal);
+	transition: background var(--duree-survol) var(--courbe-sortie), height var(--duree-survol) var(--courbe-sortie);
+}
+
+.jour:hover .barre {
+	background: var(--action-principal-survol);
+}
+
+.axe {
+	display: flex;
+	justify-content: space-between;
+}
+
+/* graphique par table : une ligne par table, texte au-dessus et barre dessous */
+.lignes {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: var(--espace-12);
+}
+
+.ligne {
+	display: flex;
+	flex-direction: column;
+	gap: var(--espace-4);
+	min-width: 0;
+}
+
+.ligneTexte {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: var(--espace-12);
+	overflow-wrap: anywhere;
+}
+
+/* meme piste que le Slider du design system : trait epais, couleur de piste */
+.jauge {
+	display: block;
+	height: var(--trait-s);
+	background: var(--controle-piste);
+	border-radius: var(--rayon-pastille);
+	overflow: hidden;
+}
+
+.remplissage {
+	display: block;
+	height: 100%;
+	background: var(--action-principal);
+	border-radius: var(--rayon-pastille);
+	transition: width var(--duree-survol) var(--courbe-sortie);
+}

@@ -206,7 +206,7 @@ The full schema is in [docs/db-schema.md](docs/db-schema.md).
 | Account page | Reservations with QR code and cancellation, profile, language | Dusan |
 | Personal data | Export, edit and delete the account, confirmation emails | Léo, Dusan |
 | Languages | French, English, German | Léo, Dusan |
-| Casino statistics | Totals, date and table filters, CSV export, live refresh (charts to do) | Frédéric, Lylah |
+| Casino statistics | Totals, income per day and per table charts, date and table filters, CSV export, live refresh | Frédéric, Lylah |
 | Status page | Shows if the services are working | Lucas |
 | Backups | Automatic backup every 24 hours and restore command | Lucas |
 | Monitoring | Metrics, dashboards and alerts | Lucas |
@@ -231,7 +231,7 @@ Major = 2 points, Minor = 1 point. 14 points are required.
 | GDPR compliance | Minor | 1 | Done | Léo, Dusan |
 | Custom design system | Minor | 1 | Done | Dusan |
 | Advanced permissions | Major | 2 | Done | Frédéric, Léo, Lylah |
-| Analytics dashboard | Major | 2 | In progress (charts to do) | Frédéric, Lylah |
+| Analytics dashboard | Major | 2 | Done | Frédéric, Lylah |
 | Additional browsers | Minor | 1 | To do | TODO |
 | WAF and Vault | Major | 2 | Done | Lucas |
 
@@ -265,7 +265,7 @@ TODO: remove the modules that are not finished before the evaluation.
 
 **GDPR.** We store personal data, so users can export it, edit it or delete their account. Deleted accounts are anonymized because the casino keeps its reservation history. An email confirms each operation.
 
-**Analytics dashboard.** Casino staff need to follow their reservations and income. The backend computes, for a chosen period (up to 92 days, in casino days from 5 a.m. to 5 a.m.) and optionally one table: totals, income and refunds per day, results per table, reservations per status and the no-show rate. The same data per day can be exported as CSV. When a reservation or a payment changes, the staff of the casino gets a `stats:changed` signal and the page reloads its data. TODO: describe the charts when the page is finished.
+**Analytics dashboard.** Casino staff need to follow their reservations and income. The backend computes, for a chosen period (up to 92 days, in casino days from 5 a.m. to 5 a.m.) and optionally one table: totals, income and refunds per day, results per table, reservations per status and the no-show rate. The same data per day can be exported as CSV. When a reservation or a payment changes, the staff of the casino gets a `stats:changed` signal and the page reloads its data. The page shows the totals, a bar chart of the income per day and a chart of the results per table, best table first. A switch changes both charts between amounts and number of reservations, to compare the busiest tables and days with the most profitable ones. Hovering a bar shows its details, which screen readers also read. The charts are plain CSS bars built with the design system tokens, without a chart library, and they adapt to the screen size.
 
 **Additional browsers.** TODO: list the tested browsers and the known limits.
 
@@ -335,7 +335,7 @@ Challenge: building a complete design system by hand, without a library such as 
 - Live updates on the player pages
 - Casino administration page: create and delete casinos
 - User administration page: search, pagination, edit and delete users
-- Casino statistics page: date and table filters, totals, CSV export, live refresh
+- Casino statistics page: date and table filters, totals, charts, CSV export, live refresh
 
 Challenge: TODO
 

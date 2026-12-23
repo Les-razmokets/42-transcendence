@@ -101,7 +101,18 @@
       "erreurServeur": "Impossible de charger les statistiques, réessaie plus tard.",
       "erreurTables": "Liste des tables indisponible : les chiffres portent sur toutes les tables.",
       "erreurSession": "Ta session a expiré, reconnecte-toi.",
-      "erreurExport": "L'export a échoué, réessaie plus tard."
+      "erreurExport": "L'export a échoué, réessaie plus tard.",
+      "parJour": "Encaissé par jour",
+      "parTable": "Par table",
+      "aucuneDonnee": "Aucune donnée sur cette période.",
+      "jourDetail_one": "{{jour}} : {{montant}}, {{count}} réservation",
+      "jourDetail_other": "{{jour}} : {{montant}}, {{count}} réservations",
+      "tableDetail_one": "{{count}} réservation · {{montant}} net",
+      "tableDetail_other": "{{count}} réservations · {{montant}} net",
+      "parJourReservations": "Réservations par jour",
+      "mesure": "Mesure des graphiques",
+      "mesureMontant": "Montants",
+      "mesureReservations": "Réservations"
     },
     "ecranUtilisateurs": {
       "recherche": "Rechercher (pseudo ou email)",
