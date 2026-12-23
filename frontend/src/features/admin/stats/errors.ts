@@ -1,5 +1,6 @@
 import { ApiError } from '@/lib/api';
 
+// code d'erreur du back -> cle de traduction du message
 export function cleErreurStats(err: unknown): string {
 	if (!(err instanceof ApiError))
 		return 'admin.ecranStats.erreurServeur';

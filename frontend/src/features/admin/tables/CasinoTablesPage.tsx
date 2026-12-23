@@ -24,6 +24,7 @@ function fusionner(liste: Table[], table: Table): Table[] {
 	return [...liste, table].sort((a, b) => a.name.localeCompare(b.name));
 }
 
+// page Tables d'un casino : liste en temps reel, ouvrir / pause et creation d'une table
 export function CasinoTablesPage() {
 	const {t} = useTranslation();
 	const user = useCurrentUser();
@@ -40,6 +41,7 @@ export function CasinoTablesPage() {
 	useEffect(() => {
 		let annule = false;
 
+		// charge les tables du casino
 		async function charger() {
 			setTables(null);
 			setErreurChargement(false);
@@ -60,16 +62,19 @@ export function CasinoTablesPage() {
 	useEffect(() => {
 		let annule = false;
 
+		// nouvel etat d'une table recu en temps reel : on le met dans la liste
 		function miseAJour(table: Table) {
 			if (table.casinoId !== casinoId)
 				return;
 			setTables((liste) => (liste ? fusionner(liste, table) : liste));
 		}
 
+		// une table a ete supprimee : on la retire de la liste
 		function suppression({tableId}: TableRemovedPayload) {
 			setTables((liste) => liste?.filter((x) => x.id !== tableId) ?? null);
 		}
 
+		// recharge tout apres un changement de jour ou une salle (re)jointe
 		async function rattraper() {
 			try {
 				const liste = await getTables(casinoId);
@@ -103,6 +108,7 @@ export function CasinoTablesPage() {
 
 	const access = getCasinoAccess(user, casinoId);
 
+	// recharge la liste apres une erreur
 	async function recharger() {
 		try {
 			setTables(await getTables(casinoId));
@@ -114,6 +120,7 @@ export function CasinoTablesPage() {
 		}
 	}
 
+	// ouvre la table ou la met en pause ; 404 ou 409 = la liste a change, on recharge
 	async function basculer(table: Table) {
 		setErreurAction(null);
 		setEnCours(table.id);
@@ -133,6 +140,7 @@ export function CasinoTablesPage() {
 		}
 	}
 
+	// ajoute la table creee a la liste
 	function ajouterTable(table: Table) {
 		setTables((liste) => fusionner(liste ?? [], table));
 	}

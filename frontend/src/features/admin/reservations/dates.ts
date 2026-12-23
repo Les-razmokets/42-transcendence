@@ -12,6 +12,7 @@ const formatParties = new Intl.DateTimeFormat('en-CA', {
 	hourCycle: 'h23',
 });
 
+// heure d'une date iso (heure de Paris), dans la langue du site
 export function formaterHeure(iso: string): string {
 	const formatHeure = new Intl.DateTimeFormat(getLocale(), {
 		timeZone: FUSEAU,
@@ -21,8 +22,10 @@ export function formaterHeure(iso: string): string {
 	return formatHeure.format(new Date(iso));
 }
 
+// jour du casino pour cet instant : avant 5h, on est encore sur le jour d'avant
 export function jourCasino(instant: Date): string {
 	const parties = formatParties.formatToParts(instant);
+	// lit une partie de la date (annee, mois, jour, heure) en nombre
 	const lire = (type: Intl.DateTimeFormatPartTypes) =>
 		Number(parties.find((p) => p.type === type)?.value);
 
@@ -32,6 +35,7 @@ export function jourCasino(instant: Date): string {
 	return new Date(Date.UTC(lire('year'), lire('month') - 1, jour)).toISOString().slice(0,10);
 }
 
+// vrai si l'heure d'arrivee est deja passee
 export function arriveePassee(iso: string, maintenant: Date): boolean {
 	return new Date(iso) <= maintenant;
 }

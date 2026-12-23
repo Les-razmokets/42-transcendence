@@ -7,6 +7,7 @@ const CONFLITS: Record<ActionCasino, string> = {
 	suppression: 'admin.ecranCasinos.erreurSuppression',
 };
 
+// code d'erreur du back -> cle de traduction du message (409 depend de l'action)
 export function cleErreurCasino(err: unknown, action: ActionCasino) {
 	if (!(err instanceof ApiError))
 		return 'admin.ecranCasinos.erreurServeur';

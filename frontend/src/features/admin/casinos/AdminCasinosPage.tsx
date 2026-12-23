@@ -10,6 +10,7 @@ import { deleteCasino, getCasinos, createCasino } from './api';
 import { cleErreurCasino } from './errors';
 import styles from './Casinos.module.css';
 
+// page des casinos (ADMIN seulement) : liste, creation et suppression
 export function AdminCasinosPage() {
 	const { t } = useTranslation();
 	const user = useCurrentUser();
@@ -35,6 +36,7 @@ export function AdminCasinosPage() {
 			return;
 		let annule = false;
 
+		// charge la liste des casinos a l'ouverture de la page
 		async function charger() {
 			try {
 				const liste = await getCasinos();
@@ -56,6 +58,7 @@ export function AdminCasinosPage() {
 	if (!estAdmin)
 		return <p>{t('admin.accesRefuse')}</p>;
 
+	// recharge la liste apres une action (garde l'ancienne si ca echoue)
 	async function recharger() {
 		try {
 			setCasinos(await getCasinos());
@@ -66,6 +69,7 @@ export function AdminCasinosPage() {
 		}
 	}
 
+	// verifie les 3 champs, cree le casino, l'ajoute a la liste et vide le formulaire
 	async function creer(ev: SubmitEvent<HTMLFormElement>) {
 		ev.preventDefault();
 		setErreurAction(null);
@@ -95,6 +99,7 @@ export function AdminCasinosPage() {
 		}
 	}
 
+	// supprime le casino puis le retire de la liste ; 404 = deja supprime, on recharge
 	async function supprimer(casino: PublicCasino) {
 		setASupprimer(null);
 		setErreurAction(null);

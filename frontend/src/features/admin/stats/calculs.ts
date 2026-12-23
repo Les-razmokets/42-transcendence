@@ -31,6 +31,7 @@ export function periodeValide(du: string, au: string): boolean {
 	return jours >= 1 && jours <= JOURS_MAX;
 }
 
+// taux entre 0 et 1 -> pourcentage arrondi, dans la langue du site (0.25 -> 25%)
 export function formaterPourcentage(taux: number): string {
 	return new Intl.NumberFormat(getLocale(), { style: 'percent', maximumFractionDigits: 0 }).format(taux);
 }

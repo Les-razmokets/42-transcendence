@@ -8,6 +8,7 @@ const MESSAGES: Partial<Record<number, string>> = {
 	429: 'admin.reglagesCasino.erreurTropDeTentatives',
 };
 
+// code d'erreur du back -> cle de traduction du message
 export function cleErreurCasino(err: unknown): string {
 	if (!(err instanceof ApiError))
 		return 'admin.reglagesCasino.erreurServeur';

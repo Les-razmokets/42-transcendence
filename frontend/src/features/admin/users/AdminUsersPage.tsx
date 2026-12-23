@@ -10,6 +10,7 @@ import { cleErreurUtilisateur } from './errors';
 import { getUsers, PAR_PAGE, updateUser, deleteUser } from './api';
 import styles from './Users.module.css';
 
+// page Utilisateurs (ADMIN seulement) : liste par pages, recherche, modification et suppression
 export function AdminUsersPage() {
 	const {t} = useTranslation();
 	const user = useCurrentUser();
@@ -34,6 +35,7 @@ export function AdminUsersPage() {
 			return;
 		let annule = false;
 
+		// charge la page d'utilisateurs pour la recherche actuelle
 		async function charger() {
 			try {
 				const resultat = await getUsers(page, recherche);
@@ -57,6 +59,7 @@ export function AdminUsersPage() {
 	if (!estAdmin)
 		return <p>{t('admin.accesRefuse')}</p>;
 
+	// recharge apres une action ; si la page est devenue vide, revient a celle d'avant
 	async function recharger() {
 		try {
 			const resultat = await getUsers(page, recherche);
@@ -71,6 +74,7 @@ export function AdminUsersPage() {
 		}
 	}
 
+	// enregistre les modifications ; l'erreur repart au formulaire (404 = on recharge)
 	async function modifier(utilisateur: AdminUser, modifications: AdminUserUpdate) {
 		try {
 			const modifie = await updateUser(utilisateur.id, modifications);
@@ -83,6 +87,7 @@ export function AdminUsersPage() {
 		}
 	}
 
+	// supprime l'utilisateur puis recharge la page
 	async function supprimer(utilisateur: AdminUser) {
 		setASupprimer(null);
 		setErreurAction(null);
@@ -101,12 +106,14 @@ export function AdminUsersPage() {
 		}
 	}
 
+	// lance la recherche et revient a la page 1
 	function rechercher(ev: SubmitEvent<HTMLFormElement>) {
 		ev.preventDefault();
 		setRecherche(saisie.trim());
 		setPage(1);
 	}
 
+	// efface la recherche et revient a la page 1
 	function effacer() {
 		setSaisie('');
 		setRecherche('');

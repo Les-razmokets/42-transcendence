@@ -17,6 +17,7 @@ import styles from './Stats.module.css';
 // delai pour regrouper une rafale de « stats:changed » en un seul rechargement
 const REGROUPEMENT_MS = 2000;
 
+// filtres a l'ouverture : periode par defaut et toutes les tables
 function filtresParDefaut(): FiltresStats {
 	return { ...periodeParDefaut(new Date()), table: '' };
 }
@@ -88,6 +89,7 @@ export function CasinoStatsPage() {
 		// numero de la derniere requete : une reponse plus ancienne, arrivee en retard, est ignoree
 		let numero = 0;
 
+		// demande les stats pour les filtres actuels
 		function charger() {
 			const mien = ++numero;
 			getStats(casinoId, filtres)
@@ -146,6 +148,7 @@ export function CasinoStatsPage() {
 		{ cle: 'absences', valeur: formaterPourcentage(stats.totals.noShowRate) },
 	];
 
+	// telecharge le CSV pour les filtres actuels (apres confirmation dans la modale)
 	async function exporter() {
 		setConfirmerExport(false);
 		setErreurExport(null);

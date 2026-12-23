@@ -20,10 +20,12 @@ function query(filtres: FiltresStats): string {
 	return texte ? `?${texte}` : '';
 }
 
+// adresse des stats du casino
 function base(casinoId: string): string {
 	return `/casinos/${encodeURIComponent(casinoId)}/stats`;
 }
 
+// stats du casino pour la periode et la table choisies
 export function getStats(casinoId: string, filtres: FiltresStats) {
 	return request<CasinoStats>('GET', `${base(casinoId)}${query(filtres)}`);
 }
@@ -31,6 +33,7 @@ export function getStats(casinoId: string, filtres: FiltresStats) {
 // meme prefixe que lib/api.ts
 const API = import.meta.env.VITE_API_URL ?? '/api';
 
+// adresse complete du CSV (avec le prefixe de l'api)
 export function lienExport(casinoId: string, filtres: FiltresStats): string {
 	return `${API}${base(casinoId)}/export${query(filtres)}`;
 }

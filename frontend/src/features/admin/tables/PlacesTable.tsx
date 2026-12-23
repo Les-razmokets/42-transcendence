@@ -12,6 +12,7 @@ type PlacesTableProps = {
 	onBasculer: (place: Place) => void;
 };
 
+// liste des places d'une table, triees par numero, avec un bouton pour liberer / occuper
 export function PlacesTable(props: PlacesTableProps) {
 	const { places, tableEnPause, enCours, onBasculer } = props;
 	const { t } = useTranslation();

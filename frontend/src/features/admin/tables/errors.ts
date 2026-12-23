@@ -27,6 +27,7 @@ const PARTICULIERS: Record<ActionTable, Partial<Record<number, string>>> = {
 	},
 };
 
+// code d'erreur du back -> cle de traduction ; le message propre a l'action passe avant le general
 export function cleErreurTable(err: unknown, action: ActionTable): string {
 	if (!(err instanceof ApiError))
 			return 'admin.ecranTables.erreurServeur';

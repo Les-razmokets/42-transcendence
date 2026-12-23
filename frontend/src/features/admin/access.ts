@@ -4,6 +4,7 @@ import type { CasinoRole, MyProfileWithMemberships } from '@transcendence/shared
 // son rôle dans le casino ou null s'il n'en fait pas partie
 export type CasinoAccess = 'ADMIN' | CasinoRole | null;
 
+// acces de l'utilisateur a ce casino (voir CasinoAccess au-dessus)
 export function getCasinoAccess(user: MyProfileWithMemberships, casinoId: string): CasinoAccess {
   if (user.role === 'ADMIN') return 'ADMIN';
   const membership = user.memberships.find((m) => m.casinoId === casinoId);
