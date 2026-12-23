@@ -16,20 +16,24 @@ type BuyInProps = {
     onContinue: (montant: number, arrival: Date) => void;
 };
 
+//choix de l'heure d'arrivee et du montant avant de payer
 export function BuyIn(props: BuyInProps) {
     const { details, min, max, step, bloque = false, onContinue} = props;
     const { t } = useTranslation();
     const idTitle = useId();
     const idBloque = useId();
 
+    //milieu entre min et max, arrondi au pas du slider
     const mid = min + Math.round((max - min) / 2 / step) * step;
     const [montant, setMontant] = useState(mid);
+    //creneaux calcules une seule fois a l'ouverture
     const [arrivals] = useState(() => creneauxArrivee(new Date()));
     const heures = arrivals.map(formaterHeure);
     const [heure, setHeure] = useState<string | null>(null);
     const index = heure === null ? -1 : heures.indexOf(heure);
     const arrival = index === -1 ? null : arrivals[index];
 
+    //boutons raccourcis min / milieu / max
     const shortcut = [
         { cle: 'min', value: min},
         { cle: 'mid', value: mid},

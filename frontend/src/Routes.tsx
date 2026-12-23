@@ -30,9 +30,11 @@ import { ErreurPage } from './features/erreur/ErreurPage';
 import { LegalPage } from './features/legal/LegalPage';
 import { LegalContenu } from './features/legal/LegalContenu';
 
+//liste de toutes les routes, chaque url affiche son composant
 export const router = createBrowserRouter([
   {
     path: '/',
+    //page d'erreur si un composant ou un loader plante
     errorElement: <ErreurPage />,
     children: [
       // publiques
@@ -82,13 +84,16 @@ export const router = createBrowserRouter([
               { path: 'reservations/:reservationId', element: <ConfirmationPage />},
             ],
           },
+            //loadTable charge les donnees avant d'afficher la page table
             { path: 'casinos/:casinoId/tables/:tableId', element: <TablePage />, loader: loadTable, HydrateFallback: () => null},
         ],
       },
 
+      //toutes les url inconnues
       { path: '*', element: <NotFoundPage /> },
     ],
   },
+  //partie admin protegee aussi, avec son propre layout
   {
     path: '/admin',
     errorElement: <ErreurPage />,

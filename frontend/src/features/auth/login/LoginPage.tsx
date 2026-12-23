@@ -10,21 +10,25 @@ import { useSession } from "@/lib/session/contexte";
 import type { MyProfileWithMemberships } from "@transcendence/shared";
 import { hasAdminAccess } from "@/features/admin/access";
 
+//page de connexion, par email/mot de passe ou avec 42
 export function LoginPage() {
 	const { t } = useTranslation();
 	const navigate = useNavigate();
 	const { connect, user, load } = useSession();
 	const location = useLocation();
+	//on retient si on vient de l'inscription et la page demandee avant le login
 	const [afficherSucces] = useState(location.state?.inscrit === true);
 	const depart = location.state?.from;
 	const [from] = useState<string | null>(depart && depart !== '/' ? depart : null);
 	const [searchParams] = useSearchParams();
 	const erreurOAuth = searchParams.get('error') === 'oauth';
 
+	//retour a la page demandee, sinon /admin ou le lobby selon le role
 	function destination(u: MyProfileWithMemberships): string {
 		return from ?? (hasAdminAccess(u) ? '/admin' : '/');
 	}
 
+	//on vide le state pour ne pas reafficher "compte cree" apres un rechargement
 	useEffect(() => {
 		if (location.state?.inscrit)
 			navigate(location.pathname, { replace: true, state: null});
@@ -46,6 +50,7 @@ export function LoginPage() {
 
 		setEnCours(true);
 		try {
+			//login verifie le mot de passe puis connect recharge la session
 			await login(email, password);
 			const moi = await connect();
 			if (moi === null) {
@@ -64,6 +69,7 @@ export function LoginPage() {
 			setEnCours(false);
 		}
 	}
+	//deja connecte : pas besoin d'afficher le login
 	if (load)
 		return (null);
 	if (user)

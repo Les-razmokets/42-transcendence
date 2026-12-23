@@ -9,12 +9,15 @@ import { estMajeur, NOM_MAX_LEN, isEmail, isValideDate } from "../validation";
 import { OAUTH_PSEUDO_PREFIX, PSEUDO_MAX_LEN, PSEUDO_PATTERN } from "@transcendence/shared";
 import styles from "../Auth.module.css";
 
+//un message d'erreur possible par champ, Partial = aucun n'est obligatoire
 type Erreurs = Partial<Record<keyof DonneeInscription | 'confirmation', string>>;
 
+//mot de passe : 8 a 128 caracteres avec minuscule, majuscule, chiffre et caractere special
 const REGEX_MOT_DE_PASSE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[-#!$@£%^&*()_+|~=`{}[\]:";'<>?,./\\ ]).{8,128}$/;
 
 
 
+//page d'inscription : on verifie les champs cote front puis on envoie au serveur
 export function RegisterPage() {
     const { t } = useTranslation();
     const navigate = useNavigate();
@@ -27,10 +30,12 @@ export function RegisterPage() {
     const [erreurServeur, setErreurServeur] = useState<string | null>(null);
     const [envoi, setEnvoi] = useState(false);
 
+    //change un seul champ et garde les autres
     function modifier(cle: keyof DonneeInscription, valeur: string) {
         setChamps({ ...champs, [cle]: valeur });
     }
 
+    //renvoie les erreurs, objet vide = tout est bon (le serveur reverifie de son cote)
     function valider(): Erreurs {
         const e: Erreurs = {};
 
@@ -70,6 +75,7 @@ export function RegisterPage() {
         return e;
     }
 
+    //preventDefault empeche le rechargement de la page, on s'arrete s'il y a des erreurs
     async function envoyer(ev: SubmitEvent<HTMLFormElement>) {
         ev.preventDefault();
         setErreurServeur(null);
@@ -84,6 +90,7 @@ export function RegisterPage() {
             await inscription(champs);
             navigate('/login', { state: { inscrit: true } });
         } catch (err) {
+            //409 = pseudo ou email deja pris, 429 = trop d'essais, 400 = donnees refusees
             if (err instanceof ApiError && err.status === 409) {
                 if (err.message.startsWith('Pseudo'))
                     setErreurs({ pseudo: t('inscription.erreurPseudoUtilise')});
@@ -110,6 +117,7 @@ export function RegisterPage() {
             <div className={styles.langue}>
                 <SelecteurLangue/>
             </div>
+            {/* noValidate : on affiche nos erreurs et pas celles du navigateur */}
             <form className={styles.formulaire} onSubmit={envoyer} noValidate>
                 <Logo taille="xl"/>
                 <Bandes variante="epaisse"/>

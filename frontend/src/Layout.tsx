@@ -13,10 +13,12 @@ type EcranMobile = {
     retour: string;
 };
 
+//check si la route a un handle pour l'ecran mobile (titre, retour)
 function estEcranMobile(handle: unknown): handle is EcranMobile {
     return typeof handle === 'object' && handle !== null && 'titre' in handle && 'retour' in handle;
 }
 
+//layout de base (entete + liens legaux) pour les routes mises dedans dans Routes
 export function Layout() {
     const { user } = useSession();
     const { t } = useTranslation();

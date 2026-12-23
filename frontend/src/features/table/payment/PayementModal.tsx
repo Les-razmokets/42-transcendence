@@ -10,6 +10,7 @@ import { apparenceStripe, stripePromise } from "@/lib/stripe";
 import styles from './PayementModal.module.css';
 import i18n from "@/lib/i18n";
 
+//resultat de la preparation : de quoi payer ou un message d'erreur
 export type Prep = | { ok: true; reservationId: string; clientSecret: string} | { ok: false; message: string};
 
 type PayementModalProps = {
@@ -23,6 +24,7 @@ type PayementModalProps = {
     onPaid: (reservationId: string) => void;
 };
 
+//Elements donne acces a stripe a tout ce qui est a l'interieur
 export function PayementModal(props: PayementModalProps) {
     return (
        <Elements
@@ -50,6 +52,7 @@ function Contenu(props: PayementModalProps) {
     const [erreur, setErreur] = useState<string | null>(null);
     const price = formaterPrix(amount);
 
+    //1 verifier la carte, 2 creer la resa (pending), 3 confirmer le paiement
     async function payer() {
         if (!stripe || !elements)
             return;
@@ -70,6 +73,7 @@ function Contenu(props: PayementModalProps) {
             return;
         }
 
+        //if_required : on reste sur la page sauf si la banque demande une verification
         const { error } = await stripe.confirmPayment({
             elements,
             clientSecret: prep.clientSecret,

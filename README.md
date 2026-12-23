@@ -324,7 +324,7 @@ Challenge: Translating the emails. We made one set of email texts per language, 
 - Personal data pages: export and account deletion
 - Synchronization between GitHub and Notion
 
-Challenge: TODO
+Challenge: building a complete design system by hand, without a library such as Tailwind or Bootstrap. I put the colours, typography and spacing in shared CSS tokens, built every component on top of them and documented them in Storybook.
 
 ### Lylah Andrianarijaona
 
@@ -390,6 +390,6 @@ TODO: each member checks and completes this part.
 
 - **Frédéric**: used Claude to plan tasks, explain concepts, review code, and help write tests and documentation. Such as the fix for demoted admins on the WebSocket.
 - **Léo**: used Claude to determine clear "done when" and steps in issues, write integration and end to end tests, debugging after hitting a wall.
-- **Dusan**: TODO
+- **Dusan**: used Claude to learn and understand complex concepts, to help with the creative part through the Figma and Blender MCP servers, to review code, and to write tests and documentation.
 - **Lylah**: TODO
 - **Lucas**: used Claude to help write documentation, explain specific cases, write the comments of the ModSecurity exceptions, and as an assistant to review pull requests.

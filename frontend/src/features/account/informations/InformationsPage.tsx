@@ -15,6 +15,7 @@ type Champs = { prenom: string; nom: string; pseudo: string; tel: string };
 type Erreurs = Partial<Record<keyof Champs, string>>;
 type Message = { variante: 'succes' | 'erreur'; texte: string};
 
+//remplit le formulaire avec le profil actuel
 function depuisProfil(u: MyProfileWithMemberships): Champs {
     return { prenom: u.firstName, nom: u.lastName, pseudo: u.pseudo, tel: u.phone ?? ''};
 }
@@ -31,12 +32,14 @@ export function InformationsPage() {
     if (!user)
         return null;
 
+    //change un champ et efface son erreur
     function modifier(cle: keyof Champs, valeur: string) {
         setChamps((avant) => ({...avant, [cle]: valeur}));
         setErreurs((avant) => ({...avant, [cle]: undefined}));
         setMessage(null);
     }
 
+    //on envoie seulement les champs modifies, telephone vide = null pour l'effacer
     function changements(u: MyProfileWithMemberships): ModifProfil {
 		const modif: ModifProfil = {};
 		const prenom = champs.prenom.trim();
@@ -54,6 +57,7 @@ export function InformationsPage() {
 		return modif;
 	}
 
+    //verifie les champs avant l'envoi
     function valider(modif: ModifProfil): Erreurs {
 		const e: Erreurs = {};
 		if (champs.prenom.trim() === '')
@@ -94,6 +98,7 @@ export function InformationsPage() {
 		try {
 			const profil = await updateMe(modif);
 			setChamps(depuisProfil(profil));
+			//recharge la session pour mettre a jour le nom dans l'en-tete
 			await connect();
 			setMessage({ variante: 'succes', texte: t('compte.informations.succes') });
 		} catch (err) {
