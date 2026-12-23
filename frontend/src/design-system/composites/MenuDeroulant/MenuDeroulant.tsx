@@ -16,6 +16,7 @@ export function MenuDeroulant(props: MenuDeroulantProps) {
     const [ouvert, setOuvert] = useState(false);
     const zone = useRef<HTMLDivElement>(null);
 
+    //ouvert : un clic dehors ou echap ferme le menu, on retire les ecouteurs ensuite
     useEffect(() => {
         if (!ouvert)
             return;

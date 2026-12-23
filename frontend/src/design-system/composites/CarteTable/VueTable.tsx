@@ -17,6 +17,7 @@ const PLACES = [
 
 export const NOMBRE_PLACES = PLACES.length;
 
+//toujours 9 places, celles qui manquent sont considerees occupees
 export function normalisePlaces(places: EtatChaise[]): EtatChaise[] {
     return Array.from({ length: NOMBRE_PLACES}, (_, i) => places[i] ?? 'occupee');
 }

@@ -26,6 +26,7 @@ export function CarteTable(props: CarteTableProps) {
         </>
     );
 
+    //table pleine : pas de lien, on ne peut pas cliquer
     if (complete) {
         return <div className={`${styles.carte} ${styles.complete}`}>{contenu}</div>;
     }
