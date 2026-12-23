@@ -101,7 +101,18 @@
       "erreurServeur": "Die Statistiken konnten nicht geladen werden, versuch es später erneut.",
       "erreurTables": "Tischliste nicht verfügbar: Die Zahlen gelten für alle Tische.",
       "erreurSession": "Deine Sitzung ist abgelaufen, melde dich erneut an.",
-      "erreurExport": "Der Export ist fehlgeschlagen, versuch es später erneut."
+      "erreurExport": "Der Export ist fehlgeschlagen, versuch es später erneut.",
+      "parJour": "Einnahmen pro Tag",
+      "parTable": "Pro Tisch",
+      "aucuneDonnee": "Keine Daten für diesen Zeitraum.",
+      "jourDetail_one": "{{jour}}: {{montant}}, {{count}} Reservierung",
+      "jourDetail_other": "{{jour}}: {{montant}}, {{count}} Reservierungen",
+      "tableDetail_one": "{{count}} Reservierung · {{montant}} netto",
+      "tableDetail_other": "{{count}} Reservierungen · {{montant}} netto",
+      "parJourReservations": "Reservierungen pro Tag",
+      "mesure": "Messgröße der Diagramme",
+      "mesureMontant": "Beträge",
+      "mesureReservations": "Reservierungen"
     },
     "ecranUtilisateurs": {
       "recherche": "Suchen (Benutzername oder E-Mail)",

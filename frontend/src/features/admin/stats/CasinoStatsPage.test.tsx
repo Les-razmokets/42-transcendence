@@ -166,6 +166,18 @@ describe('CasinoStatsPage', () => {
 		expect(await screen.findByText('42')).toBeInTheDocument();
 	});
 
+	it('la mesure des graphiques est gardee quand on change de filtre', async () => {
+		renderPage();
+		await screen.findByText('42');
+		await screen.findByRole('option', { name: 'Table du fond' });
+
+		await userEvent.click(screen.getByRole('radio', { name: 'Réservations' }));
+		await userEvent.selectOptions(screen.getByLabelText('Table'), 'Table du fond');
+
+		// apres le chargement des nouveaux chiffres, toujours « Réservations »
+		expect(await screen.findByRole('radio', { name: 'Réservations' })).toBeChecked();
+	});
+
 	describe('export', () => {
 		it('demande confirmation, puis telecharge le fichier avec son nom', async () => {
 			const clic = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
