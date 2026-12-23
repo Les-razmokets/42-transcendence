@@ -14,7 +14,7 @@ Key features:
 - seat reservation with online payment (Stripe test mode)
 - 3D view of the table to choose a seat
 - casino area for the staff: tables, reservations, members, settings
-- statistics dashboard for each casino, with CSV export (page in progress)
+- statistics dashboard for each casino, with filters, CSV export and live refresh
 - site administration: casinos and users
 - roles for players, floor staff, casino owners and site admins
 - export and deletion of personal data
@@ -121,7 +121,7 @@ docker compose exec vault-agent-grafana cat /tmpfs/admin_password
 | --- | --- | --- | --- |
 | Frédéric Ducrot | fducrot | Tech Lead, Developer | Database, tables, reservations, payments, admin routes |
 | Dusan Fama | dufama | Project Manager, Developer | Design system, player pages, 3D table, account page |
-| Lylah Andrianarijaona | lylrandr | Product Owner, Developer | Casino staff pages, admin pages, WebSocket on the frontend |
+| Lylah Randrianarijaona | lylrandr | Product Owner, Developer | Casino staff pages, admin pages, WebSocket on the frontend |
 | Léo Granger | lgranger | Developer | Authentication, roles, WebSocket on the backend, GDPR, translations |
 | Lucas Debarnot | ludebarn | Developer | Docker, nginx, CI, monitoring, backups, Vault |
 
@@ -206,7 +206,7 @@ The full schema is in [docs/db-schema.md](docs/db-schema.md).
 | Account page | Reservations with QR code and cancellation, profile, language | Dusan |
 | Personal data | Export, edit and delete the account, confirmation emails | Léo, Dusan |
 | Languages | French, English, German | Léo, Dusan |
-| Casino statistics | Totals, income per day, per table and per status, date and table filters, CSV export, live refresh (backend done, page to do) | Frédéric, TODO |
+| Casino statistics | Totals, date and table filters, CSV export, live refresh (charts to do) | Frédéric, Lylah |
 | Status page | Shows if the services are working | Lucas |
 | Backups | Automatic backup every 24 hours and restore command | Lucas |
 | Monitoring | Metrics, dashboards and alerts | Lucas |
@@ -231,7 +231,7 @@ Major = 2 points, Minor = 1 point. 14 points are required.
 | GDPR compliance | Minor | 1 | Done | Léo, Dusan |
 | Custom design system | Minor | 1 | Done | Dusan |
 | Advanced permissions | Major | 2 | Done | Frédéric, Léo, Lylah |
-| Analytics dashboard | Major | 2 | In progress (backend done, page to do) | Frédéric, TODO |
+| Analytics dashboard | Major | 2 | In progress (charts to do) | Frédéric, Lylah |
 | Additional browsers | Minor | 1 | To do | TODO |
 | WAF and Vault | Major | 2 | Done | Lucas |
 
@@ -326,7 +326,7 @@ Challenge: Translating the emails. We made one set of email texts per language, 
 
 Challenge: building a complete design system by hand, without a library such as Tailwind or Bootstrap. I put the colours, typography and spacing in shared CSS tokens, built every component on top of them and documented them in Storybook.
 
-### Lylah Andrianarijaona
+### Lylah Randrianarijaona
 
 - Frontend routing and mock data
 - 42 login on the frontend
@@ -335,6 +335,7 @@ Challenge: building a complete design system by hand, without a library such as 
 - Live updates on the player pages
 - Casino administration page: create and delete casinos
 - User administration page: search, pagination, edit and delete users
+- Casino statistics page: date and table filters, totals, CSV export, live refresh
 
 Challenge: TODO
 

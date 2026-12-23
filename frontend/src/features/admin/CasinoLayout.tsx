@@ -36,6 +36,9 @@ export function CasinoLayout() {
         <NavLink to={`${base}/members`} className={classeLien}>
           {t('admin.personnel')}
         </NavLink>
+        <NavLink to={`${base}/stats`} className={classeLien}>
+          {t('admin.statistiques')}
+         </NavLink>
         {canManageCasino(access) && (
           <NavLink to={`${base}/settings`} className={classeLien}>
             {t('admin.reglages')}
