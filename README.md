@@ -261,7 +261,7 @@ TODO: remove the modules that are not finished before the evaluation.
 
 **Design system.** All pages share the same components (buttons, fields, cards, modals, menus…), colour tokens, typography and icons. They are documented in Storybook.
 
-**3D graphics.** The table page shows the poker table in 3D with three.js. The player sees the free and taken seats and chooses one directly in the scene. TODO: describe the rendering techniques used.
+**3D graphics.** The table page shows the poker table in 3D with three.js. The player sees the free and taken seats and chooses one directly in the scene. The model is made in Blender, exported as a glTF file and displayed with React Three Fiber. Each chair has its own material, so its colour follows the state of the seat in real time, and raycasting finds the chair under the pointer. When the player confirms a seat, GSAP moves the camera from the top view to the chair, with quaternion interpolation for the rotation. The light setup comes from the Blender scene. To keep the page fast, the 3D code is loaded only when a table is opened, and a frame is drawn only when something changes.
 
 **GDPR.** We store personal data, so users can export it, edit it or delete their account. Deleted accounts are anonymized because the casino keeps its reservation history. An email confirms each operation.
 
