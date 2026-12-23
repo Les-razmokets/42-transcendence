@@ -27,6 +27,7 @@ import {
 } from './features/admin/AdminPages';
 import { AdminUsersPage } from './features/admin/users/AdminUsersPage';
 import { ErreurPage } from './features/erreur/ErreurPage';
+import { CasinoStatsPage } from './features/admin/stats/CasinoStatsPage';
 import { LegalPage } from './features/legal/LegalPage';
 import { LegalContenu } from './features/legal/LegalContenu';
 
@@ -108,6 +109,7 @@ export const router = createBrowserRouter([
               { path: 'tables/:tableId', element: <CasinoSingleTablePage /> },
               { path: 'reservations', element: <CasinoReservationsPage /> },
               { path: 'members', element: <CasinoMembersPage /> },
+              { path: 'stats', element: <CasinoStatsPage /> },
               { path: 'settings', element: <CasinoSettingsPage /> },
             ],
           },
